@@ -37,6 +37,7 @@
     "body": "Corpo"
   },
   "home": {
+    "resize": "Ridimensiona il pannello",
     "prevDay": "Giorno prima",
     "nextDay": "Giorno dopo",
     "instant": "Istante",
@@ -80,7 +81,7 @@
       "glance": "Glance",
       "events": "Eventi",
       "time": "Tempo",
-      "selection": "Selezione"
+      "sel": "Selezione"
     },
     "card": {
       "day": "Oggi",
@@ -260,6 +261,7 @@
     "modelsFound": "{n} modelli disponibili: scegli dall'elenco"
   },
   "planet": {
+    "earth": "Terra",
     "sun": "Sole",
     "moon": "Luna",
     "mercury": "Mercurio",
@@ -289,9 +291,6 @@
   "sky": {
     "overlays": "Livelli del cielo",
     "view": {
-      "body": "Corpo",
-      "south": "Sud",
-      "zenith": "Zenit",
       "sky": "Cielo",
       "solar": "Sistema solare"
     },

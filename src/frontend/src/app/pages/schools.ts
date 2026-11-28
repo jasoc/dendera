@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
+import { Glyph } from '../components/glyph';
 import { TPipe } from '../core/i18n';
 import { RuleView, TrackRecord } from '../core/models';
 import { Store } from '../core/store';
@@ -13,7 +14,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
  */
 @Component({
   selector: 'app-schools',
-  imports: [TPipe, RouterLink],
+  imports: [TPipe, RouterLink, Glyph],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -26,7 +27,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
         <div class="grid">
           @for (s of store.catalog()?.schools ?? []; track s.id) {
             <a class="card" [routerLink]="['/scuole', s.id]" [style.--c]="color(s.id)">
-              <h2>{{ s.name }}</h2>
+              <h2><app-glyph [key]="'school:' + s.id" [size]="30" /> {{ s.name }}</h2>
               <p class="trad">{{ s.tradition }}</p>
               <p>{{ s.description }}</p>
               <p class="meta">{{ s.lineageName }} · {{ 'schools.rules' | t: { n: s.rules.length } }}</p>
@@ -39,7 +40,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
         <header [style.--c]="color(s.id)">
           <a routerLink="/scuole" class="back">← {{ 'schools.all' | t }}</a>
           <p class="kicker">{{ s.lineageName }}</p>
-          <h1>{{ s.name }}</h1>
+          <h1><app-glyph [key]="'school:' + s.id" [size]="40" /> {{ s.name }}</h1>
           <p class="trad">{{ s.tradition }}</p>
           <p class="lede">{{ s.description }}</p>
           <button type="button" class="toggle" [class.on]="active(s.id)" (click)="store.toggleSchool(s.id)">

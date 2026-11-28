@@ -1,6 +1,6 @@
 /**
  * The visual catalogue: how every signal kind and every fact is drawn. Each kind declares its timeline lane, its
- * colour, its icon (Material Symbols) and its 3D primitive. A kind emitted by an influence without an entry here is a
+ * colour and its 3D primitive; its icon is the `kind:` glyph of `glyphs.ts`. A kind emitted by an influence without an entry here is a
  * bug: tests/Dendera.Core.Tests/FrontendContractTests.cs checks this file against the registered influences.
  */
 export type Lane = 'ephemeris' | 'curve' | 'event' | 'state';
@@ -23,7 +23,6 @@ export type Sky3d =
 export interface Visual {
   lane: Lane;
   color: string;
-  icon: string;
   sky: Sky3d;
 }
 
@@ -37,61 +36,61 @@ const HD = '#8f86d6';
 const LIFE = '#e0b878';
 
 export const KIND_VISUALS: Record<string, Visual> = {
-  placement: { lane: 'ephemeris', color: SKY, icon: 'orbit', sky: 'planet' },
-  retrograde: { lane: 'event', color: '#d0643f', icon: 'undo', sky: 'retrograde-mark' },
-  station: { lane: 'event', color: '#d0643f', icon: 'pause_circle', sky: 'retrograde-mark' },
-  'slow-motion': { lane: 'state', color: '#8f86d6', icon: 'slow_motion_video', sky: 'retrograde-mark' },
-  decan: { lane: 'state', color: CAL, icon: 'filter_3', sky: 'sign-band' },
-  'fixed-star': { lane: 'event', color: '#f1ebdf', icon: 'star', sky: 'star' },
-  'planetary-hour': { lane: 'state', color: CAL, icon: 'schedule', sky: 'clock' },
-  'lunar-mansion': { lane: 'state', color: MOON, icon: 'nightlight', sky: 'moon-phase' },
-  nakshatra: { lane: 'state', color: MOON, icon: 'nightlight', sky: 'moon-phase' },
-  septennial: { lane: 'state', color: LIFE, icon: 'hourglass', sky: 'none' },
-  profection: { lane: 'state', color: LIFE, icon: 'hourglass', sky: 'none' },
-  dasha: { lane: 'state', color: LIFE, icon: 'hourglass', sky: 'none' },
-  ganzhi: { lane: 'state', color: CAL, icon: 'calendar_month', sky: 'none' },
-  dignity: { lane: 'state', color: SKY, icon: 'workspace_premium', sky: 'planet' },
-  'solar-hour': { lane: 'state', color: CAL, icon: 'schedule', sky: 'clock' },
-  'sidereal-placement': { lane: 'state', color: SKY, icon: 'orbit', sky: 'planet' },
-  'solar-wind': { lane: 'curve', color: SPACE, icon: 'air', sky: 'aurora' },
-  'imf-bz': { lane: 'curve', color: SPACE, icon: 'explore', sky: 'aurora' },
-  'xray-flare': { lane: 'curve', color: SPACE, icon: 'flare', sky: 'sun' },
-  'air-quality': { lane: 'curve', color: AIR, icon: 'masks', sky: 'mist' },
-  pollen: { lane: 'curve', color: AIR, icon: 'local_florist', sky: 'mist' },
-  uv: { lane: 'curve', color: SPACE, icon: 'wb_sunny', sky: 'sun' },
-  'decumbiture-moon': { lane: 'event', color: MOON, icon: 'healing', sky: 'moon-phase' },
-  'illness-day': { lane: 'event', color: '#d0643f', icon: 'healing', sky: 'none' },
-  'retrograde-count': { lane: 'curve', color: '#d0643f', icon: 'undo', sky: 'retrograde-mark' },
-  'sky-aspect': { lane: 'event', color: SKY, icon: 'hub', sky: 'aspect-line' },
-  'transit-aspect': { lane: 'event', color: CAL, icon: 'my_location', sky: 'transit-beam' },
-  'lunar-phase': { lane: 'curve', color: MOON, icon: 'dark_mode', sky: 'moon-phase' },
-  'lunar-distance': { lane: 'curve', color: MOON, icon: 'straighten', sky: 'moon-phase' },
-  photoperiod: { lane: 'curve', color: '#e3c27a', icon: 'wb_twilight', sky: 'sun' },
-  'photoperiod-change': { lane: 'state', color: '#e3c27a', icon: 'wb_twilight', sky: 'sun' },
-  eclipse: { lane: 'event', color: '#e3c27a', icon: 'brightness_5', sky: 'sun' },
-  geomagnetic: { lane: 'curve', color: SPACE, icon: 'satellite_alt', sky: 'aurora' },
-  pressure: { lane: 'curve', color: WEATHER, icon: 'compress', sky: 'mist' },
-  'pressure-change': { lane: 'curve', color: WEATHER, icon: 'compress', sky: 'mist' },
-  'temperature-swing': { lane: 'curve', color: WEATHER, icon: 'thermostat', sky: 'mist' },
-  humidity: { lane: 'curve', color: WEATHER, icon: 'water_drop', sky: 'mist' },
-  muggy: { lane: 'state', color: WEATHER, icon: 'water_drop', sky: 'mist' },
-  'day-phase': { lane: 'state', color: '#e3c27a', icon: 'routine', sky: 'horizon' },
-  dryness: { lane: 'state', color: WEATHER, icon: 'water_drop', sky: 'mist' },
-  wind: { lane: 'curve', color: WEATHER, icon: 'air', sky: 'mist' },
-  temperature: { lane: 'curve', color: WEATHER, icon: 'thermostat', sky: 'mist' },
-  schumann: { lane: 'curve', color: '#56b3a8', icon: 'graphic_eq', sky: 'aurora' },
-  'solar-term': { lane: 'state', color: CAL, icon: 'eco', sky: 'sign-band' },
-  'organ-clock': { lane: 'state', color: CAL, icon: 'schedule', sky: 'clock' },
-  'hd-gate': { lane: 'event', color: HD, icon: 'hexagon', sky: 'gate' },
+  placement: { lane: 'ephemeris', color: SKY, sky: 'planet' },
+  retrograde: { lane: 'event', color: '#d0643f', sky: 'retrograde-mark' },
+  station: { lane: 'event', color: '#d0643f', sky: 'retrograde-mark' },
+  'slow-motion': { lane: 'state', color: '#8f86d6', sky: 'retrograde-mark' },
+  decan: { lane: 'state', color: CAL, sky: 'sign-band' },
+  'fixed-star': { lane: 'event', color: '#f1ebdf', sky: 'star' },
+  'planetary-hour': { lane: 'state', color: CAL, sky: 'clock' },
+  'lunar-mansion': { lane: 'state', color: MOON, sky: 'moon-phase' },
+  nakshatra: { lane: 'state', color: MOON, sky: 'moon-phase' },
+  septennial: { lane: 'state', color: LIFE, sky: 'none' },
+  profection: { lane: 'state', color: LIFE, sky: 'none' },
+  dasha: { lane: 'state', color: LIFE, sky: 'none' },
+  ganzhi: { lane: 'state', color: CAL, sky: 'none' },
+  dignity: { lane: 'state', color: SKY, sky: 'planet' },
+  'solar-hour': { lane: 'state', color: CAL, sky: 'clock' },
+  'sidereal-placement': { lane: 'state', color: SKY, sky: 'planet' },
+  'solar-wind': { lane: 'curve', color: SPACE, sky: 'aurora' },
+  'imf-bz': { lane: 'curve', color: SPACE, sky: 'aurora' },
+  'xray-flare': { lane: 'curve', color: SPACE, sky: 'sun' },
+  'air-quality': { lane: 'curve', color: AIR, sky: 'mist' },
+  pollen: { lane: 'curve', color: AIR, sky: 'mist' },
+  uv: { lane: 'curve', color: SPACE, sky: 'sun' },
+  'decumbiture-moon': { lane: 'event', color: MOON, sky: 'moon-phase' },
+  'illness-day': { lane: 'event', color: '#d0643f', sky: 'none' },
+  'retrograde-count': { lane: 'curve', color: '#d0643f', sky: 'retrograde-mark' },
+  'sky-aspect': { lane: 'event', color: SKY, sky: 'aspect-line' },
+  'transit-aspect': { lane: 'event', color: CAL, sky: 'transit-beam' },
+  'lunar-phase': { lane: 'curve', color: MOON, sky: 'moon-phase' },
+  'lunar-distance': { lane: 'curve', color: MOON, sky: 'moon-phase' },
+  photoperiod: { lane: 'curve', color: '#e3c27a', sky: 'sun' },
+  'photoperiod-change': { lane: 'state', color: '#e3c27a', sky: 'sun' },
+  eclipse: { lane: 'event', color: '#e3c27a', sky: 'sun' },
+  geomagnetic: { lane: 'curve', color: SPACE, sky: 'aurora' },
+  pressure: { lane: 'curve', color: WEATHER, sky: 'mist' },
+  'pressure-change': { lane: 'curve', color: WEATHER, sky: 'mist' },
+  'temperature-swing': { lane: 'curve', color: WEATHER, sky: 'mist' },
+  humidity: { lane: 'curve', color: WEATHER, sky: 'mist' },
+  muggy: { lane: 'state', color: WEATHER, sky: 'mist' },
+  'day-phase': { lane: 'state', color: '#e3c27a', sky: 'horizon' },
+  dryness: { lane: 'state', color: WEATHER, sky: 'mist' },
+  wind: { lane: 'curve', color: WEATHER, sky: 'mist' },
+  temperature: { lane: 'curve', color: WEATHER, sky: 'mist' },
+  schumann: { lane: 'curve', color: '#56b3a8', sky: 'aurora' },
+  'solar-term': { lane: 'state', color: CAL, sky: 'sign-band' },
+  'organ-clock': { lane: 'state', color: CAL, sky: 'clock' },
+  'hd-gate': { lane: 'event', color: HD, sky: 'gate' },
 };
 
 /** Facts produced by clusters have no signal kind of their own. */
 export const FACT_VISUALS: Record<string, Visual> = {
-  cluster: { lane: 'event', color: '#d0643f', icon: 'pause_circle', sky: 'retrograde-mark' },
+  cluster: { lane: 'event', color: '#d0643f', sky: 'retrograde-mark' },
 };
 
 export function visualOf(kind: string): Visual {
-  return KIND_VISUALS[kind] ?? FACT_VISUALS[kind] ?? { lane: 'state', color: '#8ea6bd', icon: 'sensors', sky: 'none' };
+  return KIND_VISUALS[kind] ?? FACT_VISUALS[kind] ?? { lane: 'state', color: '#8ea6bd', sky: 'none' };
 }
 
 /** The pigments of the design system (styles.scss): carnelian, malachite, lapis, gold. */

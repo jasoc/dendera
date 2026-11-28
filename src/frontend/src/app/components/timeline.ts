@@ -6,6 +6,7 @@ import { I18n, TPipe } from '../core/i18n';
 import { Icon } from './icon';
 import { DEvent, JournalDay, Timeline } from '../core/models';
 import { Store } from '../core/store';
+import { glyphImage } from '../core/glyphs';
 import { drawMoon, drawPlanet } from '../core/sky-icons';
 import { PLANET_COLORS, VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
 
@@ -13,6 +14,10 @@ interface Hit { x: number; y: number; w: number; h: number; event: DEvent }
 interface LaneHit { y: number; h: number; key: string; more: boolean }
 
 const STORE = 'dendera.timeline.layout';
+/** The glyph of each lane that is not a school or a curve. */
+const LANE_GLYPHS: Record<string, string> = {
+  sky: 'influence:ephemeris', retro: 'kind:retrograde', moon: 'kind:lunar-phase', earth: 'influence:open-meteo', calendar: 'influence:tcm-calendar', journal: 'kind:illness-day',
+};
 
 /** Facts sorted into lanes a person can read: what moves slowly in the sky, the Moon and the light, the air, the calendars. */
 const FACT_LANES: { key: string; rules: string[] }[] = [
@@ -67,6 +72,10 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
         <button mat-menu-item (click)="collapseAll(false)">{{ 'timeline.expandAll' | t }}</button>
         <button mat-menu-item (click)="resetLayout()">{{ 'timeline.reset' | t }}</button>
       </mat-menu>
+      @if (background().length) {
+        <button matIconButton [class.on]="listOpen()" [attr.aria-pressed]="listOpen()" [attr.aria-label]="'timeline.background' | t" [title]="'timeline.background' | t"
+          (click)="listOpen.set(!listOpen())"><app-icon name="format_list_bulleted" [size]="18" /></button>
+      }
       <span class="range">{{ rangeLabel() }}</span>
       @if (loadingYears().length) { <span class="loading">{{ 'common.loading' | t }}</span> }
       <ng-content />
@@ -88,8 +97,8 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
         </div>
       }
     </div>
-    @if (background().length) {
-      <aside class="tl-background">
+    @if (listOpen() && background().length) {
+      <aside class="tl-background" (keydown.escape)="listOpen.set(false)">
         <span class="d-label">{{ 'timeline.background' | t }}</span>
         @for (e of background(); track e.id) {
           <button type="button" class="tl-chip" [class.on]="e.id === selectedId()" [style.--c]="colorOf(e)" (click)="pick.emit(e)">{{ e.title }}</button>
@@ -105,11 +114,12 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
     .tl-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
     .range { font: 12px var(--font-mono); color: var(--muted); }
     .loading { font: 12px var(--font-mono); color: var(--warn); }
-    .tl-body { flex: 1; min-height: 0; display: flex; }
+    .tl-body { flex: 1; min-height: 0; display: flex; position: relative; }
     .tl-body .tl-scroll { flex: 1; min-width: 0; }
-    .tl-background { flex: 0 0 220px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 10px 12px; border-left: 1px solid var(--line); overflow-y: auto; }
+    .tl-background { position: absolute; top: 8px; right: 8px; max-height: calc(100% - 16px); width: min(260px, 80%); z-index: 3; display: flex; flex-direction: column; gap: 6px; padding: 12px;
+      background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 18px; box-shadow: var(--shadow); overflow-y: auto; }
     .tl-background .tl-chip { white-space: normal; text-align: left; border-radius: 10px; }
-    @media (max-width: 820px) { .tl-background { display: none; } }
+    .tl-toolbar button.on { color: var(--accent); }
     .tl-chip { flex: 0 0 auto; font: 500 12px var(--font-ui); color: var(--text); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); border-radius: 999px; padding: 3px 10px; cursor: pointer; white-space: nowrap; }
     .tl-chip:hover, .tl-chip.on { border-color: var(--c); }
     .tl-guide-btn { padding: 4px 11px; font-size: 12px; }
@@ -154,6 +164,7 @@ export class TimelineView implements OnDestroy {
     { days: 3650, key: 'timeline.zoom.decade' },
   ];
   protected readonly guide = signal(false);
+  protected readonly listOpen = signal(false);
   protected readonly guideItems = computed(() => [0, 1, 2, 3, 4, 5, 6, 7].map((i) => this.i18n.t(`timeline.guideItem.${i}`)));
   protected readonly tip = signal<{ x: number; y: number; title: string; name: string | null; sub: string } | null>(null);
 
@@ -596,6 +607,12 @@ export class TimelineView implements OnDestroy {
     });
   }
 
+  /** One of Dendera's glyphs on the canvas; the first time it loads, the timeline repaints. */
+  private glyphAt(g: CanvasRenderingContext2D, key: string, x: number, y: number, size: number, color?: string): void {
+    const img = glyphImage(key, color, () => this.render());
+    if (img.complete && img.naturalWidth) g.drawImage(img, x, y, size, size);
+  }
+
   private render(): void {
     let el: HTMLCanvasElement;
     try {
@@ -605,6 +622,7 @@ export class TimelineView implements OnDestroy {
     }
     const data = this.data();
     const width = this.scroll().nativeElement.clientWidth;
+    if (!width) return; // its tab is not shown
     this.left = width < 600 ? 88 : 132;
     const span = this.view.to - this.view.from;
     const { from, to } = this.win();
@@ -1021,7 +1039,9 @@ export class TimelineView implements OnDestroy {
       g.textBaseline = 'middle';
       g.fillStyle = b.color;
       g.fillText(this.collapsed.has(b.id) ? '▸' : '▾', 4, hy + 12);
-      g.fillText(this.ellipsis(g, b.name.toUpperCase(), this.left - (b.extra ? 66 : 40)), 16, hy + 12);
+      const mark = b.id.startsWith('school:') ? b.id : b.id.startsWith('curve:') ? `kind:${b.id.slice(6)}` : LANE_GLYPHS[b.id];
+      if (mark) this.glyphAt(g, mark, 15, hy + 4, 16);
+      g.fillText(this.ellipsis(g, b.name.toUpperCase(), this.left - (b.extra ? 66 : 40) - (mark ? 18 : 0)), mark ? 34 : 16, hy + 12);
       g.fillStyle = faint;
       if (b.extra) g.fillText(b.extra, this.left - 46, hy + 12);
       g.fillText('⋮⋮', this.left - 18, hy + 12);
@@ -1191,6 +1211,9 @@ export class TimelineView implements OnDestroy {
       g.font = '14px "Segoe UI Symbol", "Noto Sans Symbols", sans-serif';
       g.fillText(icon, tx, yy + ROW / 2 + 1);
       tx += 18;
+    } else if (w > 30) {
+      this.glyphAt(g, `kind:${e.kind}`, tx - 2, yy + ROW / 2 - 7, 14, '#fffaf0');
+      tx += 17;
     }
     g.font = `${hov || sel ? 600 : 500} 12.5px Inter, sans-serif`;
     if (w - (tx - x0) > 40) g.fillText(this.ellipsis(g, name, w - (tx - x0) - 8), tx, yy + ROW / 2 + 0.5);

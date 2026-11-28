@@ -2,9 +2,11 @@ import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, 
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatChipsModule } from '@angular/material/chips';
+import { MatMenuModule } from '@angular/material/menu';
 import { RouterLink } from '@angular/router';
 import { BodySky, SkyPick } from '../components/body-sky';
 import { DetailPanel, Selection } from '../components/detail-panel';
+import { Glyph } from '../components/glyph';
 import { Icon } from '../components/icon';
 import { TimelineView } from '../components/timeline';
 import { Api, errorText } from '../core/api';
@@ -18,45 +20,72 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
  * summary), the events going on at that instant in a panel on the right (facts first, then the readings of each
  * school; one click opens its detail in the same panel), the timeline below, full screen on demand.
  */
+const SPLIT_KEY = 'dendera.home.split';
+function savedSplit(): number {
+  try {
+    const v = Number(localStorage.getItem(SPLIT_KEY));
+    if (v >= 28 && v <= 75) return v;
+  } catch { /* storage unavailable: the default */ }
+  return 56;
+}
+
 @Component({
   selector: 'app-home',
-  imports: [BodySky, TimelineView, DetailPanel, TPipe, Icon, RouterLink, MatButtonModule, MatButtonToggleModule, MatChipsModule],
+  imports: [BodySky, TimelineView, DetailPanel, TPipe, Icon, Glyph, RouterLink, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="stage" [attr.data-view]="view()" [class.has-full]="!!full()">
+    <div class="stage" [attr.data-view]="view()" [class.has-full]="!!full()" [style.--split]="split() + '%'">
       <app-body-sky
         [moment]="store.moment()"
         [selectedEvent]="selectedEvent()"
         [selectedNode]="selectedNode()"
         [relations]="store.relations()"
         [layers]="layerIds()"
+        (closeUp)="onCloseUp($event)"
         (nodePick)="open({ type: 'node', id: $event })"
         (pick)="onSkyPick($event)" />
 
-      <header class="controls">
-        <mat-button-toggle-group hideSingleSelectionIndicator [value]="layer()" (change)="layer.set($event.value)" [attr.aria-label]="'home.layers' | t">
+      <button type="button" class="schools-btn" [matMenuTriggerFor]="schoolsMenu">
+        @for (s of store.catalog()?.schools ?? []; track s.id) {
+          <app-glyph [class.off]="!store.profile()?.schools?.includes(s.id)" [key]="'school:' + s.id" [size]="20" />
+        }
+        <span>{{ 'home.schools' | t }}</span>
+      </button>
+      <mat-menu #schoolsMenu="matMenu" class="schools-menu">
+        @for (s of store.catalog()?.schools ?? []; track s.id) {
+          <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="store.profile()?.schools?.includes(s.id)"
+            (click)="$event.stopPropagation(); store.toggleSchool(s.id)">
+            <span class="school-row" [class.off]="!store.profile()?.schools?.includes(s.id)">
+              <app-glyph [key]="'school:' + s.id" [size]="24" /><span>{{ s.name }}</span><i class="switch" [style.--c]="color(s.id)"></i>
+            </span>
+          </button>
+        }
+      </mat-menu>
+
+      @if (closeUp()) {
+        <nav class="groups" [attr.aria-label]="'home.layers' | t">
           @for (l of layerGroups; track l.key) {
-            <mat-button-toggle [value]="l.key">{{ 'home.layer.' + l.key | t }}</mat-button-toggle>
+            <button type="button" [class.on]="layer() === l.key" (click)="layer.set(l.key)">{{ 'home.layer.' + l.key | t }}</button>
           }
-        </mat-button-toggle-group>
-        <mat-chip-set class="schools" [attr.aria-label]="'home.schools' | t">
-          @for (s of store.catalog()?.schools ?? []; track s.id) {
-            <mat-chip-option [selected]="store.profile()?.schools?.includes(s.id)" (selectionChange)="$event.isUserInput && store.toggleSchool(s.id)">
-              <i [style.background]="color(s.id)"></i>{{ s.name }}
-            </mat-chip-option>
-          }
-        </mat-chip-set>
-      </header>
+        </nav>
+      }
+
+      <div class="splitter" role="separator" aria-orientation="vertical" tabindex="0" [attr.aria-label]="'home.resize' | t" [attr.aria-valuenow]="split()"
+        (pointerdown)="startResize($event)" (pointermove)="resize($event)" (pointerup)="endResize($event)" (pointercancel)="endResize($event)"
+        (keydown.arrowLeft)="setSplit(split() + 2)" (keydown.arrowRight)="setSplit(split() - 2)"></div>
 
       <aside class="panel">
+        <nav class="tabs" role="tablist">
+          @for (t of tabs; track t) {
+            <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.on]="tab() === t" (click)="showTab(t)">{{ 'home.sec.' + t | t }}</button>
+          }
+        </nav>
         <!-- 1. Glance: the day, the week, the long stories (one card each) -->
-        <section class="sec sec-glance" [class.collapsed]="collapsed().has('glance')" [class.full]="full() === 'glance'">
+        <section class="sec sec-glance" role="tabpanel" [class.off]="tab() !== 'glance'" [class.full]="full() === 'glance'">
           <header class="sec-head">
             <span class="d-kicker">{{ 'home.sec.glance' | t }}</span>
             <span class="sec-sub">{{ dayLabel() }}</span>
             <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="only('glance')" [attr.aria-label]="'home.only' | t" [title]="'home.only' | t"><app-icon name="unfold_more" [size]="17" /></button>
-              <button matIconButton class="icon-btn" (click)="toggleCollapse('glance')" [attr.aria-label]="'home.collapse' | t"><app-icon [name]="collapsed().has('glance') ? 'chevron_right' : 'expand_more'" [size]="18" /></button>
               <button matIconButton class="icon-btn" (click)="toggleFull('glance')" [attr.aria-label]="'timeline.full' | t"><app-icon [name]="full() === 'glance' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
             </span>
           </header>
@@ -112,14 +141,12 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
         </section>
 
         <!-- 2. Selection: what is picked (in the 3D, an event, a node) with its relations -->
-        <section class="sec sec-sel" [class.collapsed]="collapsed().has('sel')" [class.full]="full() === 'sel'">
+        <section class="sec sec-sel" role="tabpanel" [class.off]="tab() !== 'sel'" [class.full]="full() === 'sel'">
             <header class="sec-head">
-              <span class="d-kicker">{{ 'home.sec.selection' | t }}</span>
+              <span class="d-kicker">{{ 'home.sec.sel' | t }}</span>
               <span class="sec-actions">
-                <button matIconButton class="icon-btn" (click)="only('sel')" [attr.aria-label]="'home.only' | t" [title]="'home.only' | t"><app-icon name="unfold_more" [size]="17" /></button>
-              <button matIconButton class="icon-btn" (click)="toggleCollapse('sel')"><app-icon [name]="collapsed().has('sel') ? 'chevron_right' : 'expand_more'" [size]="18" /></button>
                 <button matIconButton class="icon-btn" (click)="toggleFull('sel')"><app-icon [name]="full() === 'sel' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
-                <button matIconButton class="icon-btn" (click)="selection.set(null); full() === 'sel' && full.set(null)" [attr.aria-label]="'common.close' | t"><app-icon name="close" [size]="16" /></button>
+                <button matIconButton class="icon-btn" (click)="selection.set(null)" [attr.aria-label]="'common.close' | t"><app-icon name="close" [size]="16" /></button>
               </span>
             </header>
             <div class="sec-body list">
@@ -132,13 +159,11 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
           </section>
 
         <!-- 3. Events now: the facts on the left, the readings they cause on the right -->
-        <section class="sec sec-events" [class.collapsed]="collapsed().has('events')" [class.full]="full() === 'events'">
+        <section class="sec sec-events" role="tabpanel" [class.off]="tab() !== 'events'" [class.full]="full() === 'events'">
           <header class="sec-head">
             <span class="d-kicker">{{ 'home.sec.events' | t }}</span>
             <span class="sec-sub">{{ 'home.eventsTitle' | t: { n: active().length } }}</span>
             <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="only('events')" [attr.aria-label]="'home.only' | t" [title]="'home.only' | t"><app-icon name="unfold_more" [size]="17" /></button>
-              <button matIconButton class="icon-btn" (click)="toggleCollapse('events')"><app-icon [name]="collapsed().has('events') ? 'chevron_right' : 'expand_more'" [size]="18" /></button>
               <button matIconButton class="icon-btn" (click)="toggleFull('events')"><app-icon [name]="full() === 'events' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
             </span>
           </header>
@@ -147,7 +172,7 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
               <p class="d-label group">{{ 'home.upcoming' | t }}</p>
               @for (u of upcoming(); track u.event.id) {
                 <button type="button" class="row" (click)="open({ type: 'event', event: u.event })">
-                  <i class="mark" [style.background]="kindColor(u.event)"></i>
+                  <app-glyph [key]="'kind:' + u.event.kind" [size]="20" />
                   <span class="row-main"><b>{{ u.event.title }}</b><span>{{ u.inDays }}@if (u.event.frequency?.label) { · {{ u.event.frequency?.label }} }</span></span>
                 </button>
               }
@@ -162,13 +187,13 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
                 @for (it of g.items; track it.fact.id) {
                   <div class="flow-row" [class.alone]="!it.readings.length">
                     <button type="button" class="node fact" [class.on]="selectedEvent()?.id === it.fact.id" (click)="open({ type: 'event', event: it.fact })" [style.--c]="kindColor(it.fact)">
-                      <b>@if (it.fact.frequency?.once) { <span class="once">★</span> }{{ it.fact.title }}</b><span>{{ sub(it.fact) }}</span>
+                      <b><app-glyph [key]="'kind:' + it.fact.kind" [size]="16" /> @if (it.fact.frequency?.once) { <span class="once">★</span> }{{ it.fact.title }}</b><span>{{ sub(it.fact) }}</span>
                     </button>
                     <span class="wire"></span>
                     <div class="outs">
                       @for (r of it.readings.slice(0, openFacts().has(it.fact.id) ? 99 : 3); track r.id) {
                         <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                          <b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
+                          <b>{{ r.name }}</b><span><app-glyph [key]="'school:' + r.school" [size]="14" /> <em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
                         </button>
                       }
                       @if (it.readings.length > 3 && !openFacts().has(it.fact.id)) {
@@ -179,11 +204,11 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
                 }
                 @for (r of g.loose; track r.id) {
                   <div class="flow-row">
-                    <span class="node source"><b>{{ r.title }}</b><span>{{ 'home.flow.signal' | t }}</span></span>
+                    <span class="node source"><b><app-glyph [key]="'kind:' + r.kind" [size]="16" /> {{ r.title }}</b><span>{{ 'home.flow.signal' | t }}</span></span>
                     <span class="wire"></span>
                     <div class="outs">
                       <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                        <b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
+                        <b>{{ r.name }}</b><span><app-glyph [key]="'school:' + r.school" [size]="14" /> <em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
                       </button>
                     </div>
                   </div>
@@ -195,12 +220,10 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
         </section>
 
         <!-- 3. Timeline -->
-        <section class="sec sec-time" [class.collapsed]="collapsed().has('time')" [class.full]="full() === 'time'">
+        <section class="sec sec-time" role="tabpanel" [class.off]="tab() !== 'time'" [class.full]="full() === 'time'">
           <header class="sec-head">
             <span class="d-kicker">{{ 'home.sec.time' | t }}</span>
             <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="only('time')" [attr.aria-label]="'home.only' | t" [title]="'home.only' | t"><app-icon name="unfold_more" [size]="17" /></button>
-              <button matIconButton class="icon-btn" (click)="toggleCollapse('time')"><app-icon [name]="collapsed().has('time') ? 'chevron_right' : 'expand_more'" [size]="18" /></button>
               <button matIconButton class="icon-btn" (click)="toggleFull('time')"><app-icon [name]="full() === 'time' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
             </span>
           </header>
@@ -222,9 +245,9 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
 
       <nav class="m-switch d-seg">
         <button type="button" [class.on]="view() === 'body'" (click)="view.set('body')"><app-icon name="accessibility_new" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'glance'" (click)="view.set('glance')"><app-icon name="auto_awesome" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'events'" (click)="view.set('events')"><app-icon name="menu_book" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'time'" (click)="view.set('time')"><app-icon name="timeline" [size]="17" /></button>
+        <button type="button" [class.on]="view() === 'glance'" (click)="view.set('glance'); showTab('glance')"><app-icon name="auto_awesome" [size]="17" /></button>
+        <button type="button" [class.on]="view() === 'events'" (click)="view.set('events'); showTab('events')"><app-icon name="menu_book" [size]="17" /></button>
+        <button type="button" [class.on]="view() === 'time'" (click)="view.set('time'); showTab('time')"><app-icon name="timeline" [size]="17" /></button>
       </nav>
 
       @if (store.loaded() && !store.profile()) {
@@ -237,33 +260,43 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
     </div>
   `,
   styles: `
-    :host { display: block; position: relative; height: calc(100dvh - var(--topbar-h, 56px) - var(--top-pad, 0px)); --panel-w: min(46%, 720px); --gap: 16px; }
-    .stage { position: absolute; inset: 0; overflow: hidden; }
+    :host { display: block; position: relative; height: calc(100dvh - var(--top-pad, 0px)); margin-top: calc(-1 * var(--topbar-h, 56px)); --gap: 16px; --head: var(--topbar-h, 56px); }
+    .stage { position: absolute; inset: 0; overflow: hidden; --panel-w: var(--split, 56%); }
     /* The 3D fills the space left of the panel: the person sits left of centre. */
     app-body-sky { inset: 0 var(--panel-w) 0 0 !important; transition: opacity 0.3s var(--ease); }
     .stage.has-full app-body-sky { opacity: 0; pointer-events: none; }
 
-    .controls { position: absolute; top: var(--gap); left: var(--gap); right: calc(var(--panel-w) + 2 * var(--gap)); z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; }
-    .controls mat-button-toggle-group { background: var(--surface); }
-    .schools { display: contents; }
-    .schools mat-chip-option { --mat-chip-container-height: 30px; }
-    .schools i { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-    .stage.has-full .controls { display: none; }
+    .schools-btn { position: absolute; top: calc(var(--head) + 4px); left: var(--gap); z-index: 4; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 10px;
+      background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text); cursor: pointer; font: 600 13px var(--font-ui); }
+    .schools-btn span { margin-left: 6px; }
+    .schools-btn app-glyph.off { opacity: 0.25; filter: grayscale(1); }
+    .school-row { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+    .school-row.off app-glyph { opacity: 0.35; filter: grayscale(1); }
+    .school-row.off > span { color: var(--muted); }
+    .switch { margin-left: auto; width: 28px; height: 16px; border-radius: 999px; background: var(--c); position: relative; flex: none; }
+    .switch::after { content: ''; position: absolute; top: 2px; right: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: right 0.2s var(--ease); }
+    .school-row.off .switch { background: var(--line-strong); }
+    .school-row.off .switch::after { right: 14px; }
+    .groups { position: absolute; top: 50%; transform: translateY(-50%); right: calc(var(--panel-w) + var(--gap)); z-index: 4; display: grid; gap: 4px; animation: rise-in 0.3s var(--ease) both; }
+    .groups button { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); padding: 7px 14px; cursor: pointer; font: 600 12.5px var(--font-ui); }
+    .groups button.on { color: var(--text); background: var(--isu-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+    @keyframes rise-in { from { opacity: 0; } to { opacity: 1; } }
+    .splitter { position: absolute; top: var(--head); bottom: var(--gap); right: calc(var(--panel-w) - 9px); width: 10px; z-index: 6; cursor: col-resize; touch-action: none; }
+    .splitter::after { content: ''; position: absolute; left: 3px; top: 50%; height: 56px; width: 4px; transform: translateY(-50%); border-radius: 2px; background: var(--line-strong); transition: background 0.2s, height 0.2s; }
+    .splitter:hover::after, .splitter:focus-visible::after { background: var(--accent); height: 96px; }
+    .stage.has-full .schools-btn, .stage.has-full .groups, .stage.has-full .splitter { display: none; }
 
-    .panel { position: absolute; top: var(--gap); right: var(--gap); bottom: var(--gap); width: calc(var(--panel-w) - var(--gap)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
+    .panel { position: absolute; top: calc(var(--head) + 4px); right: var(--gap); bottom: var(--gap); width: calc(var(--panel-w) - var(--gap)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
     .stage.has-full .panel { left: var(--gap); width: auto; }
-    .sec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
-    .sec { transition: flex-grow 0.35s var(--ease); }
-    .sec-glance { flex: 1 1 0; }
-    .sec-events { flex: 1.6 1 0; }
-    .sec-time { flex: 1.3 1 0; }
-    .sec.collapsed { flex: 0 0 auto; }
+    .tabs { flex: 0 0 auto; display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+    .tabs button { flex: 1; background: transparent; border: 0; border-radius: 999px; padding: 8px 6px; color: var(--muted); cursor: pointer;
+      font: 700 10px var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; transition: background 0.2s var(--ease), color 0.2s; }
+    .tabs button:hover { color: var(--text); }
+    .tabs button.on { background: var(--isu-soft); color: var(--accent); }
+    .sec { flex: 1 1 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .sec.off { display: none; }
     .sec-body { animation: rise 0.35s var(--ease) both; }
-    .sec.collapsed .sec-body { display: none; }
-    .stage.has-full .sec:not(.full) { display: none; }
-    .sec.full { flex: 1 1 auto; }
     .sec-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
-    .sec.collapsed .sec-head { border-bottom: 0; }
     .sec-sub { font-size: 12.5px; color: var(--muted); }
     .sec-actions { margin-left: auto; display: flex; gap: 2px; }
     .icon-btn { color: var(--muted); --mat-icon-button-state-layer-size: 34px; padding: 5px; }
@@ -296,12 +329,11 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
     .tier-head .count { font: 12px var(--font-mono); color: var(--faint); }
     .tier-head app-icon { margin-left: auto; }
     .fact { display: grid; gap: 1px; }
-    .row { animation: rise 0.3s var(--ease) both; display: grid; grid-template-columns: 3px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: transparent; border: 0; border-radius: var(--r-s); padding: 7px 8px 7px 6px; color: var(--text); cursor: pointer; font: inherit; transition: background 0.2s var(--ease); }
+    .row { animation: rise 0.3s var(--ease) both; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: transparent; border: 0; border-radius: var(--r-s); padding: 7px 8px 7px 6px; color: var(--text); cursor: pointer; font: inherit; transition: background 0.2s var(--ease); }
     .row:hover { background: var(--surface-raised); }
     .row.reading { margin-left: 18px; padding-top: 4px; padding-bottom: 4px; }
     .row.reading b { font-size: 12.5px; font-weight: 500; }
     .row.loose { margin-left: 0; }
-    .mark { align-self: stretch; border-radius: 2px; }
     .row-main { display: grid; gap: 1px; min-width: 0; }
     .row-main b { font-weight: 600; font-size: 13.5px; }
     .row-main span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -309,8 +341,6 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
     .more { margin-left: 24px; justify-self: start; background: transparent; border: 0; color: var(--accent); font: 600 12px var(--font-ui); cursor: pointer; padding: 2px 6px; }
     .once { color: var(--gold); }
     .back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; background: transparent; border: 0; color: var(--accent); cursor: pointer; font: 600 13px var(--font-ui); padding: 4px 0 10px; }
-    .sec-sel { flex: 1.4 1 0; }
-    .sec-sel:not(:has(app-detail)) { flex: 0 0 auto; }
     .sec-sel { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
     /* Facts → readings: two columns joined by wires. */
     .flow { padding: 8px 12px 14px; display: grid; gap: 4px; align-content: start; }
@@ -338,15 +368,14 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
     .m-switch { display: none; }
     @media (max-width: 900px) {
       /* Mobile: one thing at a time over the 3D (body, glance, events, time), switched at the bottom. */
-      :host { --gap: 10px; --bar: 52px; --panel-w: 0px; }
+      :host { --gap: 10px; --bar: 52px; --head: var(--gap); margin-top: 0; height: calc(100dvh - var(--topbar-h, 56px) - var(--top-pad, 0px)); }
       app-body-sky { inset: 0 !important; }
-      .controls { right: var(--gap); }
-      .schools { display: none; }
+      .stage { --panel-w: 0px; }
+      .splitter { display: none; }
+      .groups { right: var(--gap); }
       .panel { left: var(--gap); width: auto; bottom: calc(var(--gap) + var(--bar)); display: none; }
       .stage:not([data-view='body']) .panel { display: flex; }
-      .stage:not([data-view='body']) .controls { display: none; }
-      .stage[data-view='glance'] .sec:not(.sec-glance), .stage[data-view='events'] .sec:not(.sec-events):not(.sec-sel), .stage[data-view='time'] .sec:not(.sec-time) { display: none; }
-      .sec { flex: 1 1 auto !important; }
+      .stage:not([data-view='body']) .schools-btn, .stage:not([data-view='body']) .groups { display: none; }
       .sec-actions { display: none; }
       .m-switch { display: inline-flex; position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--gap); z-index: 9; background: var(--surface); }
     }
@@ -363,7 +392,8 @@ export class Home implements OnDestroy {
   protected readonly view = signal<'body' | 'glance' | 'events' | 'time'>('body');
   /** Desktop: which section fills the screen (the 3D hides), and which are folded. */
   protected readonly full = signal<'glance' | 'sel' | 'events' | 'time' | null>(null);
-  protected readonly collapsed = signal(new Set<string>());
+  protected readonly tabs = ['glance', 'sel', 'events', 'time'] as const;
+  protected readonly tab = signal<'glance' | 'sel' | 'events' | 'time'>('glance');
   protected readonly themes = signal<ThemeView[]>([]);
   protected readonly openCard = signal<string | null>(null);
   protected readonly themeBusy = signal<string | null>(null);
@@ -405,6 +435,10 @@ export class Home implements OnDestroy {
     { key: 'life', ids: ['domains'] },
   ];
   protected readonly layer = signal('all');
+  protected readonly closeUp = signal(false);
+  /** Width of the right panel, as a percentage of the page; the user drags the line between it and the 3D. */
+  protected readonly split = signal(savedSplit());
+  private resizing = false;
   protected readonly layerIds = computed(() => this.layerGroups.find((g) => g.key === this.layer())?.ids ?? null);
   protected readonly merged = computed(() => mergeYears(this.tl.years()));
   protected readonly loadedYears = computed(() => [...this.tl.years().keys()]);
@@ -496,13 +530,9 @@ export class Home implements OnDestroy {
     this.full.set(this.full() === k ? null : k);
   }
   /** Opens only this section and folds all the others. */
-  protected only(k: string): void {
-    this.collapsed.set(new Set(['glance', 'sel', 'events', 'time'].filter((x) => x !== k)));
-    if (this.full() && this.full() !== k) this.full.set(null);
-  }
-
-  protected toggleCollapse(k: string): void {
-    this.collapsed.update((c) => { const n = new Set(c); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  protected showTab(t: 'glance' | 'sel' | 'events' | 'time'): void {
+    this.tab.set(t);
+    if (this.full()) this.full.set(t);
   }
   protected tierOpen(t: number): boolean {
     return !this.tierClosed().has(t);
@@ -548,8 +578,7 @@ export class Home implements OnDestroy {
 
   protected open(sel: Selection): void {
     this.selection.set(sel);
-    this.collapsed.update((c) => { const n = new Set(c); n.delete('sel'); return n; });
-    if (this.full() === 'glance' || this.full() === 'time') this.full.set(null);
+    this.showTab('sel');
     this.view.set('events');
   }
 
@@ -626,6 +655,30 @@ export class Home implements OnDestroy {
 
   protected sub(e: DEvent): string {
     return [e.passesLabel, e.frequency?.label].filter(Boolean).join(' · ') || this.i18n.date(e.start) + ' → ' + this.i18n.date(e.end);
+  }
+  /** The body's own filter lives only while the view is on the body. */
+  protected onCloseUp(near: boolean): void {
+    this.closeUp.set(near);
+    if (!near) this.layer.set('all');
+  }
+  protected startResize(e: PointerEvent): void {
+    this.resizing = true;
+    (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+  protected resize(e: PointerEvent): void {
+    if (!this.resizing) return;
+    const r = (e.target as HTMLElement).parentElement!.getBoundingClientRect();
+    this.setSplit(((r.right - e.clientX) / r.width) * 100);
+  }
+  protected endResize(e: PointerEvent): void {
+    this.resizing = false;
+    (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+  }
+  protected setSplit(percent: number): void {
+    const v = Math.round(Math.max(28, Math.min(75, percent)) * 10) / 10;
+    this.split.set(v);
+    try { localStorage.setItem(SPLIT_KEY, String(v)); } catch { /* not kept */ }
   }
   protected color(id: string): string {
     return schoolColor(id);

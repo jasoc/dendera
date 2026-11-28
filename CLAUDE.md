@@ -252,7 +252,9 @@ dendera/
   button toggles, chips, menu, datepicker, tooltip). Colours only through tokens; valence and school colours live in
   `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`, `.card` inside components…): a global
   `.bar { height: 3px }` once squashed the timeline toolbar; prefix component classes or keep them scoped.
-  Icons are **Material Symbols** (rounded) by symbol name. `src/index.html` loads only the used glyphs
+  Every school, influence, signal kind and 3D overlay has its own icon in **Dendera's pack** (`core/glyphs.ts`,
+  `<app-glyph key="school:tcm">`), in the manner of the planet icons: add one for every new kind, influence or school.
+  Only the interface's chrome (arrows, close, fold) uses **Material Symbols** (rounded) by symbol name. `src/index.html` loads only the used glyphs
   (`icon_names=`, sorted list): add every new name there too (`FrontendContractTests` checks it).
 - **Event hierarchy** (`Dendera.Core/Events/Hierarchy.cs`): every event gets a deterministic tier (1 Epoca, 2 Stagione,
   3 Giorni, 4 Dettagli) and a score (rarity, personal, duration, exactness, weight). **Themes** (`Events/Themes.cs`):
@@ -262,7 +264,9 @@ dendera/
 - **Oggi**: the 3D full screen (left of the panel); on the right one panel with three sections (Glance cards, Events
   by tier with each fact carrying its readings, Timeline), each foldable and expandable to full screen (Esc).
   The 3D (`body-sky.ts`, 2026-11-28) is **flat iconography in an orientable space**: no realistic models. The person
-  is a flat silhouette that always faces the camera, with the nodes as small lights; the Sun, the Moon and the planets
+  is **Leonardo's Vitruvian Man** (public domain; the body alone, cut out and filled with colour: `public/figure.webp`),
+  upright and still on screen; the nodes are its stars, which
+  converge into the Earth when zooming out (everything around the body is gone before the Earth appears); the Sun, the Moon and the planets
   are the **same icons as the timeline** (`core/sky-icons.ts`, shared canvas drawing), always visible, at their real
   azimuth/altitude on a compact celestial sphere. **No modes**: overlays that can be switched off (nodes, influences,
   horizon, ecliptic, stars, constellations from `public/sky/sky.json` d3-celestial BSD-3, equator, Human Design);

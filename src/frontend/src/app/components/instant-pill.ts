@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal
 import { Store } from '../core/store';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { I18n, TPipe } from '../core/i18n';
 import { Icon } from './icon';
@@ -12,7 +13,7 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'app-instant',
-  imports: [TPipe, Icon, MatButtonModule, MatDatepickerModule, MatTooltipModule],
+  imports: [TPipe, Icon, MatButtonModule, MatDatepickerModule, MatTooltipModule, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pill glass">
@@ -27,10 +28,16 @@ import { Icon } from './icon';
       <span class="sep"></span>
       <button [matButton]="store.at() ? 'text' : 'tonal'" class="now" (click)="store.at.set(null)">{{ 'home.now' | t }}</button>
       @if (store.momentLoading()) { <span class="spin" aria-hidden="true"></span> }
+      @if (uncovered().length) {
+        <button matIconButton class="warn" [matMenuTriggerFor]="cover" [attr.aria-label]="'home.uncovered' | t" [matTooltip]="'home.uncovered' | t"><app-icon name="warning" [size]="18" /></button>
+      }
+      <mat-menu #cover="matMenu" class="schools-menu">
+        <div class="cover" (click)="$event.stopPropagation()">
+          <b>{{ 'home.uncovered' | t }}</b>
+          @for (name of uncovered(); track name) { <span>{{ name }}</span> }
+        </div>
+      </mat-menu>
     </div>
-    @if (uncovered().length) {
-      <p class="cover"><app-icon name="block" [size]="14" /> {{ 'home.uncovered' | t }}: {{ uncovered().join(', ') }}</p>
-    }
   `,
   styles: `
     :host { display: inline-grid; gap: 6px; justify-items: start; }
@@ -48,7 +55,9 @@ import { Icon } from './icon';
     .now.on { color: var(--accent-ink); background: var(--accent); }
     .spin { width: 14px; height: 14px; margin: 0 8px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    .cover { margin: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--font-ui); color: var(--warn); }
+    .warn { color: var(--warn); }
+    .cover { display: grid; gap: 5px; padding: 8px 12px; max-width: 280px; font: 13px var(--font-ui); color: var(--muted); }
+    .cover b { color: var(--warn); font-weight: 600; }
   `,
 })
 export class InstantPill implements OnDestroy {

@@ -1,13 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatTooltip } from '@angular/material/tooltip';
 import * as THREE from 'three';
 import { I18n, TPipe } from '../core/i18n';
 import { DEvent, Moment, Relation } from '../core/models';
-import { iconTexture, starTexture } from '../core/sky-icons';
+import { discRadius, iconTexture, starTexture } from '../core/sky-icons';
 import { Store } from '../core/store';
 import { PLANET_COLORS, SIGNS, VALENCE_COLORS, glyph, schoolColor } from '../core/visuals';
-import { Icon } from './icon';
+import { Glyph } from './glyph';
 import { STARS } from './sky-catalog';
 
 /** Gates in mandala order from 302° (Dendera.Core HumanDesign.Mandala). */
@@ -27,23 +26,28 @@ const HD_LINKS: [string, string][] = [['hd-head', 'hd-ajna'], ['hd-ajna', 'hd-th
  */
 const RANK: Record<string, number> = { mercury: 1, venus: 2, earth: 3, mars: 4, jupiter: 5, saturn: 6, uranus: 7, neptune: 8, pluto: 9 };
 const RING = 0.62;
-/** Ecliptic latitudes are tiny: exaggerated so the tilt of Pluto's orbit reads. */
-const LAT_GAIN = 3;
+/** Each orbit's inclination to the ecliptic and the longitude of its ascending node, in degrees (J2000). */
+const ORBIT: Record<string, [number, number]> = {
+  mercury: [7.0, 48.3], venus: [3.39, 76.7], earth: [0, 0], mars: [1.85, 49.6], jupiter: [1.3, 100.5], saturn: [2.49, 113.7],
+  uranus: [0.77, 74.0], neptune: [1.77, 131.8], pluto: [17.16, 110.3],
+};
+/** Ecliptic latitudes as they are (any exaggeration makes Pluto's 17° orbit take over the picture). */
+const LAT_GAIN = 1;
 
 /** Something picked in the 3D: a body node, a planet, a star, a Human Design centre. */
 export interface SkyPick { kind: 'node' | 'planet' | 'star' | 'hd'; id: string; name: string }
 
 /** Layers of the scene that can be switched off; with all of them off only the body, Sun, Moon and planets remain. */
 export type SkyOverlay = 'horizon' | 'ecliptic' | 'constellations' | 'stars' | 'equator' | 'hd' | 'influences' | 'nodes';
-const OVERLAYS: { key: SkyOverlay; icon: string; sky: boolean }[] = [
-  { key: 'nodes', icon: 'hub', sky: false },
-  { key: 'influences', icon: 'airwave', sky: false },
-  { key: 'horizon', icon: 'explore', sky: true },
-  { key: 'ecliptic', icon: 'orbit', sky: true },
-  { key: 'stars', icon: 'star', sky: true },
-  { key: 'constellations', icon: 'auto_awesome', sky: true },
-  { key: 'equator', icon: 'language', sky: true },
-  { key: 'hd', icon: 'hexagon', sky: false },
+const OVERLAYS: { key: SkyOverlay; sky: boolean }[] = [
+  { key: 'nodes', sky: false },
+  { key: 'influences', sky: false },
+  { key: 'horizon', sky: true },
+  { key: 'ecliptic', sky: true },
+  { key: 'stars', sky: true },
+  { key: 'constellations', sky: true },
+  { key: 'equator', sky: true },
+  { key: 'hd', sky: false },
 ];
 const DEFAULT_OVERLAYS: SkyOverlay[] = ['nodes', 'influences', 'horizon', 'ecliptic', 'stars'];
 const OVERLAY_KEY = 'dendera.sky.overlays';
@@ -52,17 +56,31 @@ const D = Math.PI / 180;
 /** Radius of the celestial sphere around the person (the person is ~1.9 tall, standing at the origin). */
 const SR = 4.2;
 const CENTER = new THREE.Vector3(0, 1, 0);
+const ORIGIN = new THREE.Vector3();
+
+/** Moves `at` toward `to` along the circle around `centre`: direction and distance each ease, no cutting across. */
+function arc(at: THREE.Vector3, to: THREE.Vector3, centre: THREE.Vector3, k: number): void {
+  const a = at.clone().sub(centre);
+  const b = to.clone().sub(centre);
+  const r = THREE.MathUtils.lerp(a.length(), b.length(), k);
+  at.copy(a.normalize().lerp(b.clone().normalize(), k).setLength(r || b.length())).add(centre);
+}
 /** Camera distances between which the sky turns into the solar system. */
 const MORPH_FROM = 5.5;
 const MORPH_TO = 13;
+/** Closer than this the view is on the body (the opening view is 4.2). */
+const CLOSE_UP = 3.3;
+const IDLE_MS = 7000;
 
 interface Pick { kind: 'node' | 'planet'; id: string; name: string; obj: THREE.Object3D }
-interface SkyBody { sprite: THREE.Sprite; sky: THREE.Vector3; solar: THREE.Vector3; below: boolean; size: number; dim: boolean }
-interface Ribbon { body: string; node: string; color: THREE.Color; width: number; mesh: THREE.Mesh; strong: boolean }
+/** `sky` and `solar` are where a body must be (`solar` relative to the Sun); `skyAt` and `solarAt` where it is now. */
+interface SkyBody { sprite: THREE.Sprite; sky: THREE.Vector3; solar: THREE.Vector3; skyAt: THREE.Vector3; solarAt: THREE.Vector3; below: boolean; size: number; dim: boolean }
+interface Ribbon { body: string; node: string; color: THREE.Color; width: number; mesh: THREE.Mesh; shell: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; strong: boolean }
 
 /**
- * The person inside the real sky, drawn as flat iconography in an orientable space. The figure is a flat silhouette
- * that always faces the camera, with the body nodes as small lights on it. Around it the celestial sphere: the Sun, the
+ * The person inside the real sky, drawn as flat iconography in an orientable space. The figure is a constellation
+ * that always faces the camera: the body nodes are its stars, thin lines join them (and a few skeleton points) into
+ * a human figure. Around it the celestial sphere: the Sun, the
  * Moon and the planets as the same icons as the timeline, **where they are now** for the person's place (azimuth and
  * altitude from the moment's frame). Zooming out turns the sky into a compact solar system in one continuous motion:
  * every body glides from its place in the sky to its place around the Sun (the person is the Earth), nothing is cut.
@@ -75,7 +93,7 @@ interface Ribbon { body: string; node: string; color: THREE.Color; width: number
  */
 @Component({
   selector: 'app-body-sky',
-  imports: [TPipe, MatButtonToggleModule, MatTooltip, Icon],
+  imports: [TPipe, MatButtonToggleModule, Glyph],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <canvas #canvas (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)" (pointerleave)="hoverOut()" (wheel)="wheel($event)"
@@ -86,20 +104,19 @@ interface Ribbon { body: string; node: string; color: THREE.Color; width: number
       }
       @if (hover(); as h) { <span class="tip" [style.left.px]="h.x" [style.top.px]="h.y">{{ h.name }}</span> }
     </div>
-    <mat-button-toggle-group class="sky-overlays" vertical multiple hideMultipleSelectionIndicator [value]="overlayList()" (change)="setOverlays($event.value)"
-      [attr.aria-label]="'sky.overlays' | t">
+    <div class="sky-overlays" role="group" [attr.aria-label]="'sky.overlays' | t">
       @for (o of overlayDefs; track o.key) {
-        <mat-button-toggle [value]="o.key" [matTooltip]="'sky.overlay.' + o.key | t" matTooltipPosition="right"><app-icon [name]="o.icon" [size]="18" /></mat-button-toggle>
+        <button type="button" [class.on]="overlayList().includes(o.key)" [attr.aria-pressed]="overlayList().includes(o.key)" [attr.aria-label]="'sky.overlay.' + o.key | t"
+          (click)="toggleOverlay(o.key)">
+          <app-glyph [key]="'overlay:' + o.key" [size]="22" /><span>{{ 'sky.overlay.' + o.key | t }}</span>
+        </button>
       }
-    </mat-button-toggle-group>
+    </div>
     <div class="sky-views">
       <mat-button-toggle-group hideSingleSelectionIndicator [value]="solarView() ? 'solar' : 'sky'" (change)="view($event.value)">
         <mat-button-toggle value="sky">{{ 'sky.view.sky' | t }}</mat-button-toggle>
         <mat-button-toggle value="solar">{{ 'sky.view.solar' | t }}</mat-button-toggle>
       </mat-button-toggle-group>
-      @for (v of views; track v) {
-        <button type="button" class="sky-look" (click)="look(v)">{{ 'sky.view.' + v | t }}</button>
-      }
     </div>
     @if (noGl()) { <p class="nogl">WebGL non disponibile su questo dispositivo.</p> }
   `,
@@ -113,13 +130,15 @@ interface Ribbon { body: string; node: string; color: THREE.Color; width: number
     .label.hot { opacity: 1; }
     .tip { position: absolute; transform: translate(14px, -130%); background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 8px;
       padding: 4px 9px; font: 600 12.5px var(--font-ui); color: var(--text); white-space: nowrap; }
-    .sky-overlays { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); background: var(--surface); --mat-standard-button-toggle-height: 36px; }
-    .sky-overlays mat-button-toggle { color: var(--muted); }
+    .sky-overlays { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; justify-items: start; gap: 4px; }
+    .sky-overlays button { display: flex; align-items: center; height: 38px; padding: 0 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+      color: var(--text); cursor: pointer; font: 600 12.5px var(--font-ui); transition: border-color 0.2s var(--ease), background 0.2s var(--ease); }
+    .sky-overlays button:not(.on) app-glyph { opacity: 0.35; filter: grayscale(1); }
+    .sky-overlays button.on { border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: var(--isu-soft); }
+    .sky-overlays button span { max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0; transition: max-width 0.25s var(--ease), opacity 0.2s, margin 0.25s var(--ease); }
+    .sky-overlays button:hover span, .sky-overlays button:focus-visible span { max-width: 200px; opacity: 1; margin: 0 6px 0 8px; }
     .sky-views { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .sky-views mat-button-toggle-group { --mat-standard-button-toggle-height: 32px; background: var(--surface); font-size: 12px; }
-    .sky-look { font: 700 8.5px var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); background: var(--surface);
-      border: 1px solid var(--line); border-radius: 999px; padding: 8px 11px; cursor: pointer; }
-    .sky-look:hover { color: var(--accent); }
     .nogl { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
     @media (max-width: 760px) {
       .sky-overlays { top: 12px; transform: none; left: 8px; --mat-standard-button-toggle-height: 32px; }
@@ -135,6 +154,9 @@ export class BodySky implements OnDestroy {
   /** Which layers of nodes to show (null = all): a group of `BodyNode.layer` ids. */
   readonly layers = input<string[] | null>(null);
   readonly nodePick = output<string>();
+  /** True while the camera is close on the person: the page then offers the body's own controls. */
+  readonly closeUp = output<boolean>();
+  private near = false;
   /** Anything picked: nodes, planets, stars, Human Design centres. */
   readonly pick = output<SkyPick>();
 
@@ -148,13 +170,14 @@ export class BodySky implements OnDestroy {
   protected readonly overlayDefs = OVERLAYS;
   protected readonly overlayList = signal<SkyOverlay[]>(this.loadOverlays());
   protected readonly solarView = signal(false);
-  protected readonly views = ['body', 'south', 'zenith'];
 
   private renderer?: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(42, 1, 0.05, 3000);
-  /** The flat person: it turns to face the camera. Holds the silhouette, the nodes, the HD centres, the relations. */
+  /** The flat person: it turns to face the camera. Holds the constellation, the nodes, the HD centres, the relations. */
   private figure = new THREE.Group();
+  /** The painted figure: always shown, it fades as the person becomes the Earth. */
+  private outline = new THREE.Group();
   private groups: Record<SkyOverlay, THREE.Group[]>;
   private horizon = new THREE.Group();
   private ecliptic = new THREE.Group();
@@ -172,6 +195,7 @@ export class BodySky implements OnDestroy {
   private ribbons: Ribbon[] = [];
   /** Where the Sun sits in the scene for the solar view (the Earth = the person at CENTER). */
   private solarOrigin = new THREE.Vector3(0, 1, -RING * RANK['earth']);
+  private originGoal = this.solarOrigin.clone();
   /** Current fade of each overlay (0..1), eased toward on/off. */
   private fade = new Map<SkyOverlay, number>();
   private morph = 0;
@@ -182,12 +206,15 @@ export class BodySky implements OnDestroy {
   private observer?: ResizeObserver;
   /** Orbit camera around a target: yaw (0 = camera south of the person, looking north at the face), pitch, distance. */
   private orbit = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
+  /** True when the target is a place on the figure: it then follows the figure, which stays still on screen. */
+  private pinned = true;
+  /** When the view was last touched. */
+  private touched = performance.now();
   private goal = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch = 0;
   private moved = false;
   private last = { x: 0, y: 0 };
-  private dot = this.dotTexture();
   private glow = this.glowTexture();
   private frame: { lst: number; lat: number; eps: number } = { lst: 0, lat: 45, eps: 23.44 };
   private time = 0;
@@ -225,7 +252,12 @@ export class BodySky implements OnDestroy {
     return DEFAULT_OVERLAYS;
   }
 
-  protected setOverlays(list: SkyOverlay[]): void {
+  protected toggleOverlay(key: SkyOverlay): void {
+    const on = this.overlayList();
+    this.setOverlays(on.includes(key) ? on.filter((k) => k !== key) : [...on, key]);
+  }
+
+  private setOverlays(list: SkyOverlay[]): void {
     this.overlayList.set(list);
     try { localStorage.setItem(OVERLAY_KEY, JSON.stringify(list)); } catch { /* not kept */ }
   }
@@ -262,17 +294,20 @@ export class BodySky implements OnDestroy {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene.background = new THREE.Color('#04060a');
-    this.scene.add(this.universe(), this.horizon, this.ecliptic, this.stars, this.constellations, this.equator, this.hdRing, this.solar, this.ribbonGroup, this.figure);
+    this.scene.add(this.nebula(), this.universe(), this.horizon, this.ecliptic, this.stars, this.constellations, this.equator, this.hdRing, this.solar, this.ribbonGroup, this.figure);
     this.figure.position.set(0, 0, 0);
     this.earth.position.copy(CENTER);
-    this.earth.renderOrder = 10;
+    // Same order as the planets: they are sorted by distance, so the nearer one covers the other.
+    this.earth.renderOrder = 2;
     this.earth.userData['id'] = 'earth';
     this.scene.add(this.earth);
-    this.figure.add(this.silhouette(), this.nodes, this.hdCentres, this.relationsGroup);
+    this.drawFigure();
+    this.figure.add(this.outline, this.nodes, this.hdCentres, this.relationsGroup);
     this.horizon.add(this.ground());
     fetch('sky/sky.json').then((r) => r.json()).then((d) => { this.skyData = d; this.drawConstellations(); }).catch(() => undefined);
+    const star = starTexture();
     for (const [id, pos] of Object.entries(ANCHORS)) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dot, color: '#bfefff', transparent: true, opacity: 0.3, depthWrite: false, depthTest: false }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: star, color: '#bfefff', transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
       s.renderOrder = 5;
       s.position.set(pos[0], pos[1], 0.03);
       s.scale.setScalar(0.04);
@@ -288,6 +323,8 @@ export class BodySky implements OnDestroy {
     let lastT = performance.now();
     let first = true;
     const loop = (now: number) => {
+      // Away on another page: the scene waits, untouched.
+      if (!canvas.isConnected) { lastT = now; this.raf = requestAnimationFrame(loop); return; }
       const dt = Math.min(0.05, (now - lastT) / 1000);
       lastT = now;
       if (!reduce) this.time += dt;
@@ -301,6 +338,8 @@ export class BodySky implements OnDestroy {
   }
 
   private frameStep(dt: number, snap: boolean): void {
+    // Left alone for a while, the solar system turns slowly by itself.
+    if (!snap && this.morph > 0.9 && !this.pointers.size && performance.now() - this.touched > IDLE_MS) this.goal.yaw += dt * 0.045;
     // Ease the camera toward its goal (smooth zoom and view changes).
     const k = snap ? 1 : 1 - Math.pow(0.0015, dt);
     this.orbit.yaw += (this.goal.yaw - this.orbit.yaw) * k;
@@ -312,17 +351,26 @@ export class BodySky implements OnDestroy {
     this.morph = e;
     const solar = e > 0.5;
     if (solar !== this.solarView()) this.solarView.set(solar);
+    const near = this.orbit.dist < CLOSE_UP;
+    if (near !== this.near) {
+      this.near = near;
+      this.closeUp.emit(near);
+    }
     const o = this.orbit;
-    const target = o.target.clone().lerp(this.solarOrigin, e);
+    // The camera's orientation depends only on yaw and pitch. A target on the figure turns with it around CENTER, so
+    // what is zoomed on stays put on screen while the sky turns behind.
+    const facing = new THREE.Quaternion().setFromEuler(new THREE.Euler(-o.pitch, o.yaw, 0, 'YXZ'));
+    const aim = this.pinned ? o.target.clone().sub(CENTER).applyQuaternion(facing).add(CENTER) : o.target.clone();
+    const target = aim.lerp(this.solarOrigin, e);
     this.camera.position.set(
       target.x + Math.sin(o.yaw) * Math.cos(o.pitch) * o.dist,
       target.y + Math.sin(o.pitch) * o.dist,
       target.z + Math.cos(o.yaw) * Math.cos(o.pitch) * o.dist,
     );
     this.camera.lookAt(target);
-    // The flat figure turns to face the camera.
-    const face = Math.atan2(this.camera.position.x - this.figure.position.x, this.camera.position.z - this.figure.position.z);
-    this.figure.rotation.y += (face - this.figure.rotation.y + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+    // The flat figure is a billboard turning around its middle: upright on screen, only the sky turns around it.
+    this.figure.quaternion.copy(facing);
+    const clear = 1 - THREE.MathUtils.smoothstep(e, 0.05, 0.4);
     // Overlays fade in and out; the sky's own overlays also give way to the solar system.
     const step = snap ? 1 : dt / 0.3;
     for (const ov of OVERLAYS) {
@@ -330,40 +378,59 @@ export class BodySky implements OnDestroy {
       const cur = this.fade.get(ov.key)!;
       const next = cur + Math.max(-step, Math.min(step, want - cur));
       this.fade.set(ov.key, next);
-      const f = next * (ov.sky ? 1 - e : 1);
+      // Everything around the body (sky overlays, the HD mandala) is gone before the Earth shows among the planets.
+      const f = next * (ov.sky || ov.key === 'hd' ? clear : 1);
       for (const g of this.groups[ov.key]) this.applyFade(g, f);
     }
     this.applyFade(this.solar, e);
-    // Every body glides between its place in the sky and its place around the Sun.
-    const glide = snap ? 1 : 1 - Math.pow(0.002, dt);
+    // A new instant: every body travels to its new place, along the sphere in the sky and around the Sun in the system.
+    const glide = snap ? 1 : 1 - Math.pow(0.015, dt);
+    this.solarOrigin.lerp(this.originGoal, glide);
+    this.solar.position.copy(this.solarOrigin);
     const tmp = new THREE.Vector3();
     for (const [, b] of this.bodies) {
-      tmp.lerpVectors(b.sky, b.solar, e);
-      b.sprite.position.lerp(tmp, glide);
+      arc(b.skyAt, b.sky, CENTER, glide);
+      arc(b.solarAt, b.solar, ORIGIN, glide);
+      tmp.copy(b.solarAt).add(this.solarOrigin);
+      b.sprite.position.lerpVectors(b.skyAt, tmp, e);
       const m = b.sprite.material as THREE.SpriteMaterial;
       m.opacity = THREE.MathUtils.lerp(b.dim ? 0.4 : 1, 1, e);
       const hot = this.hover()?.id === b.sprite.userData['id'] ? 1.3 : 1;
-      b.sprite.scale.setScalar(b.size * (0.6 + 0.55 * e) * hot);
+      // In the solar system the Moon is a small companion of the Earth; in the sky it keeps its apparent size.
+      const companion = b.sprite.userData['id'] === 'moon' ? 1 - 0.6 * e : 1;
+      b.sprite.scale.setScalar(b.size * companion * (0.6 + 0.55 * e) * hot);
     }
-    // Far out the person becomes the Earth: the figure shrinks into it and the Earth's icon takes its place.
-    const toEarth = THREE.MathUtils.smoothstep(e, 0.45, 0.85);
-    const shrink = 1 - 0.92 * toEarth;
+    // Far out the person becomes the Earth: the painted figure fades, the node stars converge into one point and the
+    // Earth's icon takes their place.
+    // The figure gathers and is gone (e ≈ 0.5) before the Earth fades in (0.5 → 0.85).
+    const gather = THREE.MathUtils.smoothstep(e, 0.15, 0.5);
+    const toEarth = THREE.MathUtils.smoothstep(e, 0.5, 0.85);
+    const shrink = 1 - 0.985 * gather;
     this.figure.scale.setScalar(shrink);
-    this.figure.position.y = CENTER.y * (1 - shrink);
-    this.figure.visible = toEarth < 0.98;
+    this.figure.position.copy(CENTER).sub(CENTER.clone().multiplyScalar(shrink).applyQuaternion(facing));
+    this.figure.visible = gather < 0.99;
+    this.applyFade(this.outline, 1 - THREE.MathUtils.smoothstep(gather, 0, 0.5));
+    // The stars keep a readable size while they gather (the group's scale would make them vanish first).
+    const keep = 1 / Math.max(0.3, shrink);
     (this.earth.material as THREE.SpriteMaterial).opacity = toEarth;
     this.earth.visible = toEarth > 0.01;
-    this.earth.scale.setScalar(0.09 * (0.6 + 0.55 * e) * (this.hover()?.id === 'earth' ? 1.3 : 1));
+    this.earth.scale.setScalar(0.078 * (0.6 + 0.55 * e) * (this.hover()?.id === 'earth' ? 1.3 : 1));
     this.updateRibbons(e);
     for (const sp of this.sparks) {
       const u = (this.time * 0.3 + sp.off) % 1;
       sp.spark.position.copy(sp.curve.getPoint(u));
       (sp.spark.material as THREE.SpriteMaterial).opacity = Math.sin(u * Math.PI) * (this.fade.get('nodes') ?? 1);
     }
+    // Node stars: sized by their light; a lit one twinkles softly (size and brightness, each at its own phase).
+    const nodesFade = Math.max(0, (this.nodes.userData['f'] as number | undefined) ?? 1);
     for (const [, s] of this.nodeSprites) {
       const lit = (s.userData['light'] as number | undefined) ?? 0;
       const hot = s.userData['hot'] ? 1.7 : 1;
-      s.scale.setScalar((0.026 + lit * 0.03 + Math.sin(this.time * 2.4 + s.position.y * 9) * 0.004 * lit) * hot);
+      const phase = this.time * 2.1 + s.position.y * 9 + s.position.x * 13;
+      const tw = Math.sin(phase) * 0.6 + Math.sin(phase * 1.7 + 1.3) * 0.4;
+      s.scale.setScalar((0.025 + lit * 0.028 + tw * 0.004 * lit) * hot * keep);
+      const mat = s.material as THREE.SpriteMaterial;
+      if (mat.userData['base'] !== undefined) mat.opacity = Math.min(1, mat.userData['base'] * (1 + 0.22 * lit * tw)) * nodesFade * (1 - gather);
     }
     // The sky's colour follows the Sun by day, deep space in the solar view.
     const bg = (this.scene.background as THREE.Color);
@@ -373,17 +440,20 @@ export class BodySky implements OnDestroy {
   }
 
   private dayLight = 0;
-  private earth = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('earth'), transparent: true, opacity: 0, depthWrite: false, depthTest: false, sizeAttenuation: false }));
+  private earth = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('earth'), transparent: true, opacity: 0, depthWrite: true, depthFunc: THREE.AlwaysDepth, alphaTest: 0.02, sizeAttenuation: false }));
 
   private resize(): void {
     const el = this.canvas().nativeElement.parentElement!;
     const w = el.clientWidth;
     const h = el.clientHeight;
+    if (!w || !h) return; // the page is not on screen
     this.renderer?.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     // On a narrow screen the camera backs off a little so the solar system fits.
     this.camera.fov = this.camera.aspect < 0.8 ? 52 : 42;
     this.camera.updateProjectionMatrix();
+    // Resizing clears the canvas: draw again at once, so it never blinks.
+    this.renderer?.render(this.scene, this.camera);
   }
 
   // ---------- sky geometry ----------
@@ -430,6 +500,7 @@ export class BodySky implements OnDestroy {
   // ---------- interaction ----------
 
   protected down(e: PointerEvent): void {
+    this.touched = performance.now();
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     this.moved = false;
     this.last = { x: e.clientX, y: e.clientY };
@@ -443,6 +514,7 @@ export class BodySky implements OnDestroy {
   }
 
   protected move(e: PointerEvent): void {
+    this.touched = performance.now();
     if (this.pointers.has(e.pointerId)) {
       this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (this.pointers.size === 2) {
@@ -469,6 +541,7 @@ export class BodySky implements OnDestroy {
   }
 
   protected up(e: PointerEvent): void {
+    this.touched = performance.now();
     const wasPinch = this.pointers.size > 1;
     this.pointers.delete(e.pointerId);
     if (this.pointers.size < 2) this.pinch = 0;
@@ -476,13 +549,15 @@ export class BodySky implements OnDestroy {
     const hits = this.pickAt(e);
     if (!hits.length) return;
     if (hits.length > 1 && this.morph < 0.5) {
-      // Several things under the pointer: fly closer to them so they separate.
+      // Several things under the pointer: the nearest one opens, and the camera flies closer so they separate.
       const c = new THREE.Vector3();
       for (const h of hits) c.add(h.obj.getWorldPosition(new THREE.Vector3()));
       c.divideScalar(hits.length);
+      // A cluster on the body is kept in the figure's own frame; one in the sky stays in the world.
+      this.pin(hits.some((x) => x.kind === 'node'));
+      if (this.pinned) c.sub(CENTER).applyQuaternion(this.figure.quaternion.clone().invert()).add(CENTER);
       this.goal.target.copy(c);
       this.goal.dist = Math.max(0.8, this.goal.dist * 0.45);
-      return;
     }
     const h = hits[0];
     if (h.kind === 'node') {
@@ -500,6 +575,7 @@ export class BodySky implements OnDestroy {
 
   protected wheel(e: WheelEvent): void {
     e.preventDefault();
+    this.touched = performance.now();
     this.zoom(Math.exp(e.deltaY * 0.0012));
   }
 
@@ -509,22 +585,21 @@ export class BodySky implements OnDestroy {
     if (this.goal.dist > 2.5) this.goal.target.lerp(CENTER, 0.5);
   }
 
-  /** Sky or solar system: the same scene, the camera backs off and every body glides to its other place. */
-  protected view(v: 'sky' | 'solar'): void {
-    if (v === 'solar') this.goal = { yaw: this.goal.yaw, pitch: 0.85, dist: 16, target: CENTER.clone() };
-    else this.goal = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
+  /** Switches the frame of the camera's target, converting the current one so nothing jumps. */
+  private pin(on: boolean): void {
+    if (on === this.pinned) return;
+    const q = this.figure.quaternion.clone();
+    if (on) q.invert();
+    for (const t of [this.orbit.target, this.goal.target]) t.sub(CENTER).applyQuaternion(q).add(CENTER);
+    this.pinned = on;
   }
 
-  /** Preset views: the person, the southern sky from behind the head, the zenith. */
-  protected look(key: string): void {
-    const head = new THREE.Vector3(0, 1.7, 0);
-    const v: Record<string, { yaw: number; pitch: number; dist: number; target: THREE.Vector3 }> = {
-      body: { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() },
-      south: { yaw: Math.PI, pitch: 0.18, dist: 1.4, target: head },
-      zenith: { yaw: 0, pitch: -1.2, dist: 0.9, target: head },
-    };
-    const g = v[key];
-    this.goal = { yaw: g.yaw, pitch: g.pitch, dist: g.dist, target: g.target.clone() };
+  /** Sky or solar system: the same scene, the camera backs off and every body glides to its other place. */
+  protected view(v: 'sky' | 'solar'): void {
+    this.touched = performance.now();
+    this.pin(true);
+    if (v === 'solar') this.goal = { yaw: this.goal.yaw, pitch: 0.85, dist: 16, target: CENTER.clone() };
+    else this.goal = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
   }
 
   /** What is under the pointer, nearest first; things within 16 px of each other count as overlapping. */
@@ -570,6 +645,7 @@ export class BodySky implements OnDestroy {
       this.dayLight = THREE.MathUtils.clamp((hs.alt + 8) / 30, 0, 1);
     }
     this.drawLights(m, ev, node);
+    this.picks.push({ kind: 'planet', id: 'earth', name: this.i18n.t('planet.earth'), obj: this.earth });
     for (const [id, s] of this.nodeSprites) if (s.visible) this.picks.push({ kind: 'node', id, name: this.store.nodeName(id), obj: s });
     this.drawRibbons(m, ev, node);
     if (node) this.drawRelations(node);
@@ -674,7 +750,7 @@ export class BodySky implements OnDestroy {
       }
     });
     const defined = new Set(m.humanDesign.definedCenters);
-    const c = (id: string) => new THREE.Vector3(HD_CENTERS[id][0], HD_CENTERS[id][1], 0.02);
+    const c = (id: string) => new THREE.Vector3(...onFigure(HD_CENTERS[id][0], HD_CENTERS[id][1]), 0.02);
     for (const [a, b] of HD_LINKS) this.line([c(a), c(b)], '#7fe3ea', 0.3, this.hdCentres);
     for (const id of Object.keys(HD_CENTERS)) {
       const on = defined.has(id);
@@ -694,8 +770,14 @@ export class BodySky implements OnDestroy {
   private drawSolarRings(): void {
     for (const [body, rank] of Object.entries(RANK)) {
       const r = rank * RING;
-      const pts = Array.from({ length: 129 }, (_, i) => new THREE.Vector3(Math.cos((i / 128) * Math.PI * 2) * r, 0, Math.sin((i / 128) * Math.PI * 2) * r));
-      this.line(pts, body === 'earth' ? '#6c8fe0' : '#7fe3ea', body === 'earth' ? 0.55 : 0.22, this.solar);
+      // The same compression as the planets (`compact`), so each one rides its own line above or below the plane.
+      const [incl, node] = ORBIT[body];
+      const pts = Array.from({ length: 129 }, (_, i) => {
+        const lon = (i / 128) * Math.PI * 2;
+        const lat = Math.atan(Math.tan(incl * D) * Math.sin(lon - node * D)) * LAT_GAIN;
+        return new THREE.Vector3(Math.cos(lon) * Math.cos(lat) * r, Math.sin(lat) * r, -Math.sin(lon) * Math.cos(lat) * r);
+      });
+      this.line(pts, body === 'earth' ? '#6c8fe0' : '#7fe3ea', body === 'earth' ? 0.22 : body === 'pluto' ? 0.05 : 0.09, this.solar);
     }
     // A faint disc of the plane, and the Earth's place glowing: that is the person.
     const disc = new THREE.Mesh(new THREE.RingGeometry(RING * 0.6, RING * 9.4, 96), new THREE.MeshBasicMaterial({ color: '#7fe3ea', transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false }));
@@ -713,8 +795,9 @@ export class BodySky implements OnDestroy {
     const helio = new Map((m.helio ?? []).map((h) => [h.body, h] as const));
     const earth = helio.get('earth');
     const earthAt = earth ? this.compact('earth', earth.x, earth.y, earth.z) : new THREE.Vector3(0, 0, RING * RANK['earth']);
-    this.solarOrigin = CENTER.clone().sub(earthAt);
-    this.solar.position.copy(this.solarOrigin);
+    const first = !this.bodies.size;
+    this.originGoal.copy(CENTER).sub(earthAt);
+    if (first) this.solarOrigin.copy(this.originGoal);
     const seen = new Set<string>();
     for (const b of m.sky) {
       if (b.id === 'north-node') continue;
@@ -722,23 +805,24 @@ export class BodySky implements OnDestroy {
       const h = this.eclToHor(b.longitude, b.latitude ?? 0);
       const sky = this.dir(h.az, h.alt, SR * 0.96);
       let solar: THREE.Vector3;
-      if (b.id === 'sun') solar = this.solarOrigin.clone();
+      if (b.id === 'sun') solar = new THREE.Vector3();
       else if (b.id === 'moon') {
         const l = b.longitude * D;
-        solar = CENTER.clone().add(new THREE.Vector3(Math.cos(l) * 0.42, 0.05, -Math.sin(l) * 0.42));
+        solar = CENTER.clone().add(new THREE.Vector3(Math.cos(l) * 0.42, 0.05, -Math.sin(l) * 0.42)).sub(this.originGoal);
       } else {
         const p = helio.get(b.id);
-        solar = p ? this.compact(b.id, p.x, p.y, p.z).add(this.solarOrigin) : sky.clone();
+        solar = p ? this.compact(b.id, p.x, p.y, p.z) : sky.clone().sub(this.originGoal);
       }
-      const size = b.id === 'sun' ? 0.12 : b.id === 'moon' ? 0.06 : b.id === 'jupiter' || b.id === 'saturn' ? 0.1 : 0.08;
+      const size = b.id === 'sun' ? 0.105 : b.id === 'moon' ? 0.053 : b.id === 'jupiter' || b.id === 'saturn' ? 0.087 : 0.07;
       let body = this.bodies.get(b.id);
       const tex = iconTexture(b.id, phase);
       if (!body) {
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false }));
-        sprite.renderOrder = 10;
+        // Drawn before the ribbons and writing depth: an influence passing in front of a planet is drawn over it.
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, alphaTest: 0.2, sizeAttenuation: false }));
+        sprite.renderOrder = 2;
         sprite.userData['id'] = b.id;
         this.scene.add(sprite);
-        body = { sprite, sky, solar, below: false, size, dim: false };
+        body = { sprite, sky, solar, skyAt: sky.clone(), solarAt: solar.clone(), below: false, size, dim: false };
         sprite.position.copy(sky);
         this.bodies.set(b.id, body);
       }
@@ -800,29 +884,56 @@ export class BodySky implements OnDestroy {
         uniform vec3 color; uniform float time; uniform float alpha; varying vec2 vUv;
         void main() {
           float edge = pow(1.0 - abs(vUv.y * 2.0 - 1.0), 1.8);
-          float along = smoothstep(0.0, 0.06, vUv.x) * (1.0 - 0.8 * smoothstep(0.55, 1.0, vUv.x));
+          float along = smoothstep(0.0, 0.2, vUv.x) * (1.0 - 0.8 * smoothstep(0.55, 1.0, vUv.x));
           float flow = 0.6 + 0.4 * sin(vUv.x * 16.0 - time * 2.4);
-          gl_FragColor = vec4(color * (0.8 + 0.4 * edge), edge * along * flow * alpha);
+          gl_FragColor = vec4(color * (0.75 + 0.2 * edge), edge * along * flow * alpha * 0.55);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });
   }
 
+  /**
+   * The light an influence leaves on its planet, shaded as if the icon were a 3D ball: it wraps the side the stream
+   * leaves from and spills a little past the rim. A camera-facing plane 1.8 times the disc.
+   */
+  private static shellMesh(color: THREE.Color): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: { color: { value: color }, dir: { value: new THREE.Vector3(0, 0, 1) }, alpha: { value: 1 }, time: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xy * 1.8; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform vec3 color; uniform vec3 dir; uniform float alpha; uniform float time; varying vec2 vP;
+        void main() {
+          float r = length(vP);
+          vec3 n = r < 1.0 ? vec3(vP, sqrt(1.0 - r * r)) : vec3(vP / r, 0.0);
+          float facing = max(dot(n, dir), 0.0);
+          float inside = pow(facing, 2.0) * 0.85 + 0.18 * pow(1.0 - n.z, 2.0);
+          float halo = exp(-(r - 1.0) * 4.5) * (0.18 + 0.85 * pow(facing, 2.0)) * (1.0 - smoothstep(1.4, 1.8, r));
+          float edge = smoothstep(0.98, 1.02, r);
+          gl_FragColor = vec4(color, mix(inside, halo, edge) * alpha * 0.5 * (0.9 + 0.1 * sin(time * 2.4)));
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    }));
+    mesh.renderOrder = 3;
+    return mesh;
+  }
+
   /** Which planets reach which nodes: the selected event's, otherwise the strongest readings of the moment. */
   private drawRibbons(m: Moment | null, ev: DEvent | null, node: string | null): void {
-    for (const r of this.ribbons) { this.ribbonGroup.remove(r.mesh); r.mesh.geometry.dispose(); (r.mesh.material as THREE.Material).dispose(); }
+    for (const r of this.ribbons) { this.ribbonGroup.remove(r.mesh, r.shell); r.shell.geometry.dispose(); r.shell.material.dispose(); r.mesh.geometry.dispose(); (r.mesh.material as THREE.Material).dispose(); }
     this.ribbons = [];
     if (!m) return;
     const bodiesOf = (e: DEvent) => Object.entries(e.subjects).filter(([k]) => /^(body|transitBody|bodyA|bodyB)$/.test(k)).flatMap(([, v]) => v.split(','));
     const pairs: { body: string; node: string; weight: number; strong: boolean }[] = [];
-    if (ev) for (const b of bodiesOf(ev)) for (const z of ev.zones.filter((z) => ANCHORS[z]).slice(0, 4)) pairs.push({ body: b, node: z, weight: 1, strong: true });
-    else if (!node) {
-      for (const r of m.events.filter((e) => e.family === 'reading').sort((a, b) => b.weight - a.weight)) {
-        for (const b of bodiesOf(r)) for (const z of r.zones.filter((z) => ANCHORS[z]).slice(0, 2)) {
-          if (!pairs.some((p) => p.body === b && p.node === z)) pairs.push({ body: b, node: z, weight: Math.min(1, r.weight), strong: false });
-        }
-        if (pairs.length >= 12) break;
+    // The influences of the moment are always there; the selection's own are added first, stronger.
+    const add = (e: DEvent, zones: number, weight: number, strong: boolean) => {
+      for (const b of bodiesOf(e)) for (const z of e.zones.filter((z) => ANCHORS[z]).slice(0, zones)) {
+        if (!pairs.some((p) => p.body === b && p.node === z)) pairs.push({ body: b, node: z, weight, strong });
       }
+    };
+    if (ev) add(ev, 4, 1, true);
+    for (const r of m.events.filter((e) => e.family === 'reading').sort((a, b) => b.weight - a.weight)) {
+      if (pairs.length >= 12) break;
+      add(r, 2, Math.min(1, r.weight), !!node && r.zones.includes(node));
     }
     const N = 32;
     const index: number[] = [];
@@ -837,9 +948,11 @@ export class BodySky implements OnDestroy {
       const mesh = new THREE.Mesh(g, BodySky.ribbonMaterial(color));
       mesh.frustumCulled = false;
       mesh.renderOrder = 3;
-      mesh.material.opacity = p.strong ? 1 : 0.35 + 0.5 * p.weight;
+      mesh.material.opacity = p.strong ? 1 : 0.6 + 0.3 * p.weight;
       this.ribbonGroup.add(mesh);
-      this.ribbons.push({ body: p.body, node: p.node, color, width: p.strong ? 0.07 : 0.035 + 0.03 * p.weight, mesh, strong: p.strong });
+      const shell = BodySky.shellMesh(color);
+      this.ribbonGroup.add(shell);
+      this.ribbons.push({ body: p.body, node: p.node, color, width: p.strong ? 0.07 : 0.035 + 0.03 * p.weight, mesh, shell, strong: p.strong });
     }
   }
 
@@ -860,16 +973,35 @@ export class BodySky implements OnDestroy {
       node.getWorldPosition(b);
       const len = a.distanceTo(b);
       mid.lerpVectors(a, b, 0.5).add(new THREE.Vector3(0, 0.18 * len, 0));
+      // The band is born on the ball's surface, on the side facing its node: never cut across the middle of the disc.
+      const radius = body.sprite.scale.x * discRadius(r.body) * a.distanceTo(this.camera.position);
+      const out = t.subVectors(mid, a).normalize().clone();
+      r.shell.position.copy(a).addScaledVector(view.subVectors(this.camera.position, a).normalize(), radius * 0.15);
+      r.shell.quaternion.copy(this.camera.quaternion);
+      r.shell.scale.setScalar(radius * 1.8);
+      r.shell.material.uniforms['dir'].value.copy(out).applyQuaternion(this.camera.quaternion.clone().invert());
+      r.shell.material.uniforms['time'].value = this.time;
+      r.shell.material.uniforms['alpha'].value = (r.mesh.material as THREE.Material).opacity;
+      a.addScaledVector(out, radius * 0.8);
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       const pos = r.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       const N = pos.count / 2 - 1;
       const width = r.width * (1 + 1.6 * e);
+      const prev = new THREE.Vector3();
       for (let i = 0; i <= N; i++) {
         const u = i / N;
         curve.getPoint(u, p);
         curve.getTangent(u, t);
         view.subVectors(this.camera.position, p).normalize();
-        side.crossVectors(t, view).normalize().multiplyScalar(width * (0.3 + 0.7 * (1 - u)));
+        const taper = width * (0.3 + 0.7 * (1 - u));
+        const soak = THREE.MathUtils.smoothstep(u, 0, 0.25);
+        side.crossVectors(t, view);
+        // Where the stream runs toward the camera the band narrows to nothing instead of folding on itself.
+        const across = THREE.MathUtils.smoothstep(side.length(), 0.05, 0.45);
+        side.normalize();
+        if (side.dot(prev) < 0) side.negate();
+        prev.copy(side);
+        side.multiplyScalar(THREE.MathUtils.lerp(Math.max(radius * 0.9, taper), taper, soak) * across);
         pos.setXYZ(2 * i, p.x + side.x, p.y + side.y, p.z + side.z);
         pos.setXYZ(2 * i + 1, p.x - side.x, p.y - side.y, p.z - side.z);
       }
@@ -919,7 +1051,8 @@ export class BodySky implements OnDestroy {
     const node = this.selectedNode();
     const layers = this.layers();
     const wanted = new Set<string>();
-    if ((this.fade.get('nodes') ?? 0) > 0.5) {
+    // No body names once the person has started turning into the Earth.
+    if ((this.fade.get('nodes') ?? 0) > 0.5 && this.morph < 0.15) {
       for (const z of ev?.zones ?? []) wanted.add(z);
       if (node) wanted.add(node);
       if (node) for (const r of this.relations()) {
@@ -952,55 +1085,54 @@ export class BodySky implements OnDestroy {
   // ---------- primitives ----------
 
   /**
-   * The person as a flat silhouette (front view, ~1.82 m): a tonal fill lit from the upper left, a thin luminous
-   * outline and a soft halo behind. It lives in the figure group, which always faces the camera.
+   * The person is Leonardo's Vitruvian Man (c. 1490; photo by Luc Viatour, public domain, Wikimedia Commons): the body
+   * alone, cut along its outline (no circle, square or notes) and filled with colour, Leonardo's ink on top, lit from
+   * the upper left like the planet icons (`public/figure.webp`, 1965×1957 px; `FIGURE` places it). The body nodes are
+   * points of light on it.
    */
-  private silhouette(): THREE.Group {
-    const g = new THREE.Group();
-    const right: [number, number][] = [
-      [0.045, 1.53], [0.058, 1.465], [0.15, 1.425], [0.215, 1.392], [0.245, 1.33], [0.255, 1.2], [0.272, 1.06], [0.292, 0.9], [0.305, 0.8],
-      [0.29, 0.74], [0.262, 0.762], [0.25, 0.88], [0.228, 1.04], [0.205, 1.17], [0.186, 1.08], [0.162, 1.0], [0.176, 0.9], [0.17, 0.78],
-      [0.15, 0.6], [0.13, 0.45], [0.124, 0.3], [0.112, 0.12], [0.145, 0.04], [0.132, 0.0], [0.045, 0.0], [0.05, 0.1], [0.058, 0.3],
-      [0.052, 0.5], [0.028, 0.74],
-    ];
-    const pts = [...right, [0, 0.765] as [number, number], ...[...right].reverse().map(([x, y]) => [-x, y] as [number, number])].map(([x, y]) => new THREE.Vector2(x, y));
-    const body = new THREE.Shape();
-    body.moveTo(pts[0].x, pts[0].y);
-    body.splineThru(pts.slice(1));
-    body.closePath();
-    const head = new THREE.Shape();
-    head.absellipse(0, 1.638, 0.092, 0.116, 0, Math.PI * 2, false, 0);
-    const fill = new THREE.ShaderMaterial({
-      uniforms: {},
-      vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `
-        varying vec2 vP;
-        void main() {
-          vec3 low = vec3(0.035, 0.11, 0.13);
-          vec3 high = vec3(0.10, 0.30, 0.34);
-          vec3 c = mix(low, high, smoothstep(0.0, 1.75, vP.y));
-          float light = 1.0 - smoothstep(0.0, 0.75, distance(vP, vec2(-0.1, 1.42)));
-          float shade = smoothstep(0.05, 0.3, vP.x) * 0.25;
-          c += vec3(0.25, 0.55, 0.58) * light * 0.35;
-          c *= 1.0 - shade;
-          gl_FragColor = vec4(c, 0.94);
-        }`,
-      transparent: true, depthWrite: false,
+  private drawFigure(): void {
+    const material = new THREE.MeshBasicMaterial({ color: '#d9d4c8', transparent: true, opacity: 0, depthWrite: false });
+    const w = FIGURE.width / FIGURE.ppm;
+    const h = FIGURE.height / FIGURE.ppm;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+    plane.position.set(w / 2 - FIGURE.axis / FIGURE.ppm, FIGURE.ground / FIGURE.ppm - h / 2, 0);
+    plane.renderOrder = 1;
+    this.outline.add(plane);
+    new THREE.TextureLoader().load('figure.webp', (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      material.map = tex;
+      material.userData['base'] = 1;
+      material.opacity = 1;
+      material.needsUpdate = true;
+      this.refade(this.outline);
     });
-    for (const s of [body, head]) {
-      const halo = new THREE.Mesh(new THREE.ShapeGeometry(s, 48), new THREE.MeshBasicMaterial({ color: '#7fe3ea', transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending }));
-      halo.scale.set(1.08, 1.02, 1);
-      halo.position.set(0, -0.01, -0.01);
-      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(s, 48), fill);
-      mesh.renderOrder = 1;
-      const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(s.getSpacedPoints(220).map((p) => new THREE.Vector3(p.x, p.y, 0.005))),
-        new THREE.LineBasicMaterial({ color: '#7fe3ea', transparent: true, opacity: 0.75 }));
-      outline.renderOrder = 2;
-      g.add(halo, mesh, outline);
-    }
-    // The spine of light: a faint central line where the chakras and the HD centres sit.
-    this.line([new THREE.Vector3(0, 0.78, 0.006), new THREE.Vector3(0, 1.76, 0.006)], '#7fe3ea', 0.18, g);
-    return g;
+  }
+
+  /** The universe's own light: a very faint tint, a soft band along the Milky Way and two wide clouds. */
+  private nebula(): THREE.Mesh {
+    const axis = new THREE.Vector3(0, 1, 0).applyAxisAngle(new THREE.Vector3(1, 0, 0), 1.05);
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1500, 48, 32), new THREE.ShaderMaterial({
+      uniforms: { axis: { value: axis } },
+      vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `
+        uniform vec3 axis; varying vec3 vD;
+        void main() {
+          vec3 d = normalize(vD);
+          float h = dot(d, axis);
+          float band = exp(-h * h * 14.0);
+          float knots = 0.65 + 0.35 * sin(d.x * 5.0 + sin(d.z * 4.0) * 2.0) * sin(d.y * 6.0 + d.x * 3.0);
+          float a = pow(max(dot(d, normalize(vec3(-0.6, 0.35, -0.7))), 0.0), 3.0);
+          float b = pow(max(dot(d, normalize(vec3(0.75, -0.2, 0.55))), 0.0), 3.0);
+          vec3 c = vec3(0.10, 0.14, 0.24) * band * knots * 0.55 + vec3(0.03, 0.11, 0.13) * a * 0.6 + vec3(0.11, 0.06, 0.17) * b * 0.55;
+          float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+          gl_FragColor = vec4(c + grain / 255.0, 1.0);
+        }`,
+      side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    }));
+    mesh.renderOrder = -10;
+    mesh.frustumCulled = false;
+    return mesh;
   }
 
   /** A faint universe far behind everything: stars and a soft band like the Milky Way. */
@@ -1023,7 +1155,7 @@ export class BodySky implements OnDestroy {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.3, vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false, sizeAttenuation: false }));
+    return new THREE.Points(g, new THREE.PointsMaterial({ size: 1.2, vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, sizeAttenuation: false }));
   }
 
   /** The ground: a translucent disc engraved with luminous rings and the 24 directions (part of the horizon overlay). */
@@ -1068,26 +1200,6 @@ export class BodySky implements OnDestroy {
     return new THREE.CanvasTexture(c);
   }
 
-  /** A body node: a flat disc with a darker rim and a soft halo, tinted by its valence. */
-  private dotTexture(): THREE.Texture {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    const g = c.getContext('2d')!;
-    const h = g.createRadialGradient(32, 32, 10, 32, 32, 32);
-    h.addColorStop(0, 'rgba(255,255,255,0.35)');
-    h.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = h;
-    g.fillRect(0, 0, 64, 64);
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.arc(32, 32, 11, 0, Math.PI * 2);
-    g.fill();
-    g.strokeStyle = 'rgba(10,11,15,0.6)';
-    g.lineWidth = 3;
-    g.stroke();
-    return new THREE.CanvasTexture(c);
-  }
-
   private textCache = new Map<string, THREE.Texture>();
   private textTexture(text: string, color: string): THREE.Texture {
     const key = text + color;
@@ -1125,11 +1237,27 @@ export class BodySky implements OnDestroy {
   }
 }
 
+/** The picture's size, its scale (px per metre), and the pixel column and row that are x = 0 and y = 0. */
+const FIGURE = { width: 1965, height: 1957, ppm: 876, axis: 982, ground: 1922 };
+/** Heights on an upright 1.8 m body → the same landmark on the standing figure of the drawing. */
+const HEIGHTS: [number, number][] = [[0, 0], [0.48, 0.45], [0.86, 0.92], [0.98, 1.04], [1.12, 1.14], [1.26, 1.33], [1.3, 1.43], [1.47, 1.53], [1.56, 1.61], [1.65, 1.68], [1.8, 1.8], [2, 2]];
+
+function along(table: [number, number][], at: number): number {
+  const i = Math.max(1, table.findIndex(([x]) => x >= at));
+  const [a, b] = [table[i - 1], table[i]];
+  return a[1] + (b[1] - a[1]) * THREE.MathUtils.clamp((at - a[0]) / (b[0] - a[0]), 0, 1);
+}
+
+/** A place on an upright symmetric body → that place on the drawing. */
+function onFigure(x: number, y: number): [number, number] {
+  return [x, along(HEIGHTS, y)];
+}
+
 /**
- * 3D anchors of the body nodes (the figure faces +z; the person's right is −x). Places are on the silhouette;
- * inner layers sit near their seat, a little out of the body so they can be told apart.
+ * 3D anchors of the body nodes on an upright body (the figure faces +z; the person's right is −x); `ANCHORS` moves
+ * them onto the painted figure. Inner layers sit near their seat, a little out so they can be told apart.
  */
-const ANCHORS: Record<string, [number, number, number]> = {
+const UPRIGHT: Record<string, [number, number, number]> = {
   brain: [0, 1.68, 0.02], head: [0, 1.63, 0.1], eyes: [0, 1.65, 0.1], ears: [0.1, 1.62, 0], nose: [0, 1.6, 0.11], mouth: [0, 1.56, 0.1],
   throat: [0, 1.47, 0.05], shoulders: [0.24, 1.3, 0], lungs: [-0.08, 1.3, 0.07], heart: [0.045, 1.26, 0.09], stomach: [0.04, 1.12, 0.09],
   'solar-plexus': [0, 1.15, 0.1], liver: [-0.075, 1.1, 0.08], gut: [0, 0.98, 0.09], kidneys: [0.06, 1.02, -0.08], pelvis: [0, 0.86, 0.09],
@@ -1157,3 +1285,7 @@ const ANCHORS: Record<string, [number, number, number]> = {
   'domain-6': [-0.4, 0.4, 0], 'domain-7': [0.5, 1.4, 0], 'domain-8': [0.55, 1.2, 0], 'domain-9': [0.55, 1.0, 0], 'domain-10': [0.5, 0.8, 0],
   'domain-11': [0.45, 0.6, 0], 'domain-12': [0.4, 0.4, 0],
 };
+
+/** The anchors as drawn. The life domains are a ring around the person, not places on the body: they stay put. */
+const ANCHORS: Record<string, [number, number, number]> = Object.fromEntries(Object.entries(UPRIGHT).map(([id, [x, y, z]]) =>
+  [id, (id.startsWith('domain-') ? [x, y, z] : [...onFigure(x, y), z]) as [number, number, number]]));

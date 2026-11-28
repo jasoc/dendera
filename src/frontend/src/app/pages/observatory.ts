@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, untracked } from '@angular/core';
-import { Icon } from '../components/icon';
+import { Glyph } from '../components/glyph';
 import { I18n, TPipe } from '../core/i18n';
 import { Store } from '../core/store';
 import { visualOf } from '../core/visuals';
@@ -10,7 +10,7 @@ import { visualOf } from '../core/visuals';
  */
 @Component({
   selector: 'app-observatory',
-  imports: [TPipe, Icon],
+  imports: [TPipe, Glyph],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="page">
@@ -23,7 +23,7 @@ import { visualOf } from '../core/visuals';
       @for (i of influences(); track i.id) {
         <section class="influence">
           <div class="head">
-            <app-icon [name]="icon(i)" [size]="22" />
+            <app-glyph [key]="'influence:' + i.id" [size]="34" />
             <div>
               <h2>{{ i.name }}@if (i.reliability === 'derived') { <span class="derived">{{ 'observatory.derived' | t }}</span> }</h2>
               <p class="desc">{{ i.description }}</p>
@@ -37,7 +37,7 @@ import { visualOf } from '../core/visuals';
           <div class="signals">
             @for (s of signalsOf(i.id); track s.key) {
               <div class="signal" [style.--c]="color(s.kind)">
-                <span class="dot"></span>
+                <app-glyph [key]="'kind:' + s.kind" [size]="20" />
                 <div>
                   <b>{{ s.label }}</b>
                   <span>{{ s.detail }}</span>
@@ -51,7 +51,7 @@ import { visualOf } from '../core/visuals';
           <details>
             <summary>{{ 'observatory.kinds' | t: { n: i.kinds.length } }}</summary>
             <ul>
-              @for (k of i.kinds; track k.kind) { <li><b>{{ k.name }}</b> — {{ k.description }}</li> }
+              @for (k of i.kinds; track k.kind) { <li><app-glyph [key]="'kind:' + k.kind" [size]="15" /> <b>{{ k.name }}</b> — {{ k.description }}</li> }
             </ul>
           </details>
         </section>
@@ -86,8 +86,7 @@ import { visualOf } from '../core/visuals';
     .meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
     .bad { color: var(--danger); }
     .signals { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-    .signal { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 4px 8px; align-items: start; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
-    .signal .dot { width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); background: var(--c); margin-top: 5px; }
+    .signal { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 8px; align-items: start; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; }
     .signal b { display: block; font-weight: 600; }
     .signal span { font-size: 12px; color: var(--muted); }
     .meter { grid-column: 2; height: 4px; background: var(--line-strong); border-radius: 2px; overflow: hidden; }
@@ -127,8 +126,5 @@ export class Observatory {
   }
   protected color(kind: string) {
     return visualOf(kind).color;
-  }
-  protected icon(i: { kinds: { kind: string }[] }) {
-    return visualOf(i.kinds[0]?.kind ?? '').icon;
   }
 }

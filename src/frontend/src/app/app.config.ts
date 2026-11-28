@@ -1,11 +1,12 @@
 import { ApplicationConfig, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouteReuseStrategy, provideRouter, withComponentInputBinding } from '@angular/router';
 import { registerLocaleData } from '@angular/common';
 import localeIt from '@angular/common/locales/it';
 import { provideNativeDateAdapter, MAT_DATE_LOCALE } from '@angular/material/core';
 import { routes } from './app.routes';
 import { I18n } from './core/i18n';
+import { KeepHome } from './core/keep-home';
 
 registerLocaleData(localeIt);
 
@@ -14,6 +15,7 @@ export const appConfig: ApplicationConfig = {
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withFetch()),
     provideRouter(routes, withComponentInputBinding()),
+    { provide: RouteReuseStrategy, useClass: KeepHome },
     { provide: LOCALE_ID, useValue: 'it-IT' },
     provideNativeDateAdapter(),
     { provide: MAT_DATE_LOCALE, useValue: 'it-IT' },

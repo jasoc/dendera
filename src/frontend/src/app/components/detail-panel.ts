@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { Api, errorText } from '../core/api';
 import { I18n, TPipe } from '../core/i18n';
 import { DEvent, Narration, SignalView } from '../core/models';
+import { iconTexture } from '../core/sky-icons';
 import { Store } from '../core/store';
+import { Glyph } from './glyph';
 import { VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
 import { SkyPick } from './body-sky';
 
@@ -14,9 +16,14 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
  * the AI's description on demand), a body node (its place in the hierarchy, its relations, the readings on it), a
  * signal (its value and its influence).
  */
+const EARTH_SIGNALS = new Set(['geomagnetic', 'solar-wind', 'imf-bz', 'xray-flare', 'schumann', 'pressure', 'pressure-change', 'temperature',
+  'temperature-swing', 'humidity', 'muggy', 'dryness', 'wind', 'air-quality', 'pollen', 'uv', 'photoperiod', 'photoperiod-change', 'day-phase']);
+const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode',
+  'fast-solar-wind', 'solar-flare', 'dawn-dusk']);
+
 @Component({
   selector: 'app-detail',
-  imports: [TPipe],
+  imports: [TPipe, Glyph],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (sel()?.type) {
@@ -25,11 +32,11 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
         <header>
           <div class="chips">
             <span class="chip" [style.color]="e.family === 'fact' ? 'var(--accent)' : school(e)">{{ (e.family === 'fact' ? 'family.fact' : 'family.reading') | t }}</span>
-            @if (e.school) { <span class="chip" [style.color]="school(e)">{{ store.schoolName(e.school) }}</span> }
+            @if (e.school) { <span class="chip" [style.color]="school(e)"><app-glyph [key]="'school:' + e.school" [size]="14" /> {{ store.schoolName(e.school) }}</span> }
             @if (e.valenceLabel) { <span class="chip" [style.color]="valence(e)">{{ e.valenceLabel }}</span> }
             @if (e.frequency?.label) { <span class="chip rare" [class.once]="e.frequency?.once">{{ e.frequency?.label }}</span> }
           </div>
-          <h2>{{ e.title }}</h2>
+          <h2><app-glyph [key]="'kind:' + e.kind" [size]="28" /> {{ e.title }}</h2>
           @if (e.family === 'reading') { <p class="rule">{{ e.name }}</p> }
           <p class="when">{{ dates(e) }}@if (e.passesLabel) { · {{ e.passesLabel }} }</p>
           @if (e.detail) { <p class="detail">{{ e.detail }}</p> }
@@ -46,7 +53,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
             <h3>{{ (e.family === 'fact' ? 'detail.readings' : 'detail.fact') | t }}</h3>
             @for (r of related(); track r.id) {
               <button type="button" class="related" (click)="select.emit({ type: 'event', event: r })" [style.border-left-color]="r.family === 'fact' ? 'var(--accent)' : valence(r)">
-                <b>{{ r.family === 'fact' ? r.title : r.name }}</b>
+                <b><app-glyph [key]="r.school ? 'school:' + r.school : 'kind:' + r.kind" [size]="16" /> {{ r.family === 'fact' ? r.title : r.name }}</b>
                 <span>{{ r.school ? store.schoolName(r.school) : ('family.fact' | t) }}@if (r.valenceLabel) { · {{ r.valenceLabel }} }</span>
               </button>
             }
@@ -121,7 +128,10 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
         @let k = skyPick()!;
         <header>
           <div class="chips"><span class="chip">{{ 'detail.kind.' + k.kind | t }}</span></div>
-          <h2>{{ k.kind === 'planet' ? glyphOf(k.id) + ' ' : '' }}{{ k.name }}</h2>
+          <h2 class="sky-title">
+            @if (skyIcon(); as src) { <img class="sky-icon" [src]="src" alt=""> }
+            <span>{{ k.kind === 'planet' && k.id !== 'earth' ? glyphOf(k.id) + ' ' : '' }}{{ k.name }}</span>
+          </h2>
           @if (skyBody(); as b) {
             <p class="when">{{ b.position }}@if (b.house) { · {{ 'detail.house' | t: { n: b.house } }} }@if (b.retrograde) { · ℞ }</p>
           }
@@ -131,7 +141,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
             <h3>{{ 'detail.signals' | t }}</h3>
             @for (s of skySignals(); track s.key) {
               <button type="button" class="related" [style.border-left-color]="kindColor(s.kind)" (click)="select.emit({ type: 'signal', signal: s })">
-                <b>{{ s.label }}</b><span>{{ influenceName(s.source) }} · {{ s.detail }}</span>
+                <b><app-glyph [key]="'kind:' + s.kind" [size]="16" /> {{ s.label }}</b><span><app-glyph [key]="'influence:' + s.source" [size]="13" /> {{ influenceName(s.source) }} · {{ s.detail }}</span>
               </button>
             }
           </section>
@@ -141,7 +151,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
             <h3>{{ 'detail.facts' | t }}</h3>
             @for (e of skyFacts(); track e.id) {
               <button type="button" class="related" [style.border-left-color]="'var(--accent)'" (click)="select.emit({ type: 'event', event: e })">
-                <b>{{ e.title }}</b><span>{{ e.frequency?.label ?? e.passesLabel ?? '' }}</span>
+                <b><app-glyph [key]="'kind:' + e.kind" [size]="16" /> {{ e.title }}</b><span>{{ e.frequency?.label ?? e.passesLabel ?? '' }}</span>
               </button>
             }
           </section>
@@ -151,7 +161,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
             <h3>{{ 'detail.readingsBySchool' | t }}</h3>
             @for (e of skyReadings(); track e.id) {
               <button type="button" class="related" [style.border-left-color]="valence(e)" (click)="select.emit({ type: 'event', event: e })">
-                <b>{{ e.name }}</b><span>{{ store.schoolName(e.school) }} · {{ e.title }}</span>
+                <b><app-glyph [key]="'school:' + e.school" [size]="16" /> {{ e.name }}</b><span>{{ store.schoolName(e.school) }} · {{ e.title }}</span>
               </button>
             }
           </section>
@@ -163,7 +173,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
         @let s = signalSel()!;
         <header>
           <div class="chips"><span class="chip" [style.color]="kindColor(s.kind)">{{ influenceName(s.source) }}</span></div>
-          <h2>{{ s.label }}</h2>
+          <h2><app-glyph [key]="'kind:' + s.kind" [size]="28" /> {{ s.label }}</h2>
           <p class="detail">{{ s.detail }}</p>
         </header>
         <section>
@@ -182,6 +192,8 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
     .chip.rare { color: var(--warn); }
     .chip.once { color: var(--danger); font-weight: 700; }
     h2 { margin: 0; font: 500 26px/1.15 var(--font-title); }
+    .sky-title { display: flex; align-items: center; gap: 8px; }
+    .sky-icon { width: 56px; height: 56px; flex: none; margin: -6px 0 -6px -8px; }
     h3 { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
     .rule { margin: 0; color: var(--muted); }
     .when, .source { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
@@ -226,9 +238,21 @@ export class DetailPanel {
       zones.includes(k.id) || Object.values(tags).some((v) => v.split(',').some((x) => keys.has(x)));
   });
   protected readonly skyBody = computed(() => { const k = this.skyPick(); return k?.kind === 'planet' ? this.store.moment()?.sky.find((b) => b.id === k.id) ?? null : null; });
-  protected readonly skySignals = computed(() => (this.store.moment()?.signals ?? []).filter((s) => this.skyMatch()(s.tags)).slice(0, 12));
-  protected readonly skyFacts = computed(() => this.events().filter((e) => e.family === 'fact' && this.skyMatch()(e.subjects, e.zones)).sort((a, b) => b.score - a.score).slice(0, 14));
-  protected readonly skyReadings = computed(() => this.events().filter((e) => e.family === 'reading' && this.skyMatch()(e.subjects, e.zones)).sort((a, b) => b.weight - a.weight).slice(0, 14));
+  /** The picked body as the same icon the sky and the timeline draw. */
+  protected readonly skyIcon = computed(() => {
+    const k = this.skyPick();
+    if (k?.kind !== 'planet') return null;
+    const phase = this.store.moment()?.signals.find((s) => s.kind === 'lunar-phase')?.value ?? 180;
+    return (iconTexture(k.id, phase).image as HTMLCanvasElement).toDataURL();
+  });
+  /** The Earth is where the person stands: what concerns it is the environment, not a planet's name. */
+  private readonly onEarth = computed(() => this.skyPick()?.id === 'earth');
+  protected readonly skySignals = computed(() => (this.store.moment()?.signals ?? [])
+    .filter((s) => (this.onEarth() ? EARTH_SIGNALS.has(s.kind) : this.skyMatch()(s.tags))).slice(0, this.onEarth() ? 24 : 12));
+  protected readonly skyFacts = computed(() => this.events().filter((e) => e.family === 'fact' && (this.onEarth() ? EARTH_RULES.has(e.rule) : this.skyMatch()(e.subjects, e.zones))).sort((a, b) => b.score - a.score).slice(0, 14));
+  protected readonly skyReadings = computed(() => this.events().filter((e) => e.family === 'reading' && (this.onEarth()
+    ? e.signalKeys.some((key) => this.skySignals().some((s) => s.key === key))
+    : this.skyMatch()(e.subjects, e.zones))).sort((a, b) => b.weight - a.weight).slice(0, 14));
   protected glyphOf(id: string): string {
     return glyph(id);
   }
