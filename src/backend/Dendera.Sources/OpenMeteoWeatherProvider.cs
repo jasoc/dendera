@@ -38,7 +38,8 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
             new(SignalKinds.Muggy, "Afa: caldo umido, sopra 26°C con umidità oltre il 55%"),
             new(SignalKinds.Temperature, "Temperatura dell'aria; intensa quando fa freddo (sotto 10°C) o caldo (sopra 26°C)"),
             new(SignalKinds.Wind, "Vento a 10 m e raffiche; più intenso con raffiche forti"),
-        ]);
+        ],
+        new Coverage(new DateTimeOffset(1940, 1, 1, 0, 0, 0, TimeSpan.Zero), null, TimeSpan.FromDays(14)));
 
     public InfluenceInfo Info => Influence;
     public string Source => Influence.Id;

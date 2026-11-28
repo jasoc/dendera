@@ -1,0 +1,112 @@
+{
+  "influence": {
+    "ephemeris": {
+      "name": "Effemeridi (cielo)",
+      "description": "Posizioni di Sole, Luna e pianeti calcolate a ogni istante: segni, moto retrogrado e stazioni, aspetti tra pianeti e verso il tema natale, fasi e distanza della Luna, ore di luce, giorno e notte, eclissi.",
+      "provider": "Astronomy Engine"
+    },
+    "tcm-calendar": {
+      "name": "Calendario cinese",
+      "description": "Il calendario della medicina cinese calcolato dal cielo e dall'orologio: i 24 termini solari con la stagione dei cinque elementi (dalla posizione del Sole) e l'orologio dei 12 organi (dall'ora solare del luogo).",
+      "provider": "Dendera, sulle effemeridi Astronomy Engine"
+    },
+    "human-design": {
+      "name": "Mandala di Human Design",
+      "description": "Lo zodiaco diviso nelle 64 porte dell'I Ching (6 linee ciascuna): per ogni corpo celeste di oggi, la porta e il centro che attiva, se quel centro è aperto o definito nel tuo tema e se il transito completa un tuo canale.",
+      "provider": "Dendera, sulle effemeridi Astronomy Engine"
+    },
+    "planetary-hours": {
+      "name": "Ore planetarie",
+      "description": "Il giorno e la notte divisi ciascuno in 12 ore disuguali, dall'alba al tramonto e dal tramonto all'alba nel luogo attuale, governate dai sette pianeti in ordine caldeo; il giorno appartiene al pianeta della sua prima ora (Vettio Valente, Picatrix, Lilly). La medicina medievale sceglieva così l'ora dei rimedi.",
+      "provider": "Dendera, sulle effemeridi Astronomy Engine"
+    },
+    "lunar-stations": {
+      "name": "Dimore lunari e zodiaco siderale",
+      "description": "Le stazioni della Luna nel suo mese: le 28 dimore arabe (manāzil, zodiaco tropicale, da Picatrix e Agrippa) e i 27 nakshatra indiani (zodiaco siderale, ayanamsha di Lahiri), con il pada e il pianeta che governa il nakshatra; e il segno siderale dei sette pianeti e dei nodi Rahu e Ketu, come li legge l'astrologia indiana.",
+      "provider": "Dendera, sulle effemeridi Astronomy Engine"
+    },
+    "life-times": {
+      "name": "Tempi della vita",
+      "description": "I ritmi della tua vita calcolati dalla nascita: i settenni (periodi di sette anni, da Solone a Steiner), la profezione annuale (ogni anno l'Ascendente avanza di un segno e il suo pianeta diventa signore dell'anno, Vettio Valente) e i dasha vimshottari dell'astrologia indiana (Parashara), dalla Luna siderale di nascita.",
+      "provider": "Dendera, sul tema natale"
+    },
+    "decumbiture": {
+      "name": "Decombitura",
+      "description": "Il decorso di un malessere contato dal momento in cui è cominciato, se lo segni nel diario: i giorni passati con i giorni critici di Ippocrate (4°, 7°, 11°, 14°, 17°, 20°), e gli aspetti della Luna al punto in cui si trovava all'inizio, che Culpeper usava per prevedere crisi e giorni indicativi.",
+      "provider": "Dendera, sul diario e sulle effemeridi"
+    },
+    "noaa-swpc": {
+      "name": "Meteo spaziale (NOAA)",
+      "description": "Il Sole visto dai satelliti: la velocità del vento solare e la componente Bz del campo magnetico interplanetario misurate al punto L1 (ultime 24 ore), e il flusso di raggi X dei satelliti GOES che registra i brillamenti (ultimi 7 giorni). Sono le cause delle tempeste geomagnetiche che il Kp misura a terra.",
+      "provider": "NOAA Space Weather Prediction Center"
+    },
+    "air-quality": {
+      "name": "Aria, pollini e UV",
+      "description": "Qualità dell'aria nel luogo attuale (polveri sottili PM2,5 e PM10, ozono, biossido di azoto), pollini delle principali piante allergeniche (solo Europa) e indice UV, dal servizio europeo Copernicus (CAMS) tramite Open-Meteo.",
+      "provider": "Open-Meteo Air Quality API (Copernicus CAMS)"
+    },
+    "gfz": {
+      "name": "Geomagnetismo (indice Kp)",
+      "description": "Quanto è disturbato il campo magnetico terrestre, misurato ogni 3 ore da una rete mondiale di magnetometri: 0 è calmo, 5 o più è una tempesta geomagnetica.",
+      "provider": "GFZ Potsdam Kp API"
+    },
+    "open-meteo": {
+      "name": "Meteo locale",
+      "description": "Il tempo atmosferico nel luogo in cui vivi, ora per ora: pressione dell'aria e sue variazioni, temperatura e sbalzi termici, umidità, vento. Dati di modelli meteorologici e rianalisi storiche.",
+      "provider": "Open-Meteo"
+    },
+    "schumann": {
+      "name": "Risonanza di Schumann",
+      "description": "Attività delle risonanze di Schumann, le onde elettromagnetiche naturali (~7,8 Hz) tra il suolo e la ionosfera. Indice relativo 0–100 ricavato da terzi digitalizzando gli spettrogrammi dell'Università statale di Tomsk e in parte modellato: non è un'unità fisica. Sono disponibili solo le ultime 24 ore.",
+      "provider": "schumannresonancelive.com (spettrogrammi Tomsk TSU)"
+    }
+  },
+  "kindinfo": {
+    "placement": "Segno zodiacale in cui si trova ogni corpo celeste",
+    "dignity": "Dignità essenziale per segno dei sette pianeti classici: domicilio, esaltazione, esilio, caduta (punti di Lilly)",
+    "solar-hour": "Ora solare locale e fascia di quattro ore del giorno",
+    "decan": "Decano (terzo di segno, 10°) di ogni corpo e il pianeta della sua faccia, in ordine caldeo",
+    "fixed-star": "Corpo congiunto (entro 1°) a una stella regale o a una delle quindici stelle behenie di Agrippa",
+    "retrograde": "Pianeta in moto apparente all'indietro visto dalla Terra (debilità −5 nella tavola di Lilly)",
+    "slow-motion": "Pianeta diretto ma più lento del suo moto medio (debilità −2 nella tavola di Lilly)",
+    "station": "Pianeta quasi fermo nel cielo, al punto di inversione del moto",
+    "retrograde-count": "Quanti pianeti sono retrogradi nello stesso momento",
+    "sky-aspect": "Angolo significativo tra due corpi nel cielo attuale (aspetti maggiori)",
+    "transit-aspect": "Angolo significativo tra un corpo di oggi e un punto del tema natale",
+    "lunar-phase": "Fase della Luna (con tithi e metà chiara/scura del mese lunare indiano); più intensa a Luna nuova e Luna piena",
+    "lunar-distance": "Distanza Terra-Luna; più intensa al perigeo",
+    "photoperiod": "Ore di luce del giorno nel luogo attuale; più intensa quando la luce scarseggia",
+    "photoperiod-change": "Velocità con cui le giornate si allungano o si accorciano",
+    "day-phase": "Giorno, notte, alba o tramonto nel luogo attuale, dall'altezza del Sole sull'orizzonte",
+    "eclipse": "Finestra di ±15 giorni attorno a un'eclissi di Sole o di Luna",
+    "solar-term": "Termine solare in corso e stagione dei cinque elementi (Legno, Fuoco, Terra, Metallo, Acqua)",
+    "organ-clock": "Organo nelle sue due ore di massimo flusso secondo l'ora solare locale",
+    "ganzhi": "Tronchi celesti e rami terrestri dell'anno, del giorno e dell'ora (calendario sessagesimale)",
+    "hd-gate": "Porta e linea occupate da un corpo in transito, con il centro e l'eventuale canale completato col tema natale",
+    "planetary-hour": "Pianeta che governa l'ora e il giorno in corso (ore disuguali dall'alba)",
+    "lunar-mansion": "Dimora araba (1–28) in cui si trova la Luna",
+    "nakshatra": "Nakshatra (1–27) e pada della Luna nello zodiaco siderale, con il suo signore",
+    "sidereal-placement": "Segno siderale e nakshatra dei sette pianeti e di Rahu e Ketu (nodi lunari)",
+    "septennial": "Settennio della vita in corso e anno al suo interno",
+    "profection": "Profezione annuale: casa e segno attivati quest'anno e il loro signore",
+    "dasha": "Mahadasha e antardasha vimshottari in corso",
+    "illness-day": "Giorno del malessere dal suo inizio (fino al 30°), con i giorni critici di Ippocrate",
+    "decumbiture-moon": "La Luna in quadratura, opposizione o ritorno (crisi) o a 45°/135° (giorni indicativi) dal punto dell'inizio",
+    "solar-wind": "Velocità del vento solare (km/s), media oraria; più intensa sopra i 400 km/s",
+    "imf-bz": "Componente nord–sud del campo magnetico interplanetario (nT); più intensa quando punta a sud",
+    "xray-flare": "Flusso massimo orario di raggi X (0,1–0,8 nm, GOES): brillamenti di classe C, M, X",
+    "air-quality": "Concentrazione di un inquinante rispetto alle linee guida OMS 2021 (PM2,5, PM10, ozono, NO₂)",
+    "pollen": "Pollini nell'aria (granuli/m³): graminacee, betulla, olivo, ambrosia, ontano, artemisia",
+    "uv": "Indice UV (scala OMS 0–11+)",
+    "geomagnetic": "Indice Kp planetario (0–9) ogni 3 ore, storico e tempo quasi reale",
+    "pressure": "Pressione atmosferica ridotta al livello del mare; più intensa sotto i 1013 hPa",
+    "pressure-change": "Variazione di pressione nelle ultime 24 ore (calo o salita)",
+    "temperature-swing": "Differenza tra la temperatura media delle ultime 24 ore e quella delle 24 ore prima",
+    "humidity": "Umidità relativa dell'aria; più intensa quando è alta",
+    "dryness": "Aria secca: più intensa quando l'umidità relativa scende sotto il 45%",
+    "muggy": "Afa: caldo umido, sopra 26°C con umidità oltre il 55%",
+    "temperature": "Temperatura dell'aria; intensa quando fa freddo (sotto 10°C) o caldo (sopra 26°C)",
+    "wind": "Vento a 10 m e raffiche; più intenso con raffiche forti",
+    "schumann": "Indice orario di attività (scala relativa Tomsk 0–100), ultime 24 ore"
+  }
+}

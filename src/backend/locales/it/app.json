@@ -1,0 +1,123 @@
+{
+  // Texts the API produces besides the rules and the lexicon: event families, valences, frequencies, coverage,
+  // signal labels (templates over a signal's tags, the localized replacement of the providers' own labels),
+  // journal metrics and errors.
+  "family": {
+    "fact": "Fatto",
+    "reading": "Lettura"
+  },
+  "valence": {
+    "tension": "tensione",
+    "support": "sostegno",
+    "fluid": "fluidi",
+    "mixed": "misto",
+    "neutral": "neutro"
+  },
+  "quality": {
+    "tension": "tensione",
+    "pressure": "pressione",
+    "agitation": "agitazione",
+    "depletion": "esaurimento",
+    "flow": "flusso",
+    "inward": "raccoglimento",
+    "sensitivity": "sensibilità",
+    "fusion": "fusione"
+  },
+  "frequency": {
+    "once": "una volta nella vita",
+    "years": "{n, plural, one {ogni anno} other {ogni # anni}}",
+    "months": "{n, plural, one {ogni mese} other {ogni # mesi}}",
+    "weeks": "{n, plural, one {ogni settimana} other {ogni # settimane}}",
+    "days": "{n, plural, one {ogni giorno} other {ogni # giorni}}",
+    "hours": "{n, plural, one {ogni ora} other {ogni # ore}}"
+  },
+  "coverage": {
+    "full": "disponibile",
+    "partial": "disponibile in parte",
+    "none": "non disponibile per questa data",
+    "stored": "storico raccolto da Dendera dal {from, date, d MMMM yyyy}"
+  },
+  "passes": "{n, plural, one {1 passaggio} other {# passaggi}}",
+  "signal": {
+    "placement": "{body} in {sign}",
+    "retrograde": "{body} retrogrado",
+    "slow-motion": "{body} lento",
+    "station": "{body} quasi fermo",
+    "decan": "{body} nel {decan}° decano di {sign}",
+    "dignity": "{body}: {dignity}",
+    "fixed-star": "{body} su {star}",
+    "sky-aspect": "{bodyA} {aspect} {bodyB}",
+    "transit-aspect": "{transitBody} {aspect} {natalPoint} natale",
+    "lunar-phase": "{phase}",
+    "lunar-distance": "Distanza della Luna",
+    "retrograde-count": "{count} pianeti retrogradi",
+    "photoperiod": "Durata del giorno",
+    "photoperiod-change": "Variazione della luce",
+    "day-phase": "{phase}",
+    "eclipse": "Eclissi {type}",
+    "solar-hour": "Ora solare locale",
+    "geomagnetic": "Attività geomagnetica (Kp)",
+    "pressure": "Pressione atmosferica",
+    "pressure-change": "Variazione di pressione",
+    "temperature": "Temperatura",
+    "temperature-swing": "Sbalzo termico",
+    "humidity": "Umidità",
+    "muggy": "Afa",
+    "dryness": "Aria secca",
+    "wind": "Vento",
+    "schumann": "Risonanza di Schumann",
+    "solar-wind": "Vento solare",
+    "imf-bz": "Campo magnetico interplanetario (Bz)",
+    "xray-flare": "Raggi X dal Sole",
+    "air-quality": "Aria: {pollutant}",
+    "pollen": "Pollini: {pollen}",
+    "uv": "Indice UV",
+    "solar-term": "{term}",
+    "organ-clock": "Orologio degli organi: {organ}",
+    "ganzhi": "Calendario sessagesimale",
+    "hd-gate": "{body} nella porta {gate}",
+    "planetary-hour": "Ora di {ruler}",
+    "lunar-mansion": "Dimora lunare {number}",
+    "nakshatra": "Nakshatra {nakshatra}",
+    "sidereal-placement": "{body} siderale in {sign}",
+    "septennial": "{septennial}° settennio",
+    "profection": "Profezione: casa {house}",
+    "dasha": "Dasha {lord}–{subLord}",
+    "decumbiture-moon": "Luna della decumbitura",
+    "illness-day": "Giorno di malattia"
+  },
+  "metric": {
+    "energy": "Energia",
+    "mood": "Umore",
+    "sleep": "Sonno",
+    "focus": "Concentrazione",
+    "stress": "Stress",
+    "gut": "Pancia",
+    "head": "Testa",
+    "body": "Corpo"
+  },
+  "error": {
+    "profileNotFound": "Profilo non trovato.",
+    "rangeTooLong": "L'intervallo è troppo lungo: al massimo {days} giorni per richiesta.",
+    "rangeInverted": "La data di fine deve venire dopo quella di inizio.",
+    "narratorOff": "Il narratore AI non è configurato: inserisci endpoint, chiave e modello nelle impostazioni.",
+    "narratorFailed": "Il narratore AI non ha risposto: {reason}",
+    "narratorCap": "Raggiunto il limite mensile di chiamate al narratore ({cap}).",
+    "eventNotFound": "Evento non trovato in questa finestra.",
+    "unknownTimeZone": "Fuso orario sconosciuto: {tz}"
+  },
+  "validation": {
+    "name": "Serve un nome.",
+    "birthPlace": "Il luogo di nascita non è valido.",
+    "currentPlace": "Il luogo in cui vivi non è valido.",
+    "offset": "Lo scarto dall'ora UTC non è valido.",
+    "birthDate": "La data di nascita deve essere tra il 1700 e il 2200.",
+    "metric": "I valori del diario vanno da 1 a 5.",
+    "notes": "Le note sono troppo lunghe."
+  },
+  "trackRecord": {
+    "tooFew": "Servono almeno {min} giorni di diario scritti dopo le previsioni (ora: {n}).",
+    "better": "{metric}: meglio nei giorni con questa lettura",
+    "worse": "{metric}: peggio nei giorni con questa lettura"
+  }
+}

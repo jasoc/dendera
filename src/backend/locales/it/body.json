@@ -1,0 +1,460 @@
+{
+  "body": {
+    "brain": {
+      "name": "Cervello",
+      "description": "Il cervello, sede della mente (governato da Ariete e dalla Luna nella tradizione medievale)."
+    },
+    "head": {
+      "name": "Testa",
+      "description": "Testa e viso: mal di testa, pressione, tensione."
+    },
+    "eyes": {
+      "name": "Occhi",
+      "description": "Occhi e vista (nella medicina cinese si aprono sul Fegato)."
+    },
+    "ears": {
+      "name": "Orecchie",
+      "description": "Orecchie e udito (si aprono sul Rene)."
+    },
+    "nose": {
+      "name": "Naso",
+      "description": "Naso e olfatto (si apre sul Polmone)."
+    },
+    "mouth": {
+      "name": "Bocca e lingua",
+      "description": "Bocca, labbra, lingua e gusto (si aprono su Milza e Cuore)."
+    },
+    "throat": {
+      "name": "Gola",
+      "description": "Gola, collo, voce."
+    },
+    "shoulders": {
+      "name": "Spalle e braccia",
+      "description": "Spalle, braccia, mani."
+    },
+    "lungs": {
+      "name": "Polmoni",
+      "description": "Polmoni e respiro."
+    },
+    "heart": {
+      "name": "Cuore",
+      "description": "Cuore e petto."
+    },
+    "stomach": {
+      "name": "Stomaco",
+      "description": "Stomaco e milza: digestione, nutrimento."
+    },
+    "solar-plexus": {
+      "name": "Plesso solare",
+      "description": "Plesso solare: il centro del tronco dove si sentono le emozioni."
+    },
+    "liver": {
+      "name": "Fegato",
+      "description": "Fegato e cistifellea."
+    },
+    "gut": {
+      "name": "Intestino",
+      "description": "Intestino."
+    },
+    "kidneys": {
+      "name": "Reni e lombari",
+      "description": "Reni e zona lombare."
+    },
+    "pelvis": {
+      "name": "Bacino",
+      "description": "Bacino, organi sessuali, eliminazione."
+    },
+    "thighs": {
+      "name": "Anche e cosce",
+      "description": "Anche e cosce."
+    },
+    "knees": {
+      "name": "Ginocchia",
+      "description": "Ginocchia."
+    },
+    "calves": {
+      "name": "Polpacci e caviglie",
+      "description": "Polpacci e caviglie."
+    },
+    "feet": {
+      "name": "Piedi",
+      "description": "Piedi."
+    },
+    "nervous-system": {
+      "name": "Sistema nervoso",
+      "description": "Nervi, reattività, irrequietezza."
+    },
+    "circulation": {
+      "name": "Circolazione",
+      "description": "Sangue e circolazione, caldo e freddo."
+    },
+    "skeleton": {
+      "name": "Ossa e articolazioni",
+      "description": "Ossa e articolazioni: la struttura (tessuto del Rene)."
+    },
+    "skin": {
+      "name": "Pelle",
+      "description": "Pelle e peli: il confine con il mondo (tessuto del Polmone)."
+    },
+    "sinews": {
+      "name": "Tendini e legamenti",
+      "description": "Tendini e legamenti: flessibilità e movimento (tessuto del Fegato)."
+    },
+    "muscles": {
+      "name": "Muscoli e carne",
+      "description": "Muscoli e carne: forza e nutrimento (tessuto della Milza)."
+    },
+    "lymph": {
+      "name": "Linfa e difese",
+      "description": "Linfa, liquidi, difese."
+    },
+    "sleep": {
+      "name": "Sonno e ritmo",
+      "description": "Sonno e ritmo giorno-notte."
+    },
+    "vitality": {
+      "name": "Vitalità",
+      "description": "Energia vitale, forza, resistenza."
+    },
+    "sanguine": {
+      "name": "Sanguigno",
+      "description": "Sanguigno: slancio, socievolezza, ottimismo. Umore: sangue; caldo e umido; Giove e Venere."
+    },
+    "choleric": {
+      "name": "Collerico",
+      "description": "Collerico: energia, impazienza, ardore. Umore: bile gialla; caldo e secco; Marte e Sole."
+    },
+    "melancholic": {
+      "name": "Melanconico",
+      "description": "Melanconico: tristezza, pesantezza, ritiro, profondità. Umore: bile nera; freddo e secco; Saturno."
+    },
+    "phlegmatic": {
+      "name": "Flemmatico",
+      "description": "Flemmatico: calma, lentezza, ricettività. Umore: flemma; freddo e umido; Luna."
+    },
+    "anger": {
+      "name": "Collera",
+      "description": "Collera (nu): irritabilità, impulso, frustrazione. Fa salire il Qi; ferisce il Fegato (Legno)."
+    },
+    "joy": {
+      "name": "Gioia",
+      "description": "Gioia (xi): entusiasmo, apertura; in eccesso agitazione. Rallenta il Qi; ferisce il Cuore (Fuoco)."
+    },
+    "worry": {
+      "name": "Preoccupazione",
+      "description": "Preoccupazione (you): ansia per ciò che verrà. Annoda il Qi; ferisce Polmone e Milza."
+    },
+    "pensiveness": {
+      "name": "Rimuginio",
+      "description": "Rimuginio (si): pensieri che girano, rimuginare. Annoda il Qi; ferisce la Milza (Terra)."
+    },
+    "grief": {
+      "name": "Tristezza",
+      "description": "Tristezza (bei): nostalgia, distacco, pianto. Consuma il Qi; ferisce il Polmone (Metallo)."
+    },
+    "fear": {
+      "name": "Paura",
+      "description": "Paura (kong): ansia, insicurezza, bisogno di protezione. Fa scendere il Qi; ferisce il Rene (Acqua)."
+    },
+    "fright": {
+      "name": "Spavento",
+      "description": "Spavento (jing): lo shock improvviso. Disperde il Qi; colpisce Cuore e Rene."
+    },
+    "imagination": {
+      "name": "Immaginazione",
+      "description": "Immaginazione: immagini, sogni, intuizione. Cella anteriore del cervello."
+    },
+    "reason": {
+      "name": "Ragione",
+      "description": "Ragione: lucidità, giudizio, concentrazione. Cella mediana del cervello."
+    },
+    "memory": {
+      "name": "Memoria",
+      "description": "Memoria: ricordo, continuità. Cella posteriore del cervello."
+    },
+    "mood": {
+      "name": "Umore",
+      "description": "Umore: il tono emotivo di fondo della giornata."
+    },
+    "zf-liver": {
+      "name": "Fegato · Gan",
+      "description": "Fegato (Gan, zang, Legno): fa scorrere il Qi, conserva il Sangue; ospita lo Hun. Meridiano del piede, ore 01–03."
+    },
+    "zf-gallbladder": {
+      "name": "Vescica biliare · Dan",
+      "description": "Vescica biliare (Dan, fu, Legno): decisione e coraggio. Meridiano del piede, ore 23–01."
+    },
+    "zf-heart": {
+      "name": "Cuore · Xin",
+      "description": "Cuore (Xin, zang, Fuoco): governa il Sangue e i vasi; ospita lo Shen. Meridiano della mano, ore 11–13."
+    },
+    "zf-small-intestine": {
+      "name": "Intestino tenue · Xiaochang",
+      "description": "Intestino tenue (Xiaochang, fu, Fuoco): separa il puro dall'impuro. Meridiano della mano, ore 13–15."
+    },
+    "zf-pericardium": {
+      "name": "Pericardio · Xinbao",
+      "description": "Pericardio (Xinbao, Fuoco): protegge il Cuore. Meridiano della mano, ore 19–21."
+    },
+    "zf-triple-burner": {
+      "name": "Triplice riscaldatore · Sanjiao",
+      "description": "Triplice riscaldatore (Sanjiao, Fuoco): le vie dei liquidi e del Qi nei tre piani del tronco. Meridiano della mano, ore 21–23."
+    },
+    "zf-spleen": {
+      "name": "Milza-Pancreas · Pi",
+      "description": "Milza-Pancreas (Pi, zang, Terra): trasforma e trasporta il nutrimento; ospita lo Yi. Meridiano del piede, ore 09–11."
+    },
+    "zf-stomach": {
+      "name": "Stomaco · Wei",
+      "description": "Stomaco (Wei, fu, Terra): riceve e matura il cibo. Meridiano del piede, ore 07–09."
+    },
+    "zf-lung": {
+      "name": "Polmone · Fei",
+      "description": "Polmone (Fei, zang, Metallo): governa il Qi e il respiro; ospita il Po. Meridiano della mano, ore 03–05."
+    },
+    "zf-large-intestine": {
+      "name": "Intestino crasso · Dachang",
+      "description": "Intestino crasso (Dachang, fu, Metallo): lasciar andare. Meridiano della mano, ore 05–07."
+    },
+    "zf-kidney": {
+      "name": "Rene · Shen",
+      "description": "Rene (Shen, zang, Acqua): conserva il Jing, radice di Yin e Yang; ospita lo Zhi. Meridiano del piede, ore 17–19."
+    },
+    "zf-bladder": {
+      "name": "Vescica · Pangguang",
+      "description": "Vescica (Pangguang, fu, Acqua): raccoglie ed elimina i liquidi. Meridiano del piede, ore 15–17."
+    },
+    "shen": {
+      "name": "Shen · Spirito",
+      "description": "Shen (lo Spirito): coscienza, presenza, luce degli occhi. Abita il Cuore."
+    },
+    "hun": {
+      "name": "Hun · anima eterea",
+      "description": "Hun (l'anima eterea): progetti, sogni, direzione della vita. Abita il Fegato."
+    },
+    "po": {
+      "name": "Po · anima corporea",
+      "description": "Po (l'anima corporea): istinto, sensazioni, il corpo nel presente. Abita il Polmone."
+    },
+    "yi": {
+      "name": "Yi · intento",
+      "description": "Yi (l'intento): pensiero, concentrazione, studio. Abita la Milza."
+    },
+    "zhi": {
+      "name": "Zhi · volontà",
+      "description": "Zhi (la volontà): determinazione, forza di andare avanti. Abita il Rene."
+    },
+    "qi": {
+      "name": "Qi",
+      "description": "Qi: il soffio vitale che muove, riscalda, protegge e trasforma."
+    },
+    "xue": {
+      "name": "Xue · Sangue",
+      "description": "Xue (Sangue): nutre e inumidisce, radica lo Shen; il Cuore lo governa, il Fegato lo conserva."
+    },
+    "yin": {
+      "name": "Yin",
+      "description": "Yin: ciò che raffredda, nutre, calma e trattiene; la notte e l'inverno."
+    },
+    "yang": {
+      "name": "Yang",
+      "description": "Yang: ciò che riscalda, muove e attiva; il giorno e l'estate."
+    },
+    "jing": {
+      "name": "Jing · Essenza",
+      "description": "Jing (Essenza): l'eredità vitale conservata nel Rene; crescita, riproduzione, vecchiaia."
+    },
+    "jinye": {
+      "name": "Jinye · Liquidi",
+      "description": "Jinye (Liquidi): i fluidi del corpo, dalla saliva alle articolazioni."
+    },
+    "muladhara": {
+      "name": "Muladhara",
+      "description": "Muladhara (radice): la base del perineo; terra, stabilità, sopravvivenza. Elemento terra."
+    },
+    "svadhisthana": {
+      "name": "Svadhisthana",
+      "description": "Svadhisthana (dimora del sé): sotto l'ombelico; acqua, desiderio, piacere, creatività."
+    },
+    "manipura": {
+      "name": "Manipura",
+      "description": "Manipura (città dei gioielli): l'ombelico; fuoco, volontà, digestione, potere personale."
+    },
+    "anahata": {
+      "name": "Anahata",
+      "description": "Anahata (suono non battuto): il cuore; aria, amore, compassione."
+    },
+    "vishuddha": {
+      "name": "Vishuddha",
+      "description": "Vishuddha (purissimo): la gola; etere, voce, espressione, verità."
+    },
+    "ajna": {
+      "name": "Ajna",
+      "description": "Ajna (comando): tra le sopracciglia; mente, intuizione, unione di Ida e Pingala."
+    },
+    "sahasrara": {
+      "name": "Sahasrara",
+      "description": "Sahasrara (loto dai mille petali): la sommità del capo; coscienza oltre gli elementi."
+    },
+    "ida": {
+      "name": "Ida",
+      "description": "Ida: la nadi lunare, a sinistra; freschezza, ricettività, mente. Prevale di notte e con la Luna crescente."
+    },
+    "pingala": {
+      "name": "Pingala",
+      "description": "Pingala: la nadi solare, a destra; calore, azione, corpo. Prevale di giorno."
+    },
+    "sushumna": {
+      "name": "Sushumna",
+      "description": "Sushumna: il canale centrale lungo la colonna; si apre negli istanti di passaggio, all'alba e al tramonto."
+    },
+    "domain-1": {
+      "name": "Vita (I)",
+      "description": "Casa I, Vita: la persona, il corpo, la vitalità, il temperamento."
+    },
+    "domain-2": {
+      "name": "Risorse (II)",
+      "description": "Casa II, Risorse: beni, mezzi, sostentamento."
+    },
+    "domain-3": {
+      "name": "Fratelli (III)",
+      "description": "Casa III, Fratelli: fratelli e sorelle, vicini, brevi viaggi, parola."
+    },
+    "domain-4": {
+      "name": "Radici (IV)",
+      "description": "Casa IV, Radici: la casa, il padre, la terra, la fine delle cose."
+    },
+    "domain-5": {
+      "name": "Figli e piaceri (V)",
+      "description": "Casa V, Figli: figli, piaceri, creatività, svago."
+    },
+    "domain-6": {
+      "name": "Malattia (VI)",
+      "description": "Casa VI, Malattia: salute, fatica quotidiana, servizio."
+    },
+    "domain-7": {
+      "name": "Relazioni (VII)",
+      "description": "Casa VII, Relazioni: coppia, soci, avversari dichiarati."
+    },
+    "domain-8": {
+      "name": "Crisi ed eredità (VIII)",
+      "description": "Casa VIII, Morte: crisi, eredità, beni altrui."
+    },
+    "domain-9": {
+      "name": "Viaggi e fede (IX)",
+      "description": "Casa IX, Viaggi lunghi: fede, studio, filosofia."
+    },
+    "domain-10": {
+      "name": "Azione (X)",
+      "description": "Casa X, Azione: lavoro, ruolo pubblico, reputazione."
+    },
+    "domain-11": {
+      "name": "Amici (XI)",
+      "description": "Casa XI, Amici: alleati, speranze, buona sorte."
+    },
+    "domain-12": {
+      "name": "Prove (XII)",
+      "description": "Casa XII, Prove: isolamento, nemici nascosti, ospedali, ritiro."
+    },
+    "vata": {
+      "name": "Vata",
+      "description": "Vata (aria ed etere): movimento, nervi, respiro; secco, leggero, freddo, mobile. Sede principale: il colon."
+    },
+    "pitta": {
+      "name": "Pitta",
+      "description": "Pitta (fuoco e acqua): trasformazione, digestione, calore; caldo, acuto, leggero. Sede: tra stomaco e intestino."
+    },
+    "kapha": {
+      "name": "Kapha",
+      "description": "Kapha (acqua e terra): struttura, coesione, umidità; pesante, freddo, stabile. Sede: il petto."
+    },
+    "kether": {
+      "name": "Kether",
+      "description": "Kether (Corona): sopra il capo; l'unità, il primo movimento."
+    },
+    "chokmah": {
+      "name": "Chokmah",
+      "description": "Chokmah (Sapienza): il lato destro del capo; lo zodiaco e le stelle fisse."
+    },
+    "binah": {
+      "name": "Binah",
+      "description": "Binah (Intelligenza): il lato sinistro del capo; Saturno, la forma, il tempo."
+    },
+    "chesed": {
+      "name": "Chesed",
+      "description": "Chesed (Misericordia): braccio destro; Giove, l'espansione, la generosità."
+    },
+    "geburah": {
+      "name": "Geburah",
+      "description": "Geburah (Forza): braccio sinistro; Marte, il rigore, il limite."
+    },
+    "tiphereth": {
+      "name": "Tiphereth",
+      "description": "Tiphereth (Bellezza): il cuore; il Sole, l'armonia, il centro."
+    },
+    "netzach": {
+      "name": "Netzach",
+      "description": "Netzach (Vittoria): anca destra; Venere, il desiderio, la natura."
+    },
+    "hod": {
+      "name": "Hod",
+      "description": "Hod (Gloria): anca sinistra; Mercurio, la parola, l'intelletto."
+    },
+    "yesod": {
+      "name": "Yesod",
+      "description": "Yesod (Fondamento): i genitali; la Luna, le immagini, la generazione."
+    },
+    "malkuth": {
+      "name": "Malkuth",
+      "description": "Malkuth (Regno): i piedi; la Terra e i quattro elementi."
+    },
+    "physical-body": {
+      "name": "Corpo fisico",
+      "description": "Corpo fisico: la forma minerale, ciò che si vede e si pesa."
+    },
+    "etheric-body": {
+      "name": "Corpo eterico",
+      "description": "Corpo eterico (vitale): crescita, ritmi, rigenerazione, memoria; lavora soprattutto nel sonno."
+    },
+    "astral-body": {
+      "name": "Corpo astrale",
+      "description": "Corpo astrale: sensazioni, desideri, emozioni, coscienza; lascia il corpo nel sonno."
+    },
+    "ego": {
+      "name": "Io",
+      "description": "Io: l'individualità che dirige gli altri tre e attraversa le vite."
+    },
+    "digestion": {
+      "name": "Digestione",
+      "description": "L'apparato che riceve, trasforma e assimila il cibo: stomaco, fegato, intestino, plesso solare."
+    },
+    "breath": {
+      "name": "Respiro",
+      "description": "L'apparato del respiro: polmoni e vie aeree."
+    },
+    "fluids": {
+      "name": "Liquidi",
+      "description": "I liquidi del corpo e la loro eliminazione: reni, linfa, ritenzione."
+    },
+    "legs": {
+      "name": "Gambe",
+      "description": "Anche, cosce, ginocchia, polpacci e piedi: il sostegno e il cammino."
+    }
+  },
+  "layer": {
+    "soma": "Corpo",
+    "systems": "Sistemi",
+    "temperament": "Temperamenti",
+    "emotions": "Emozioni",
+    "mind": "Mente",
+    "zangfu": "Organi (medicina cinese)",
+    "spirits": "Spiriti",
+    "substances": "Sostanze",
+    "chakras": "Chakra",
+    "nadis": "Nadi",
+    "domains": "Ambiti della vita",
+    "doshas": "Dosha",
+    "sephiroth": "Sephiroth",
+    "members": "Corpi sottili"
+  }
+}

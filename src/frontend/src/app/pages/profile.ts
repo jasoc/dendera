@@ -1,361 +1,275 @@
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DecimalPipe } from '@angular/common';
-import { Router } from '@angular/router';
-import { Api } from '../core/api';
-import { ProfileStore } from '../core/profile-store';
-import { NatalChart, Place, Profile, ProfileInput } from '../core/models';
-import { CatalogStore } from '../core/catalog-store';
-import { Icon } from '../components/icon';
-import { MatAutocompleteModule } from '@angular/material/autocomplete';
-import { MatButtonModule } from '@angular/material/button';
-import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { BODY_GLYPH } from '../core/symbols';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Api, errorText } from '../core/api';
+import { I18n, LOCALES, Locale, TPipe } from '../core/i18n';
+import { NarratorSettings, Place, Profile, ProfileInput } from '../core/models';
+import { Store } from '../core/store';
 
-interface Form {
-  id: number | null;
-  name: string;
-  birthDate: string;
-  birthTime: string;
-  birthTimeKnown: boolean;
-  offsetMinutes: number;
-  birthPlace: Place | null;
-  currentPlace: Place | null;
-  sameAsBirth: boolean;
-  houseSystem: string;
-  schools: string[];
-}
-
-/** Profile: birth data (date, time, place) and where the person lives now. */
+/** Profiles (birth data, where you live, schools, language) and the instance settings: the AI narrator. */
 @Component({
   selector: 'app-profile',
-  imports: [
-    DecimalPipe, Icon, MatAutocompleteModule, MatButtonModule, MatCheckboxModule, MatFormFieldModule, MatInputModule,
-    MatSelectModule, MatTooltipModule,
-  ],
-  styles: `
-    mat-form-field { margin-bottom: 4px; }
-    mat-checkbox.block { display: block; margin: -4px 0 10px; }
-    .school-check { margin: 0 0 2px; }
-    .school-line { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .school-line app-icon { color: var(--gold); }
-    .prefix { color: var(--muted); margin: 0 6px 0 12px; }
-  `,
+  imports: [TPipe, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="profile-grid">
-      <section class="panel">
-        <h2>{{ form().id ? 'Modifica profilo' : 'Nuovo profilo' }}</h2>
+    <div class="page">
+      <header>
+        <p class="kicker">{{ 'profile.kicker' | t }}</p>
+        <h1>{{ 'profile.title' | t }}</h1>
+      </header>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Nome</mat-label>
-          <input matInput [value]="form().name" (input)="patch({ name: $any($event.target).value })" />
-        </mat-form-field>
-
-        <div class="row2">
-          <mat-form-field appearance="outline">
-            <mat-label>Data di nascita</mat-label>
-            <input matInput type="date" [value]="form().birthDate" (change)="patchTime({ birthDate: $any($event.target).value })" />
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>Ora di nascita (locale)</mat-label>
-            <input matInput type="time" [value]="form().birthTime" [disabled]="!form().birthTimeKnown"
-                   (change)="patchTime({ birthTime: $any($event.target).value })" />
-          </mat-form-field>
-        </div>
-        <mat-checkbox class="block" [checked]="!form().birthTimeKnown"
-                      (change)="patchTime({ birthTimeKnown: !form().birthTimeKnown, birthTime: form().birthTimeKnown ? '12:00' : form().birthTime })">
-          non conosco l'ora (uso mezzogiorno: Ascendente e case non affidabili)
-        </mat-checkbox>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Luogo di nascita</mat-label>
-          <app-icon matPrefix name="place" [size]="20" class="prefix" />
-          <input matInput [value]="birthQuery()" (input)="search('birth', $any($event.target).value)"
-                 placeholder="Cerca città…" [matAutocomplete]="birthAuto" />
-          <mat-autocomplete #birthAuto="matAutocomplete" (optionSelected)="pickPlace('birth', $event.option.value)">
-            @if (results().kind === 'birth') {
-              @for (p of results().places; track $index) { <mat-option [value]="p">{{ placeLabel(p) }}</mat-option> }
-            }
-          </mat-autocomplete>
-          @if (form().birthPlace; as bp) {
-            <mat-hint>{{ bp.latitude | number: '1.4-4' }}, {{ bp.longitude | number: '1.4-4' }} · {{ bp.timeZone }}</mat-hint>
-          }
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Fuso orario alla nascita (UTC {{ offsetLabel() }})</mat-label>
-          <input matInput type="number" step="15" [value]="form().offsetMinutes"
-                 (change)="patch({ offsetMinutes: +$any($event.target).value })" />
-          <mat-hint>Minuti rispetto a UTC, ora legale compresa. Proposto in automatico: controllalo per le nascite prima degli anni '80.</mat-hint>
-        </mat-form-field>
-
-        <mat-checkbox class="block" [checked]="form().sameAsBirth" (change)="patch({ sameAsBirth: !form().sameAsBirth })">
-          vivo nel luogo di nascita
-        </mat-checkbox>
-
-        @if (!form().sameAsBirth) {
-          <mat-form-field appearance="outline">
-            <mat-label>Dove vivi ora (luce del giorno, meteo)</mat-label>
-            <app-icon matPrefix name="home_pin" [size]="20" class="prefix" />
-            <input matInput [value]="currentQuery()" (input)="search('current', $any($event.target).value)"
-                   placeholder="Cerca città…" [matAutocomplete]="currentAuto" />
-            <mat-autocomplete #currentAuto="matAutocomplete" (optionSelected)="pickPlace('current', $event.option.value)">
-              @if (results().kind === 'current') {
-                @for (p of results().places; track $index) { <mat-option [value]="p">{{ placeLabel(p) }}</mat-option> }
-              }
-            </mat-autocomplete>
-          </mat-form-field>
+      <section class="row">
+        @for (p of store.profiles(); track p.id) {
+          <button type="button" class="tab" [class.on]="p.id === store.profileId()" (click)="choose(p)">{{ p.name }}</button>
         }
+        <button type="button" class="tab" [class.on]="!form().id" (click)="newProfile()">+ {{ 'profile.new' | t }}</button>
+      </section>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Sistema di case</mat-label>
-          <mat-select [value]="form().houseSystem" (selectionChange)="patch({ houseSystem: $event.value })">
-            <mat-option value="Placidus">Placidus</mat-option>
-            <mat-option value="WholeSign">Segno intero (ellenistico)</mat-option>
-            <mat-option value="Porphyry">Porfirio</mat-option>
-          </mat-select>
-        </mat-form-field>
-
-        <div class="field"><span>Scuole attive: come leggere i segnali sul corpo</span>
-          @for (s of catalog.schools(); track s.id) {
-            <mat-checkbox class="block school-check" [checked]="schools().includes(s.id)"
-                          [disabled]="schools().length === 1 && schools().includes(s.id)"
-                          (change)="toggleSchool(s.id)">
-              <span class="school-line"><app-icon [name]="s.icon" [size]="18" /> {{ s.name }}
-                <small class="muted">{{ s.tradition }}</small></span>
-            </mat-checkbox>
-          }
+      <section class="card">
+        <label>{{ 'profile.name' | t }} <input [ngModel]="form().name" (ngModelChange)="set({ name: $event })" /></label>
+        <div class="two">
+          <label>{{ 'profile.birthDate' | t }} <input type="datetime-local" [ngModel]="form().birthLocal" (ngModelChange)="set({ birthLocal: $event }); refreshOffset()" /></label>
+          <label>{{ 'profile.offset' | t }} <input type="number" [ngModel]="form().birthUtcOffsetMinutes" (ngModelChange)="set({ birthUtcOffsetMinutes: +$event })" /></label>
         </div>
-
+        <label>{{ 'profile.birthPlace' | t }}
+          <input [ngModel]="birthQuery()" (ngModelChange)="search('birth', $event)" [placeholder]="'profile.searchPlace' | t" />
+        </label>
+        @if (results().length && searching() === 'birth') {
+          <div class="results">@for (r of results(); track $index) { <button type="button" (click)="placeBirth(r)">{{ placeLabel(r) }}</button> }</div>
+        }
+        <p class="meta">{{ form().birthPlace }} ({{ form().birthLatitude.toFixed(3) }}, {{ form().birthLongitude.toFixed(3) }}) · {{ form().birthTimeZone }}</p>
+        <label>{{ 'profile.currentPlace' | t }}
+          <input [ngModel]="currentQuery()" (ngModelChange)="search('current', $event)" [placeholder]="'profile.searchPlace' | t" />
+        </label>
+        @if (results().length && searching() === 'current') {
+          <div class="results">@for (r of results(); track $index) { <button type="button" (click)="placeCurrent(r)">{{ placeLabel(r) }}</button> }</div>
+        }
+        <p class="meta">{{ form().currentPlace }} ({{ form().currentLatitude.toFixed(3) }}, {{ form().currentLongitude.toFixed(3) }})</p>
+        <div class="two">
+          <label>{{ 'profile.houses' | t }}
+            <select [ngModel]="form().houseSystem" (ngModelChange)="set({ houseSystem: $event })">
+              <option value="Placidus">Placidus</option><option value="WholeSign">Whole Sign</option><option value="Porphyry">Porphyry</option>
+            </select>
+          </label>
+          <label>{{ 'profile.language' | t }}
+            <select [ngModel]="form().language" (ngModelChange)="set({ language: $event }); useLocale($event)">
+              @for (l of locales; track l) { <option [value]="l">{{ 'locale.' + l | t }}</option> }
+            </select>
+          </label>
+        </div>
+        <fieldset>
+          <legend>{{ 'profile.schools' | t }}</legend>
+          @for (s of store.catalog()?.schools ?? []; track s.id) {
+            <label class="check"><input type="checkbox" [checked]="form().schools.includes(s.id)" (change)="toggle(s.id)" /> {{ s.name }}</label>
+          }
+        </fieldset>
         <div class="actions">
-          <button matButton="filled" (click)="save()" [disabled]="!valid() || saving()">Salva</button>
-          @if (form().id) { <button matButton="outlined" (click)="newProfile()">Nuovo profilo</button> }
+          <button type="button" class="d-btn primary" (click)="save()">{{ 'common.save' | t }}</button>
+          @if (form().id) { <button type="button" class="d-btn danger" (click)="remove()">{{ 'profile.delete' | t }}</button> }
+          @if (message()) { <span class="ok">{{ message() }}</span> }
           @if (error()) { <span class="error">{{ error() }}</span> }
         </div>
       </section>
 
-      <section class="panel">
-        @if (store.profiles().length > 1) {
-          <h2>Profili</h2>
-          <ul class="profiles">
-            @for (p of store.profiles(); track p.id) {
-              <li [class.current]="p.id === store.current()?.id">
-                <button matButton (click)="edit(p)">{{ p.name }}</button>
-                <button matIconButton (click)="remove(p)" matTooltip="Elimina">
-                  <span class="material-symbols-rounded">delete</span>
-                </button>
-              </li>
-            }
-          </ul>
-        }
-
-        @if (natal(); as n) {
-          <h2>Tema natale <small>{{ n.houseSystem }}</small></h2>
-          <table class="data">
-            <thead><tr><th></th><th>Punto</th><th>Posizione</th><th class="num">Casa</th></tr></thead>
-            <tbody>
-              @for (p of n.points; track p.id) {
-                <tr>
-                  <td class="glyph">{{ glyph[p.id] }}</td>
-                  <td>{{ p.label }}{{ p.retrograde ? ' ℞' : '' }}</td>
-                  <td>{{ p.position }}</td>
-                  <td class="num">{{ p.house }}</td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <p class="muted">Il tema natale comparirà qui dopo il salvataggio.</p>
-        }
+      <section class="card">
+        <h2>{{ 'narrator.title' | t }}</h2>
+        <p class="lede">{{ 'narrator.lede' | t }}</p>
+        <label>{{ 'narrator.endpoint' | t }} <input [(ngModel)]="endpoint" placeholder="https://openrouter.ai/api/v1" /></label>
+        <label>{{ 'narrator.model' | t }}
+          <input [(ngModel)]="model" list="narrator-models" [placeholder]="'narrator.modelHint' | t" />
+          <datalist id="narrator-models">@for (m of models(); track m.id) { <option [value]="m.id">{{ m.name }}</option> }</datalist>
+        </label>
+        <div class="actions">
+          <button type="button" class="d-btn" (click)="loadModels()">{{ 'narrator.loadModels' | t }}</button>
+          @if (models().length) { <span class="meta">{{ 'narrator.modelsFound' | t: { n: models().length } }}</span> }
+        </div>
+        <label>{{ 'narrator.key' | t }} <input type="password" [(ngModel)]="apiKey" [placeholder]="narrator()?.hasKey ? ('narrator.keySaved' | t) : ''" autocomplete="off" /></label>
+        <div class="two">
+          <label>{{ 'narrator.window' | t }} <input type="number" min="1" max="14" [(ngModel)]="windowDays" /></label>
+          <label>{{ 'narrator.cap' | t }} <input type="number" min="1" [(ngModel)]="cap" /></label>
+        </div>
+        <p class="meta">{{ (narrator()?.enabled ? 'narrator.on' : 'narrator.off') | t }} · {{ 'narrator.calls' | t: { n: narrator()?.callsThisMonth ?? 0, cap: narrator()?.monthlyCap ?? 0 } }}</p>
+        <div class="actions">
+          <button type="button" class="d-btn primary" (click)="saveNarrator()">{{ 'common.save' | t }}</button>
+          @if (narrator()?.hasKey) { <button type="button" class="d-btn danger" (click)="clearKey()">{{ 'narrator.clearKey' | t }}</button> }
+        </div>
       </section>
     </div>
   `,
+  styles: `
+    .page { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 16px; }
+    .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    h1 { margin: 0; font: 500 clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
+    h2 { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    .lede { margin: 0; color: var(--muted); }
+    .row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; }
+    .tab.on { border-color: var(--accent); color: var(--accent); }
+    .card { background: var(--marble), var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; display: grid; gap: 10px; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+    input, select { background: rgba(255, 248, 232, 0.04); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: 14px var(--font-ui); color-scheme: dark; }
+    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .results { display: grid; gap: 4px; }
+    .results button { text-align: left; background: rgba(255, 248, 232, 0.04); border: 1px solid var(--line); color: var(--text); border-radius: 6px; padding: 6px 8px; cursor: pointer; font: inherit; }
+    .meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
+    fieldset { border: 1px solid var(--line); border-radius: 8px; display: grid; gap: 6px; }
+    legend { color: var(--muted); font-size: 13px; }
+    .check { display: flex; gap: 8px; align-items: center; color: var(--text); }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 7px 16px; font: 600 13px var(--font-ui); cursor: pointer; }
+    .danger { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 50%, transparent); border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; }
+    .ok { color: var(--ok); }
+    .error { color: var(--danger); }
+  `,
 })
 export class ProfilePage {
+  protected readonly store = inject(Store);
   private readonly api = inject(Api);
-  private readonly router = inject(Router);
-  protected readonly store = inject(ProfileStore);
-
-  protected readonly glyph = BODY_GLYPH;
-  protected readonly form = signal<Form>(emptyForm());
-  protected readonly catalog = inject(CatalogStore);
-  protected readonly natal = signal<NatalChart | null>(null);
+  private readonly i18n = inject(I18n);
+  protected readonly locales = LOCALES;
+  protected readonly form = signal<ProfileInput & { id?: number }>(this.empty());
   protected readonly birthQuery = signal('');
   protected readonly currentQuery = signal('');
-  protected readonly results = signal<{ kind: 'birth' | 'current' | null; places: Place[] }>({ kind: null, places: [] });
-  protected readonly saving = signal(false);
+  protected readonly results = signal<Place[]>([]);
+  protected readonly searching = signal<'birth' | 'current' | null>(null);
+  protected readonly message = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
-
-  protected readonly valid = computed(() => {
-    const f = this.form();
-    return !!f.name.trim() && !!f.birthDate && !!f.birthPlace && (f.sameAsBirth || !!f.currentPlace);
-  });
-
-  protected readonly offsetLabel = computed(() => {
-    const m = this.form().offsetMinutes;
-    const sign = m < 0 ? '−' : '+';
-    const a = Math.abs(m);
-    return `${sign}${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`;
-  });
+  protected readonly narrator = signal<NarratorSettings | null>(null);
+  protected readonly models = signal<{ id: string; name: string }[]>([]);
+  protected endpoint = '';
+  protected model = '';
+  protected apiKey = '';
+  protected windowDays = 3;
+  protected cap = 300;
+  private timer = 0;
 
   constructor() {
-    // Load the active profile into the form once the store is ready.
     effect(() => {
-      const p = this.store.current();
-      if (p && untracked(() => this.form().id) === null) this.edit(p);
+      const p = this.store.profile();
+      untracked(() => (p ? this.choose(p) : this.newProfile()));
     });
+    void this.api.narratorSettings().then((s) => this.applyNarrator(s));
   }
 
-  /** Selected schools; none chosen yet (new profile) = all, as the API does. */
-  protected readonly schools = computed(() =>
-    this.form().schools.length ? this.form().schools : this.catalog.schools().map((s) => s.id),
-  );
-
-  protected toggleSchool(id: string) {
-    const current = this.schools();
-    const next = current.includes(id) ? current.filter((s) => s !== id) : [...current, id];
-    if (next.length) this.patch({ schools: next });
+  protected choose(p: Profile): void {
+    this.store.select(p.id);
+    const { birthUtc: _ignored, ...rest } = p;
+    this.form.set({ ...rest, birthLocal: p.birthLocal.slice(0, 16) });
+    this.birthQuery.set(p.birthPlace);
+    this.currentQuery.set(p.currentPlace);
   }
 
-  protected patch(p: Partial<Form>) {
+  protected newProfile(): void {
+    this.form.set(this.empty());
+    this.birthQuery.set('');
+    this.currentQuery.set('');
+  }
+
+  protected set(p: Partial<ProfileInput>): void {
     this.form.update((f) => ({ ...f, ...p }));
+    this.message.set(null);
   }
 
-  /** Date/time changed: re-derive the UTC offset from the birth place's time zone. */
-  protected patchTime(p: Partial<Form>) {
-    this.patch(p);
-    void this.refreshOffset();
+  protected toggle(id: string): void {
+    const s = this.form().schools;
+    this.set({ schools: s.includes(id) ? s.filter((x) => x !== id) : [...s, id] });
   }
 
-  protected search(kind: 'birth' | 'current', q: string) {
-    (kind === 'birth' ? this.birthQuery : this.currentQuery).set(q);
-    clearTimeout(this.searchTimer);
-    if (q.trim().length < 2) {
-      this.results.set({ kind: null, places: [] });
+  protected search(which: 'birth' | 'current', q: string): void {
+    (which === 'birth' ? this.birthQuery : this.currentQuery).set(q);
+    clearTimeout(this.timer);
+    if (q.trim().length < 3) {
+      this.results.set([]);
       return;
     }
-    this.searchTimer = setTimeout(async () => {
-      try {
-        this.results.set({ kind, places: await this.api.geocode(q) });
-      } catch {
-        this.results.set({ kind: null, places: [] });
-      }
-    }, 300);
+    this.timer = window.setTimeout(async () => {
+      this.searching.set(which);
+      this.results.set(await this.api.geocode(q).catch(() => []));
+    }, 350);
   }
 
-  protected pickPlace(kind: 'birth' | 'current', p: Place) {
-    this.results.set({ kind: null, places: [] });
-    if (kind === 'birth') {
-      this.birthQuery.set(this.placeLabel(p));
-      this.patch({ birthPlace: p });
-      void this.refreshOffset();
-    } else {
-      this.currentQuery.set(this.placeLabel(p));
-      this.patch({ currentPlace: p });
-    }
-  }
-
-  private async refreshOffset() {
-    const f = this.form();
-    if (!f.birthPlace?.timeZone || !f.birthDate) return;
-    try {
-      const r = await this.api.tzOffset(f.birthPlace.timeZone, `${f.birthDate}T${f.birthTime || '12:00'}:00`);
-      this.patch({ offsetMinutes: r.offsetMinutes });
-    } catch {
-      /* keep manual value */
-    }
-  }
-
-  protected placeLabel(p: Place) {
+  protected placeLabel(p: Place): string {
     return [p.name, p.region, p.country].filter(Boolean).join(', ');
   }
 
-  protected edit(p: Profile) {
-    const [date, time] = p.birthLocal.split('T');
-    const birth: Place = { name: p.birthPlace, region: null, country: null, latitude: p.birthLatitude, longitude: p.birthLongitude, timeZone: p.birthTimeZone };
-    const current: Place = { name: p.currentPlace, region: null, country: null, latitude: p.currentLatitude, longitude: p.currentLongitude, timeZone: p.currentTimeZone };
-    const same = p.birthLatitude === p.currentLatitude && p.birthLongitude === p.currentLongitude;
-    this.form.set({
-      id: p.id,
-      name: p.name,
-      birthDate: date,
-      birthTime: (time ?? '12:00').slice(0, 5),
-      birthTimeKnown: p.birthTimeKnown,
-      offsetMinutes: p.birthUtcOffsetMinutes,
-      birthPlace: birth,
-      currentPlace: current,
-      sameAsBirth: same,
-      houseSystem: p.houseSystem,
-      schools: p.schools,
-    });
-    this.birthQuery.set(p.birthPlace);
-    this.currentQuery.set(p.currentPlace);
-    this.store.select(p.id);
-    void this.api.natal(p.id).then((n) => this.natal.set(n)).catch(() => this.natal.set(null));
+  protected placeBirth(p: Place): void {
+    this.set({ birthPlace: this.placeLabel(p), birthLatitude: p.latitude, birthLongitude: p.longitude, birthTimeZone: p.timeZone ?? null });
+    if (!this.form().currentPlace) this.placeCurrent(p);
+    this.birthQuery.set(this.placeLabel(p));
+    this.results.set([]);
+    void this.refreshOffset();
   }
 
-  protected newProfile() {
-    this.form.set({ ...emptyForm(), id: 0 });
-    this.birthQuery.set('');
-    this.currentQuery.set('');
-    this.natal.set(null);
+  protected placeCurrent(p: Place): void {
+    this.set({ currentPlace: this.placeLabel(p), currentLatitude: p.latitude, currentLongitude: p.longitude, currentTimeZone: p.timeZone ?? null });
+    this.currentQuery.set(this.placeLabel(p));
+    this.results.set([]);
   }
 
-  protected async save() {
+  async refreshOffset(): Promise<void> {
     const f = this.form();
-    if (!this.valid()) return;
-    const birth = f.birthPlace!;
-    const current = f.sameAsBirth ? birth : f.currentPlace!;
-    const input: ProfileInput = {
-      name: f.name.trim(),
-      birthLocal: `${f.birthDate}T${f.birthTimeKnown ? f.birthTime || '12:00' : '12:00'}:00`,
-      birthUtcOffsetMinutes: f.offsetMinutes,
-      birthTimeKnown: f.birthTimeKnown,
-      birthPlace: this.birthQuery() || birth.name,
-      birthLatitude: birth.latitude,
-      birthLongitude: birth.longitude,
-      birthTimeZone: birth.timeZone,
-      currentPlace: f.sameAsBirth ? this.birthQuery() || birth.name : this.currentQuery() || current.name,
-      currentLatitude: current.latitude,
-      currentLongitude: current.longitude,
-      currentTimeZone: current.timeZone,
-      houseSystem: f.houseSystem,
-      schools: this.schools(),
-    };
-
-    this.saving.set(true);
-    this.error.set(null);
+    if (!f.birthTimeZone || !f.birthLocal) return;
     try {
-      const saved = f.id ? await this.api.updateProfile(f.id, input) : await this.api.createProfile(input);
-      this.store.replace(saved);
-      await this.store.load();
-      this.edit(saved);
-      if (!f.id) void this.router.navigate(['/']);
-    } catch (e) {
-      this.error.set('Salvataggio non riuscito.');
-      console.error(e);
-    } finally {
-      this.saving.set(false);
+      const r = await this.api.timezoneOffset(f.birthTimeZone, f.birthLocal);
+      this.set({ birthUtcOffsetMinutes: r.offsetMinutes });
+    } catch {
+      /* keep the manual value */
     }
   }
 
-  protected async remove(p: Profile) {
-    if (!confirm(`Eliminare il profilo di ${p.name} e tutto il suo diario?`)) return;
-    await this.api.deleteProfile(p.id);
-    await this.store.load();
-    const next = this.store.profiles()[0];
-    if (next) this.edit(next);
-    else this.newProfile();
+  protected useLocale(l: Locale): void {
+    void this.i18n.use(l);
   }
-}
 
-function emptyForm(): Form {
-  return {
-    id: null, name: '', birthDate: '', birthTime: '12:00', birthTimeKnown: true, offsetMinutes: 60,
-    birthPlace: null, currentPlace: null, sameAsBirth: true, houseSystem: 'Placidus', schools: [],
-  };
+  protected async save(): Promise<void> {
+    this.error.set(null);
+    try {
+      const { id, ...input } = this.form();
+      const saved = id ? await this.api.updateProfile(id, input) : await this.api.createProfile(input);
+      this.store.upsert(saved);
+      this.store.select(saved.id);
+      this.message.set(this.i18n.t('profile.saved'));
+    } catch (e) {
+      this.error.set(errorText(e));
+    }
+  }
+
+  protected async remove(): Promise<void> {
+    const id = this.form().id;
+    if (!id) return;
+    await this.api.deleteProfile(id);
+    this.store.remove(id);
+  }
+
+  protected async saveNarrator(): Promise<void> {
+    const s = await this.api.saveNarratorSettings({
+      endpoint: this.endpoint, model: this.model, apiKey: this.apiKey || undefined, windowDays: this.windowDays, monthlyCap: this.cap,
+    });
+    this.apiKey = '';
+    this.applyNarrator(s);
+    if (!this.models().length) void this.loadModels();
+  }
+
+  protected async loadModels(): Promise<void> {
+    this.models.set(await this.api.narratorModels(this.endpoint).catch(() => []));
+  }
+
+  protected async clearKey(): Promise<void> {
+    this.applyNarrator(await this.api.saveNarratorSettings({ clearKey: true }));
+  }
+
+  private applyNarrator(s: NarratorSettings): void {
+    this.narrator.set(s);
+    this.endpoint = s.endpoint ?? '';
+    this.model = s.model ?? '';
+    this.windowDays = s.windowDays;
+    this.cap = s.monthlyCap;
+  }
+
+  private empty(): ProfileInput & { id?: number } {
+    return {
+      name: '', birthLocal: '1990-01-01T12:00', birthUtcOffsetMinutes: 60, birthTimeKnown: true, birthPlace: '', birthLatitude: 41.9,
+      birthLongitude: 12.5, birthTimeZone: 'Europe/Rome', currentPlace: '', currentLatitude: 41.9, currentLongitude: 12.5,
+      currentTimeZone: 'Europe/Rome', houseSystem: 'Placidus', schools: (this.store.catalog()?.schools ?? []).map((s) => s.id), language: 'it',
+    };
+  }
 }

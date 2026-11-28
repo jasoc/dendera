@@ -1,57 +1,81 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { I18n } from './i18n';
 import {
-  CorrelationResponse,
+  Catalog,
+  GlanceState,
   JournalDay,
-  NatalChart,
+  Moment,
+  Narration,
+  NarratorSettings,
   Place,
   Profile,
   ProfileInput,
-  ReadingResponse,
-  Catalog,
-  TimelineResponse,
+  Timeline,
+  TrackRecord,
 } from './models';
 
-/** Thin typed client over the Dendera API (proxied to :5180 in dev, same origin in production). */
+type Params = Record<string, string | number | boolean | undefined | null>;
+
+/** Typed client over /api (proxied to :5180 in dev, same origin in production). Sends the active locale. */
 @Injectable({ providedIn: 'root' })
 export class Api {
   private readonly http = inject(HttpClient);
+  private readonly i18n = inject(I18n);
   private readonly base = '/api';
 
-  private get<T>(url: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
-    let p = new HttpParams();
-    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') p = p.set(k, v);
-    return firstValueFrom(this.http.get<T>(`${this.base}${url}`, { params: p }));
+  private params(p: Params): HttpParams {
+    let out = new HttpParams().set('lang', this.i18n.locale());
+    for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null && v !== '') out = out.set(k, String(v));
+    return out;
   }
 
+  private get<T>(url: string, p: Params = {}): Promise<T> {
+    return firstValueFrom(this.http.get<T>(this.base + url, { params: this.params(p) }));
+  }
+
+  private send<T>(method: 'POST' | 'PUT' | 'DELETE', url: string, body: unknown = null, p: Params = {}): Promise<T> {
+    return firstValueFrom(this.http.request<T>(method, this.base + url, { body, params: this.params(p) }));
+  }
+
+  catalog = () => this.get<Catalog>('/catalog');
+  geocode = (q: string) => this.get<Place[]>('/geocode', { q });
+  timezoneOffset = (tz: string, local: string) => this.get<{ offsetMinutes: number }>('/timezone/offset', { tz, local });
+
   profiles = () => this.get<Profile[]>('/profiles');
-  createProfile = (p: ProfileInput) => firstValueFrom(this.http.post<Profile>(`${this.base}/profiles`, p));
-  updateProfile = (id: number, p: ProfileInput) =>
-    firstValueFrom(this.http.put<Profile>(`${this.base}/profiles/${id}`, p));
-  deleteProfile = (id: number) => firstValueFrom(this.http.delete<void>(`${this.base}/profiles/${id}`));
-  natal = (id: number) => this.get<NatalChart>(`/profiles/${id}/natal`);
+  createProfile = (p: ProfileInput) => this.send<Profile>('POST', '/profiles', p);
+  updateProfile = (id: number, p: ProfileInput) => this.send<Profile>('PUT', `/profiles/${id}`, p);
+  deleteProfile = (id: number) => this.send<void>('DELETE', `/profiles/${id}`);
+  setSchools = (id: number, schools: string[]) => this.send<Profile>('PUT', `/profiles/${id}/schools`, { schools });
 
-  /** The active schools are the profile's own (the toggle saves them with setSchools). */
-  reading = (id: number, at?: string, consensus?: string) =>
-    this.get<ReadingResponse>(`/profiles/${id}/reading`, { at, consensus });
-
-  setSchools = (id: number, schools: string[]) =>
-    firstValueFrom(this.http.put<Profile>(`${this.base}/profiles/${id}/schools`, { schools }));
-
-  timeline = (id: number, from: string, to: string, stepHours = 6, consensus?: string) =>
-    this.get<TimelineResponse>(`/profiles/${id}/timeline`, { from, to, stepHours, consensus });
+  moment = (id: number, at: string) => this.get<Moment>(`/profiles/${id}/moment`, { at });
+  timeline = (id: number, from: string, to: string) => this.get<Timeline>(`/profiles/${id}/timeline`, { from, to });
 
   journal = (id: number, from?: string, to?: string) => this.get<JournalDay[]>(`/profiles/${id}/journal`, { from, to });
-  saveJournal = (id: number, day: JournalDay) =>
-    firstValueFrom(this.http.put<JournalDay>(`${this.base}/profiles/${id}/journal/${day.date}`, day));
-  deleteJournal = (id: number, date: string) =>
-    firstValueFrom(this.http.delete<void>(`${this.base}/profiles/${id}/journal/${date}`));
+  saveJournal = (id: number, d: JournalDay) => this.send<JournalDay>('PUT', `/profiles/${id}/journal/${d.date}`, d);
+  deleteJournal = (id: number, date: string) => this.send<void>('DELETE', `/profiles/${id}/journal/${date}`);
+  trackRecord = (id: number) => this.get<TrackRecord>(`/profiles/${id}/track-record`);
 
-  correlations = (id: number, consensus?: string) =>
-    this.get<CorrelationResponse>(`/profiles/${id}/correlations`, { consensus });
+  narratorSettings = () => this.get<NarratorSettings>('/settings/narrator');
+  narratorModels = (endpoint?: string) => this.get<{ id: string; name: string }[]>('/settings/narrator/models', { endpoint });
+  saveNarratorSettings = (s: Partial<NarratorSettings> & { apiKey?: string; clearKey?: boolean }) =>
+    this.send<NarratorSettings>('PUT', '/settings/narrator', s);
+  glance = (id: number, date: string) => this.get<GlanceState>(`/profiles/${id}/glance`, { date });
+  writeGlance = (id: number, date: string, force = false) => this.send<Narration>('POST', `/profiles/${id}/glance`, null, { date, force });
+  eventNarration = (id: number, eventId: string) =>
+    this.get<{ narration: Narration | null }>(`/profiles/${id}/events/narration`, { eventId });
+  narrateEvent = (id: number, eventId: string, from: string, to: string, force = false) =>
+    this.send<Narration>('POST', `/profiles/${id}/events/narrate`, null, { eventId, from, to, force });
+}
 
-  geocode = (q: string) => this.get<Place[]>('/geocode', { q });
-  tzOffset = (tz: string, local: string) => this.get<{ offsetMinutes: number }>('/timezone/offset', { tz, local });
-  catalog = () => this.get<Catalog>('/catalog');
+/** The message of an API error (the backend sends localized { error } or { errors: [] }). */
+export function errorText(e: unknown): string {
+  if (e instanceof HttpErrorResponse) {
+    const body = e.error as { error?: string; errors?: string[] } | null;
+    if (body?.error) return body.error;
+    if (body?.errors?.length) return body.errors.join(' ');
+    return e.message;
+  }
+  return e instanceof Error ? e.message : String(e);
 }

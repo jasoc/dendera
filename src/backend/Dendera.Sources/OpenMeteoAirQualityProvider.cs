@@ -31,7 +31,8 @@ public sealed class OpenMeteoAirQualityProvider(IHttpClientFactory httpFactory, 
             new(SignalKinds.AirQuality, "Concentrazione di un inquinante rispetto alle linee guida OMS 2021 (PM2,5, PM10, ozono, NO₂)"),
             new(SignalKinds.Pollen, "Pollini nell'aria (granuli/m³): graminacee, betulla, olivo, ambrosia, ontano, artemisia"),
             new(SignalKinds.Uv, "Indice UV (scala OMS 0–11+)"),
-        ]);
+        ],
+        new Coverage(new DateTimeOffset(2022, 8, 1, 0, 0, 0, TimeSpan.Zero), null, TimeSpan.FromDays(4)));
 
     /// <summary>WHO global air quality guidelines 2021: PM2.5 24-h 15, PM10 24-h 45, O₃ 8-h 100, NO₂ 24-h 25 µg/m³.</summary>
     public static readonly IReadOnlyDictionary<string, double> WhoGuideline = new Dictionary<string, double>

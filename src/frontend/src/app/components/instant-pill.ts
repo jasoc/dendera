@@ -1,0 +1,78 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { TPipe } from '../core/i18n';
+import { Store } from '../core/store';
+import { Icon } from './icon';
+
+/**
+ * The instant being looked at, shared by every page: any date and time (1945, 2088…), a day back or forward, and
+ * "Adesso" to follow the clock. Says which sources cannot answer for the chosen date.
+ */
+@Component({
+  selector: 'app-instant',
+  imports: [TPipe, Icon],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    <div class="pill glass">
+      <button type="button" class="step" (click)="shift(-1)" [attr.aria-label]="'home.prevDay' | t"><app-icon name="chevron_left" [size]="18" /></button>
+      <input type="date" [value]="dateValue()" (change)="setDate($any($event.target).value)" [attr.aria-label]="'home.instant' | t" />
+      <input type="time" [value]="timeValue()" (change)="setTime($any($event.target).value)" [attr.aria-label]="'home.instantTime' | t" />
+      <button type="button" class="step" (click)="shift(1)" [attr.aria-label]="'home.nextDay' | t"><app-icon name="chevron_right" [size]="18" /></button>
+      <span class="sep"></span>
+      <button type="button" class="now" [class.on]="!store.at()" (click)="store.at.set(null)">{{ 'home.now' | t }}</button>
+      @if (store.momentLoading()) { <span class="spin" aria-hidden="true"></span> }
+    </div>
+    @if (uncovered().length) {
+      <p class="cover"><app-icon name="block" [size]="14" /> {{ 'home.uncovered' | t }}: {{ uncovered().join(', ') }}</p>
+    }
+  `,
+  styles: `
+    :host { display: inline-grid; gap: 6px; justify-items: start; }
+    .pill { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; box-shadow: none; }
+    input { background: transparent; border: 0; padding: 6px 6px; font: 500 13px var(--font-mono); color: var(--text); width: auto; }
+    input[type='time'] { width: 92px; }
+    .step { display: inline-flex; background: transparent; border: 0; color: var(--muted); border-radius: 999px; padding: 6px; cursor: pointer; }
+    .step:hover { color: var(--text); background: rgba(242, 232, 210, 0.08); }
+    .sep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--line-strong); }
+    .now { font: 600 12px var(--font-ui); color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+    .now.on { color: var(--accent-ink); background: var(--accent); }
+    .spin { width: 14px; height: 14px; margin: 0 8px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .cover { margin: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--font-ui); color: var(--warn); }
+  `,
+})
+export class InstantPill {
+  protected readonly store = inject(Store);
+
+  protected readonly dateValue = computed(() => {
+    const d = this.store.instant();
+    return `${d.getFullYear().toString().padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+  protected readonly timeValue = computed(() => {
+    const d = this.store.instant();
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+  protected readonly uncovered = computed(() =>
+    (this.store.moment()?.coverage ?? []).filter((c) => c.status === 'none').map((c) => this.store.influenceById().get(c.influence)?.name ?? c.influence));
+
+  protected shift(days: number): void {
+    this.store.at.set(new Date(this.store.instant().getTime() + days * 86400000));
+  }
+
+  protected setDate(v: string): void {
+    if (!v) return;
+    const [y, m, d] = v.split('-').map(Number);
+    const t = new Date(this.store.instant());
+    t.setFullYear(y, m - 1, d);
+    this.store.at.set(t);
+  }
+
+  protected setTime(v: string): void {
+    if (!v) return;
+    const [h, min] = v.split(':').map(Number);
+    const t = new Date(this.store.instant());
+    t.setHours(h, min, 0, 0);
+    this.store.at.set(t);
+  }
+}
+
+const pad = (x: number) => String(x).padStart(2, '0');

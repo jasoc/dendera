@@ -1,0 +1,152 @@
+{
+  "id": "human-design",
+  "version": "2.0.0",
+  "icon": "school-human-design",
+  "lineage": "human-design",
+  "parents": [
+    "western-astrology",
+    "chinese-classics",
+    "tantra",
+    "hermetic"
+  ],
+  "requires": [
+    "human-design"
+  ],
+  "references": [
+    "Ra Uru Hu, The Definitive Book of Human Design (2011)",
+    "Ra Uru Hu, Rave I'Ching (Jovian Archive)",
+    "I Ching, il Libro dei Mutamenti (ordine King Wen dei 64 esagrammi)"
+  ],
+  "correspondences": {
+    "hd-head": [
+      "head",
+      "imagination"
+    ],
+    "hd-ajna": [
+      "head",
+      "brain",
+      "reason"
+    ],
+    "hd-throat": [
+      "throat"
+    ],
+    "hd-g": [
+      "liver",
+      "circulation"
+    ],
+    "hd-ego": [
+      "heart",
+      "stomach"
+    ],
+    "hd-sacral": [
+      "pelvis",
+      "vitality"
+    ],
+    "hd-solar-plexus": [
+      "solar-plexus",
+      "kidneys",
+      "mood"
+    ],
+    "hd-spleen": [
+      "lymph",
+      "fear"
+    ],
+    "hd-root": [
+      "kidneys",
+      "pelvis"
+    ]
+  },
+  "relations": [
+    {
+      "id": "solar-plexus-mood",
+      "from": "solar-plexus",
+      "to": "mood",
+      "kind": "governs"
+    },
+    {
+      "id": "lymph-fear",
+      "from": "lymph",
+      "to": "fear",
+      "kind": "governs"
+    }
+  ],
+  "rules": [
+    {
+      "id": "transit-gate",
+      "reads": {
+        "kind": "hd-gate"
+      },
+      "lands": {
+        "zonesFrom": [
+          "center"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.25,
+        "weightByTag": {
+          "body": {
+            "sun": 1.0,
+            "earth": 1.0,
+            "*": 0.08
+          }
+        }
+      },
+      "source": "Ra Uru Hu, The Definitive Book of Human Design (2011); Rave I'Ching (1989)"
+    },
+    {
+      "id": "open-center",
+      "reads": {
+        "kind": "hd-gate",
+        "tags": {
+          "natalCenter": [
+            "open"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "center"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.35,
+        "weightByTag": {
+          "body": {
+            "sun": 1.0,
+            "earth": 1.0,
+            "*": 0.08
+          }
+        }
+      },
+      "source": "Ra Uru Hu, The Definitive Book of Human Design (centri aperti e condizionamento)"
+    },
+    {
+      "id": "channel",
+      "reads": {
+        "kind": "hd-gate",
+        "tags": {
+          "channel": [
+            "*"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "center",
+          "channelCenter"
+        ],
+        "valence": "mixed",
+        "quality": "fusion",
+        "weight": 0.8,
+        "weightByTag": {
+          "body": {
+            "sun": 1.0,
+            "earth": 1.0,
+            "*": 0.08
+          }
+        }
+      },
+      "source": "Ra Uru Hu, The Definitive Book of Human Design (canali)"
+    }
+  ]
+}

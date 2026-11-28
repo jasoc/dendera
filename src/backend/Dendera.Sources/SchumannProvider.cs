@@ -28,7 +28,8 @@ public sealed class SchumannProvider(HttpClient http, IMemoryCache cache) : ISig
         "https://schumannresonancelive.com",
         "CC0",
         Reliabilities.Derived,
-        [new(SignalKinds.Schumann, "Indice orario di attività (scala relativa Tomsk 0–100), ultime 24 ore")]);
+        [new(SignalKinds.Schumann, "Indice orario di attività (scala relativa Tomsk 0–100), ultime 24 ore")],
+        new Coverage(null, null, null, Stored: true, LiveDays: 1));
 
     public InfluenceInfo Info => Influence;
     public string Source => Influence.Id;

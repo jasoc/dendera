@@ -16,7 +16,7 @@ services:
     ports:
       - "${DENDERA_PORT:-8080}:8080"
     volumes:
-      - dendera-data:/data
+      - .data:/data
     healthcheck:
       # The aspnet image ships no curl/wget; bash's /dev/tcp is enough for a liveness probe.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /api/health HTTP/1.0\r\n\r\n' >&3 && grep -q '200 OK' <&3"]
@@ -24,5 +24,3 @@ services:
       timeout: 5s
       retries: 3
 
-volumes:
-  dendera-data:

@@ -1,176 +1,166 @@
-import { Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { Api } from '../core/api';
-import { ProfileStore } from '../core/profile-store';
-import { JournalDay, METRICS, Metric } from '../core/models';
-import { METRIC_HINT, METRIC_NAME } from '../core/symbols';
+import { Api, errorText } from '../core/api';
+import { I18n, TPipe } from '../core/i18n';
+import { JournalDay, TrackRecord } from '../core/models';
+import { Store } from '../core/store';
 
-/** The daily diary: 10 seconds a day. This is the data that tests every rule. */
+const METRICS = ['energy', 'mood', 'sleep', 'focus', 'stress', 'gut', 'head', 'body'] as const;
+type Metric = (typeof METRICS)[number];
+
+/**
+ * The journal: ten seconds a day, eight values from 1 to 5 and a note. It is the judge of every school: the track
+ * record compares the days inside a school's predictions with the others.
+ */
 @Component({
   selector: 'app-journal',
-  imports: [FormsModule, MatButtonModule, MatFormFieldModule, MatInputModule, MatTooltipModule],
+  imports: [TPipe, FormsModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="journal-grid">
-      <section class="panel">
-        <h2>Diario <small>come stai oggi?</small></h2>
-        <label class="field inline">
-          <span>Giorno</span>
-          <input type="date" [value]="date()" (change)="pickDate($any($event.target).value)" />
-        </label>
+    <div class="page">
+      <header>
+        <p class="kicker">{{ 'journal.kicker' | t }}</p>
+        <h1>{{ 'journal.title' | t }}</h1>
+        <p class="lede">{{ 'journal.lede' | t }}</p>
+      </header>
 
+      <section class="entry">
+        <label class="date">{{ 'journal.date' | t }} <input type="date" [ngModel]="day().date" (ngModelChange)="pickDate($event)" /></label>
         <div class="metrics">
           @for (m of metrics; track m) {
             <div class="metric">
-              <div class="m-head"><b>{{ names[m] }}</b> <span class="muted">{{ hints[m] }}</span></div>
-              <div class="scale">
+              <span>{{ 'metric.' + m | t }}</span>
+              <div class="dots">
                 @for (v of [1, 2, 3, 4, 5]; track v) {
-                  <button type="button" class="dot-btn" [class.on]="entry()[m] === v" (click)="set(m, v)">{{ v }}</button>
-                }
-                @if (entry()[m] != null) {
-                  <button type="button" matIconButton class="clear" (click)="set(m, null)" matTooltip="Non registrato">
-                    <span class="material-symbols-rounded">close</span>
-                  </button>
+                  <button type="button" [class.on]="day()[m] === v" (click)="setMetric(m, v)">{{ v }}</button>
                 }
               </div>
             </div>
           }
         </div>
-
-        <mat-form-field appearance="outline" class="onset"
-                        matTooltip="Se oggi è cominciato un malessere (febbre, influenza, un dolore nuovo), l'ora in cui è iniziato: da lì Dendera conta i giorni critici di Ippocrate e le crisi lunari di Culpeper per 30 giorni.">
-          <mat-label>Inizio di un malessere (ora)</mat-label>
-          <input matInput type="time" [ngModel]="(entry().illnessOnset ?? '').slice(0, 5)" (ngModelChange)="patchOnset($event)" />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Note (cosa è successo, sogni, sensazioni)</mat-label>
-          <textarea matInput rows="3" [ngModel]="entry().notes" (ngModelChange)="patchNotes($event)"></textarea>
-        </mat-form-field>
-
+        <label class="notes">{{ 'journal.notes' | t }}
+          <textarea rows="3" [ngModel]="day().notes ?? ''" (ngModelChange)="patch({ notes: $event })"></textarea>
+        </label>
+        <label class="onset">{{ 'journal.onset' | t }}
+          <input type="time" [ngModel]="day().illnessOnset ?? ''" (ngModelChange)="patch({ illnessOnset: $event || null })" />
+        </label>
         <div class="actions">
-          <button matButton="filled" (click)="save()" [disabled]="saving()">Salva</button>
-          @if (saved()) { <span class="ok">Salvato ✓</span> }
+          <button type="button" class="d-btn primary" (click)="save()">{{ 'common.save' | t }}</button>
+          @if (saved()) { <span class="ok">{{ 'journal.saved' | t }}</span> }
           @if (error()) { <span class="error">{{ error() }}</span> }
         </div>
       </section>
 
-      <section class="panel">
-        <h2>Giorni registrati <small>{{ history().length }}</small></h2>
-        @if (history().length === 0) {
-          <p class="muted">Ancora niente. Bastano pochi secondi al giorno: dopo 10 giorni partono le correlazioni.</p>
+      <section>
+        <h2>{{ 'journal.trackRecord' | t }}</h2>
+        @if (record(); as r) {
+          <p class="lede">{{ 'journal.trackLede' | t: { days: r.journalDays, predictions: r.predictions } }}</p>
+          @if (r.message) { <p class="muted">{{ r.message }}</p> }
+          @for (f of r.findings; track f.ruleKey + f.metric) {
+            @if (f.evidence !== 'none') {
+              <p class="finding" [class.good]="f.better"><b>{{ f.ruleName }}</b> ({{ store.schoolName(f.school) }}) — {{ f.text }}: {{ f.meanIn }} vs {{ f.meanOut }}, {{ f.evidence }}</p>
+            }
+          } @empty { <p class="muted">{{ 'journal.noFindings' | t }}</p> }
         }
-        <div class="table-wrap">
-          <table class="data">
-            <thead>
-              <tr><th>Giorno</th>@for (m of metrics; track m) { <th [title]="names[m]">{{ names[m].slice(0, 3) }}</th> }<th></th></tr>
-            </thead>
-            <tbody>
-              @for (d of history(); track d.date) {
-                <tr [class.current]="d.date === date()" (click)="pickDate(d.date)">
-                  <td>{{ d.date }}</td>
-                  @for (m of metrics; track m) { <td class="num">{{ d[m] ?? '·' }}</td> }
-                  <td><button matIconButton class="danger" (click)="remove(d.date, $event)" matTooltip="Elimina">
-                    <span class="material-symbols-rounded">delete</span></button></td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
+      </section>
+
+      <section>
+        <h2>{{ 'journal.history' | t }}</h2>
+        @for (d of days(); track d.date) {
+          <button type="button" class="past" (click)="day.set(d)">
+            <b>{{ i18n.date(d.date + 'T12:00:00') }}</b>
+            <span>@for (m of metrics; track m) { @if (d[m]) { {{ 'metric.' + m | t }} {{ d[m] }} · } }</span>
+            @if (d.notes) { <i>{{ d.notes }}</i> }
+          </button>
+        } @empty { <p class="muted">{{ 'journal.empty' | t }}</p> }
       </section>
     </div>
   `,
+  styles: `
+    .page { max-width: 820px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 18px; }
+    .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    h1 { margin: 0; font: 500 clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
+    h2 { margin: 0 0 8px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    .lede { margin: 0; color: var(--muted); }
+    .entry { background: var(--marble), var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; display: grid; gap: 12px; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .metric { display: grid; gap: 4px; }
+    .dots { display: flex; gap: 4px; }
+    .dots button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line-strong); background: transparent; color: var(--text); cursor: pointer; font: 600 13px var(--font-mono); }
+    .dots button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+    input, textarea { background: rgba(255, 248, 232, 0.04); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: 14px var(--font-ui); color-scheme: dark; }
+    .actions { display: flex; gap: 10px; align-items: center; }
+    .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 7px 16px; font: 600 13px var(--font-ui); cursor: pointer; }
+    .ok { color: var(--ok); }
+    .error { color: var(--danger); }
+    .finding { margin: 0; font-size: 13.5px; color: var(--danger); }
+    .finding.good { color: var(--ok); }
+    .past { display: grid; gap: 2px; text-align: left; background: var(--marble), var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); cursor: pointer; font: inherit; margin-bottom: 6px; width: 100%; }
+    .past span { font-size: 12px; color: var(--muted); }
+    .past i { font-size: 12.5px; }
+    .muted { color: var(--muted); margin: 0; }
+  `,
 })
 export class Journal {
+  protected readonly store = inject(Store);
+  protected readonly i18n = inject(I18n);
   private readonly api = inject(Api);
-  private readonly store = inject(ProfileStore);
-
   protected readonly metrics = METRICS;
-  protected readonly names = METRIC_NAME;
-  protected readonly hints = METRIC_HINT;
-
-  protected readonly date = signal(today());
-  protected readonly entry = signal<JournalDay>(blank(today()));
-  protected readonly history = signal<JournalDay[]>([]);
-  protected readonly saving = signal(false);
+  protected readonly days = signal<JournalDay[]>([]);
+  protected readonly day = signal<JournalDay>(this.blank(this.today()));
+  protected readonly record = signal<TrackRecord | null>(null);
   protected readonly saved = signal(false);
   protected readonly error = signal<string | null>(null);
 
   constructor() {
     effect(() => {
-      const p = this.store.current();
-      if (p) void this.refresh(p.id);
+      const p = this.store.profile();
+      untracked(() => void this.load(p?.id));
     });
   }
 
-  private async refresh(id: number) {
-    try {
-      this.history.set(await this.api.journal(id));
-      this.pickDate(this.date());
-    } catch (e) {
-      this.error.set('Impossibile caricare il diario.');
-      console.error(e);
-    }
+  private async load(id?: number): Promise<void> {
+    if (!id) return;
+    const [days, record] = await Promise.all([this.api.journal(id), this.api.trackRecord(id)]);
+    this.days.set(days);
+    this.record.set(record);
+    this.day.set(days.find((d) => d.date === this.today()) ?? this.blank(this.today()));
   }
 
-  protected pickDate(d: string) {
-    if (!d) return;
-    this.date.set(d);
-    this.saved.set(false);
-    const existing = this.history().find((h) => h.date === d);
-    this.entry.set(existing ? { ...existing } : blank(d));
+  protected pickDate(date: string): void {
+    this.day.set(this.days().find((d) => d.date === date) ?? this.blank(date));
   }
 
-  protected set(m: Metric, v: number | null) {
-    this.entry.update((e) => ({ ...e, [m]: v }));
+  protected setMetric(m: Metric, v: number): void {
+    this.patch({ [m]: this.day()[m] === v ? null : v } as Partial<JournalDay>);
+  }
+
+  protected patch(p: Partial<JournalDay>): void {
+    this.day.update((d) => ({ ...d, ...p }));
     this.saved.set(false);
   }
 
-  protected patchOnset(value: string) {
-    this.entry.update((e) => ({ ...e, illnessOnset: value ? value.slice(0, 5) + ':00' : null }));
-    this.saved.set(false);
-  }
-
-  protected patchNotes(notes: string) {
-    this.entry.update((e) => ({ ...e, notes }));
-    this.saved.set(false);
-  }
-
-  protected async save() {
-    const p = this.store.current();
+  protected async save(): Promise<void> {
+    const p = this.store.profile();
     if (!p) return;
-    this.saving.set(true);
     this.error.set(null);
     try {
-      await this.api.saveJournal(p.id, { ...this.entry(), date: this.date() });
+      const saved = await this.api.saveJournal(p.id, this.day());
+      this.days.update((list) => [saved, ...list.filter((d) => d.date !== saved.date)].sort((a, b) => b.date.localeCompare(a.date)));
       this.saved.set(true);
-      this.history.set(await this.api.journal(p.id));
     } catch (e) {
-      this.error.set('Salvataggio non riuscito.');
-      console.error(e);
-    } finally {
-      this.saving.set(false);
+      this.error.set(errorText(e));
     }
   }
 
-  protected async remove(date: string, ev: Event) {
-    ev.stopPropagation();
-    const p = this.store.current();
-    if (!p || !confirm(`Eliminare il diario del ${date}?`)) return;
-    await this.api.deleteJournal(p.id, date);
-    this.history.set(await this.api.journal(p.id));
-    if (date === this.date()) this.entry.set(blank(date));
+  private today(): string {
+    const d = new Date();
+    const p = (x: number) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
-}
 
-function today() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
-
-function blank(date: string): JournalDay {
-  return { date, notes: null, energy: null, mood: null, sleep: null, focus: null, stress: null, gut: null, head: null, body: null };
+  private blank(date: string): JournalDay {
+    return { date, energy: null, mood: null, sleep: null, focus: null, stress: null, gut: null, head: null, body: null, notes: null, illnessOnset: null };
+  }
 }

@@ -1,116 +1,4 @@
-// Mirrors the API contracts (src/backend/Dendera.Core + Dendera.Api/Endpoints/Dtos.cs).
-
-export interface PlacedPoint {
-  id: string;
-  longitude: number;
-  latitude: number;
-  speed: number;
-  sign: string;
-  degreeInSign: number;
-  house: number;
-  retrograde: boolean;
-  label: string;
-  position: string;
-}
-
-export interface NatalChart {
-  birth: { birthUtc: string; latitude: number; longitude: number };
-  houseSystem: string;
-  cusps: number[];
-  ascendant: number;
-  midheaven: number;
-  points: PlacedPoint[];
-}
-
-export interface Signal {
-  key: string;
-  kind: string;
-  source: string;
-  at: string;
-  intensity: number;
-  value: number | null;
-  unit: string | null;
-  tags: Record<string, string>;
-  label: string;
-  detail: string;
-}
-
-export interface ZoneContribution {
-  schoolId: string;
-  ruleId: string;
-  signalKey: string;
-  signalLabel: string;
-  quality: string;
-  amount: number;
-  text: string;
-}
-
-export type BodyLayer =
-  | 'soma' | 'systems' | 'temperament' | 'emotions' | 'mind'
-  | 'zangfu' | 'spirits' | 'substances' | 'chakras' | 'nadis'
-  | 'domains' | 'doshas' | 'sephiroth' | 'members';
-
-export interface ZoneActivation {
-  zone: string;
-  label: string;
-  layer: BodyLayer;
-  systemic: boolean;
-  score: number;
-  raw: number;
-  dominantQuality: string | null;
-  /** Raw sum of contributions per quality. */
-  byQuality: Record<string, number>;
-  /** Saturated 0..1 per quality (same formula as score, schools combined). */
-  qualityScores: Record<string, number>;
-  natalBaseline: number;
-  contributions: ZoneContribution[];
-  /** school id → that school's score (0..1). */
-  bySchool: Record<string, number>;
-}
-
-export interface Reading {
-  at: string;
-  schoolIds: string[];
-  sky: PlacedPoint[];
-  natal: NatalChart | null;
-  signals: Signal[];
-  zones: ZoneActivation[];
-}
-
-export interface SourceStatus {
-  source: string;
-  ok: boolean;
-  samples: number;
-  error: string | null;
-}
-
-export interface ReadingResponse {
-  reading: Reading;
-  sources: SourceStatus[];
-}
-
-export interface SignalSample {
-  at: string;
-  intensity: number;
-  value: number | null;
-  detail: string;
-}
-
-export interface SignalTrack {
-  key: string;
-  kind: string;
-  source: string;
-  label: string;
-  tags: Record<string, string>;
-  peak: number;
-  samples: SignalSample[];
-}
-
-export interface TimelineResponse {
-  timeline: { from: string; to: string; signals: SignalTrack[]; zones: SignalTrack[] };
-  sources: SourceStatus[];
-  stepHours: number;
-}
+/** API contracts of /api/v2 (Dendera.Api/Endpoints/Views.cs, Dtos.cs). Texts arrive localized. */
 
 export interface Profile {
   id: number;
@@ -129,6 +17,7 @@ export interface Profile {
   currentTimeZone: string | null;
   houseSystem: string;
   schools: string[];
+  language: string;
 }
 
 export type ProfileInput = Omit<Profile, 'id' | 'birthUtc'>;
@@ -142,138 +31,295 @@ export interface Place {
   timeZone: string | null;
 }
 
-// ---------- catalog: influences (signal sources), schools (rule sets), body zones ----------
-
-export interface InfluenceKind {
-  kind: string;
-  description: string;
+export interface Frequency {
+  count: number;
+  years: number;
+  everyDays: number | null;
+  label: string | null;
+  once: boolean;
 }
 
-export interface InfluenceInfo {
+export type Family = 'fact' | 'reading';
+export type Valence = 'tension' | 'support' | 'fluid' | 'mixed' | 'neutral';
+
+export interface DEvent {
+  id: string;
+  family: Family;
+  rule: string;
+  ruleKey: string;
+  owner: string;
+  school: string | null;
+  kind: string;
+  title: string;
+  name: string;
+  why: string;
+  detail: string;
+  source: string;
+  subjects: Record<string, string>;
+  start: string;
+  end: string;
+  peaks: string[];
+  passesLabel: string | null;
+  maxIntensity: number;
+  value: number | null;
+  unit: string | null;
+  openStart: boolean;
+  openEnd: boolean;
+  valence: Valence | null;
+  valenceLabel: string | null;
+  quality: string | null;
+  weight: number;
+  zones: string[];
+  frequency: Frequency | null;
+  factIds: string[];
+  signalKeys: string[];
+}
+
+export interface SignalView {
+  key: string;
+  kind: string;
+  source: string;
+  label: string;
+  detail: string;
+  intensity: number;
+  value: number | null;
+  unit: string | null;
+  tags: Record<string, string>;
+}
+
+/** Samples are [unixMs, intensity, value]. */
+export interface Track {
+  key: string;
+  kind: string;
+  source: string;
+  label: string;
+  unit: string | null;
+  tags: Record<string, string>;
+  samples: [number, number, number | null][];
+}
+
+export interface CoverageView {
+  influence: string;
+  status: 'full' | 'partial' | 'none';
+  label: string;
+  from: string | null;
+  to: string | null;
+}
+
+export interface NatalPoint {
+  id: string;
+  name: string;
+  longitude: number;
+  position: string;
+  house: number;
+  retrograde: boolean;
+}
+
+export interface SkyBody {
+  id: string;
+  name: string;
+  longitude: number;
+  speed: number;
+  sign: string;
+  position: string;
+  house: number | null;
+  retrograde: boolean;
+}
+
+export interface NodeLight {
+  node: string;
+  light: number;
+  valence: Valence;
+  events: string[];
+}
+
+export interface HdView {
+  definedCenters: string[];
+  natalGates: number[];
+}
+
+export interface Moment {
+  at: string;
+  sky: SkyBody[];
+  natal: NatalPoint[];
+  natalCusps: number[];
+  signals: SignalView[];
+  events: DEvent[];
+  lights: NodeLight[];
+  coverage: CoverageView[];
+  humanDesign: HdView;
+  frequenciesReady: boolean;
+}
+
+export interface Timeline {
+  from: string;
+  to: string;
+  stepHours: number;
+  tracks: Track[];
+  events: DEvent[];
+  coverage: CoverageView[];
+  sources: { source: string; ok: boolean; samples: number; error: string | null }[];
+  frequenciesReady: boolean;
+  natal: NatalPoint[];
+}
+
+export interface KindView {
+  kind: string;
+  name: string;
+  description: string;
+  curve: boolean;
+}
+
+export interface Influence {
   id: string;
   name: string;
   description: string;
   icon: string;
-  providerKind: 'library' | 'api' | 'computed';
+  providerKind: string;
   providerName: string;
   url: string;
   license: string;
   reliability: 'primary' | 'derived';
-  kinds: InfluenceKind[];
+  kinds: KindView[];
+  coverageFrom: string | null;
+  coverageTo: string | null;
+  stored: boolean;
+  status: { ok: boolean; samples: number; error: string | null; checkedAt: string } | null;
 }
 
-export interface InfluenceStatus {
-  ok: boolean;
-  samples: number;
-  error: string | null;
-  checkedAt: string;
-}
-
-export interface CatalogZoneRef {
+export interface RuleView {
+  key: string;
   id: string;
-  label: string;
-}
-
-export interface CatalogRule {
-  id: string;
-  kind: string;
-  kindLabel: string;
-  tags: Record<string, string[]> | null;
-  /** Italian rendering of tags: "elemento: Legno". */
-  conditions: string[];
-  minIntensity: number;
-  zones: CatalogZoneRef[];
-  zonesFrom: string[];
-  zonesFromText: string | null;
-  weight: number;
-  quality: string | null;
-  qualityLabel: string | null;
-  text: string;
-  /** Short, cause first: "Pianeta retrogrado → i suoi organi". */
+  owner: string;
+  family: Family;
   name: string;
-  /** What the rule says and why, in its tradition. */
-  about: string;
-  /** Historical source (author, work, chapter) or "convenzione dello strumento". */
+  why: string;
+  detailTemplate: string | null;
   source: string;
+  reads: {
+    kind: string | null;
+    fact: string | null;
+    tags: Record<string, string[]>;
+    minIntensity: number;
+    clusterFact: string | null;
+    clusterMinCount: number | null;
+    clusterWithinDays: number | null;
+  };
+  lands: { zones: string[]; zonesFrom: string[]; valence: string; quality: string; weight: number } | null;
+  everyDays: number | null;
+  merge: string;
 }
 
-export interface CatalogLineage {
+export interface Relation {
   id: string;
-  name: string;
-  description: string;
+  school: string;
+  from: string;
+  to: string;
+  kind: string;
+  text: string;
 }
 
-export interface CatalogSchool {
+export interface School {
   id: string;
   version: string;
   name: string;
-  description: string;
   tradition: string;
+  description: string;
   icon: string;
-  references: string[];
+  lineage: string;
+  lineageName: string;
+  parents: string[];
   requires: string[];
-  baseline: string;
-  baselineText: string;
-  /** Fallback scale, used only while the school has no up-to-date quantile table. */
-  saturation: number;
-  natalAmplification: number;
-  /** Quantile table written by the calibration ritual: scores are rarities only when 'Calibrated'. */
-  calibration: 'Calibrated' | 'Stale' | 'Missing';
-  /** Family of traditions; schools of the same lineage, or borrowing from it (parents), are not independent. */
-  lineage: CatalogLineage;
-  parents: CatalogLineage[];
-  /** Reference tables of the tradition (five elements, chakras…). */
-  tables: { title: string; columns: string[]; rows: string[][] }[];
-  rules: CatalogRule[];
-  correspondences: { symbol: string; label: string; zones: CatalogZoneRef[] }[];
+  references: string[];
+  correspondences: Record<string, string[]>;
+  rules: RuleView[];
+  relations: Relation[];
 }
 
-/** A node of the body model (zones are its soma layer). */
-export interface CatalogZone {
+export interface BodyNode {
   id: string;
-  label: string;
-  layer: BodyLayer;
-  layerLabel: string;
-  systemic: boolean;
-  /** Soma node it lives in (3D placement); null = the whole body. */
+  layer: string;
   seat: string | null;
+  parent: string | null;
+  name: string;
   description: string;
 }
 
 export interface Catalog {
-  influences: { info: InfluenceInfo; status: InfluenceStatus | null }[];
-  schools: CatalogSchool[];
-  zones: CatalogZone[];
+  locale: string;
+  locales: string[];
+  influences: Influence[];
+  observatory: RuleView[];
+  schools: School[];
+  layers: { id: string; name: string }[];
+  body: BodyNode[];
+  lineages: { id: string; name: string; description: string }[];
+  metrics: { id: string; name: string }[];
 }
 
-export const METRICS = ['energy', 'mood', 'sleep', 'focus', 'stress', 'gut', 'head', 'body'] as const;
-export type Metric = (typeof METRICS)[number];
+export interface JournalDay {
+  date: string;
+  energy: number | null;
+  mood: number | null;
+  sleep: number | null;
+  focus: number | null;
+  stress: number | null;
+  gut: number | null;
+  head: number | null;
+  body: number | null;
+  notes: string | null;
+  illnessOnset: string | null;
+}
 
-/** illnessOnset: local time ("HH:mm") a malaise began that day — the decumbiture, followed for 30 days. */
-export type JournalDay = { date: string; notes: string | null; illnessOnset?: string | null } & Record<Metric, number | null>;
-
-export interface CorrelationFinding {
+export interface RuleFinding {
+  ruleKey: string;
+  school: string;
+  ruleName: string;
   metric: string;
-  metricLabel: string;
-  signalKey: string;
-  signalKind: string;
-  signalLabel: string;
-  days: number;
-  activeDays: number;
-  pearson: number;
-  meanWhenActive: number;
-  meanWhenQuiet: number;
-  pValue: number;
-  qValue: number;
+  metricName: string;
+  daysIn: number;
+  daysOut: number;
+  meanIn: number;
+  meanOut: number;
+  difference: number;
+  p: number;
+  q: number;
   evidence: 'strong' | 'hint' | 'none';
+  better: boolean;
+  text: string;
 }
 
-export interface CorrelationResponse {
-  from: string | null;
-  to: string | null;
+export interface TrackRecord {
   journalDays: number;
-  tracksTested: number;
-  findings: CorrelationFinding[];
-  sources: SourceStatus[];
+  predictions: number;
   message: string | null;
+  findings: RuleFinding[];
+}
+
+export interface NarratorSettings {
+  endpoint: string | null;
+  model: string | null;
+  hasKey: boolean;
+  windowDays: number;
+  monthlyCap: number;
+  callsThisMonth: number;
+  enabled: boolean;
+}
+
+export interface Narration {
+  kind: string;
+  subject: string;
+  language: string;
+  model: string;
+  createdAt: string;
+  stale: boolean;
+  headline: string;
+  paragraphs: { text: string; cites: string[] }[];
+  journal: string[];
+}
+
+export interface GlanceState {
+  enabled: boolean;
+  auto: boolean;
+  narration: Narration | null;
 }

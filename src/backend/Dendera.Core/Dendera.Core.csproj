@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The default locale's lexicon, so pure code can name ids (src/backend/locales/it/lexicon.json). -->
+    <EmbeddedResource Include="..\locales\it\lexicon.json" LogicalName="locales.it.lexicon.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="CosineKitty.AstronomyEngine" Version="2.1.19" />
   </ItemGroup>
 

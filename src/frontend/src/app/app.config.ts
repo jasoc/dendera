@@ -1,9 +1,10 @@
-import { ApplicationConfig, LOCALE_ID, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { ApplicationConfig, LOCALE_ID, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { registerLocaleData } from '@angular/common';
 import localeIt from '@angular/common/locales/it';
 import { routes } from './app.routes';
+import { I18n } from './core/i18n';
 
 registerLocaleData(localeIt);
 
@@ -13,5 +14,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch()),
     provideRouter(routes, withComponentInputBinding()),
     { provide: LOCALE_ID, useValue: 'it-IT' },
+    // The UI bundle (public/i18n/<lang>.json) is loaded before the first render.
+    provideAppInitializer(() => inject(I18n).init()),
   ],
 };

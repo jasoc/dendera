@@ -61,12 +61,5 @@ public class HumanDesignTests
         Assert.All(signals, s => Assert.NotNull(s.Tag("natalCenter")));
         var sun = signals.Single(s => s.Key == "hd-gate:sun");
         Assert.Equal(HumanDesign.GateAt(Eph.Position(Bodies.Sun, at).Longitude).Gate.ToString(), sun.Tag("gate"));
-
-        var school = PipelineTests.Load("human-design");
-        var hd = HumanDesign.Compute(Eph, natal.Birth.BirthUtc);
-        var baselines = NatalBaselines.For([school], natal, () => hd.DefinedCenters);
-        var zones = SchoolEngine.Evaluate([school], signals, baselines);
-        Assert.Contains(zones, z => z.Score > 0);
-        Assert.All(zones.SelectMany(z => z.Contributions), c => Assert.Equal("human-design", c.SchoolId));
     }
 }

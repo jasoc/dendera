@@ -30,6 +30,6 @@ Thumbs.db
 # Local dev environment
 .env
 
-# Calibration reference fixtures: downloaded on demand (`dotnet run --project Dendera.Api -- fetch-reference`);
-# only their content hashes are committed (src/backend/calibration/manifest.json)
-src/backend/calibration/*.csv.gz
+# Data Protection keys of the dev API (they encrypt the narrator's API key).
+src/backend/Dendera.Api/keys/
+.data

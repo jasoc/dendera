@@ -1,18 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { iconName } from '../core/icons';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 
-/** A Material Symbol for an id of the registry (core/icons.ts), drawn in currentColor. */
+/**
+ * A Material Symbols (rounded) glyph by its symbol name. src/index.html loads only the glyphs listed in its
+ * icon_names (sorted): a name missing there renders as text. FrontendContractTests checks the list.
+ */
 @Component({
   selector: 'app-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="material-symbols-rounded" aria-hidden="true" [style.font-size.px]="size()">{{ glyph() }}</span>`,
-  styles: `
-    :host { display: inline-flex; vertical-align: middle; flex: none; line-height: 1; }
-    span { line-height: 1; user-select: none; }
-  `,
+  template: `<span class="material-symbols-rounded" [style.font-size.px]="size()" aria-hidden="true">{{ name() }}</span>`,
+  styles: `:host { display: inline-flex; line-height: 1; } span { font-size: inherit; }`,
 })
 export class Icon {
   readonly name = input.required<string>();
-  readonly size = input(18);
-  protected readonly glyph = computed(() => iconName(this.name()));
+  readonly size = input(20);
 }

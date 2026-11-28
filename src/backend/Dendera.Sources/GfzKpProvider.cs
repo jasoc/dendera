@@ -25,7 +25,8 @@ public sealed class GfzKpProvider(HttpClient http, IMemoryCache cache) : ISignal
         "https://kp.gfz.de",
         "CC BY 4.0",
         Reliabilities.Primary,
-        [new(SignalKinds.Geomagnetic, "Indice Kp planetario (0–9) ogni 3 ore, storico e tempo quasi reale")]);
+        [new(SignalKinds.Geomagnetic, "Indice Kp planetario (0–9) ogni 3 ore, storico e tempo quasi reale")],
+        new Coverage(new DateTimeOffset(1932, 1, 1, 0, 0, 0, TimeSpan.Zero), null, null));
 
     public InfluenceInfo Info => Influence;
     public string Source => Influence.Id;

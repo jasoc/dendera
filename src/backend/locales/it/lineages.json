@@ -1,0 +1,40 @@
+{
+  "lineage": {
+    "western-astrology": {
+      "name": "Astrologia occidentale",
+      "description": "Ellenistica, araba e medievale: Tolomeo, Valente, Abū Ma'shar, Bonatti, Lilly."
+    },
+    "galenic": {
+      "name": "Medicina ippocratico-galenica",
+      "description": "Ippocrate, Galeno, Avicenna: i quattro umori, le stagioni, i sei non naturali."
+    },
+    "chinese-classics": {
+      "name": "Classici cinesi",
+      "description": "Huangdi Neijing, Nanjing, I Ching: yin e yang, cinque fasi, zang-fu."
+    },
+    "vedic": {
+      "name": "Tradizione vedica",
+      "description": "Jyotish e Ayurveda: Parashara, Varahamihira, Charaka, Vagbhata."
+    },
+    "tantra": {
+      "name": "Tantra e yoga",
+      "description": "Chakra, nadi, svara yoga: Ṣaṭ-cakra-nirūpaṇa, Shiva Swarodaya."
+    },
+    "hermetic": {
+      "name": "Ermetismo e Cabala",
+      "description": "Corpus Hermeticum, Picatrix, Agrippa, l'Albero della Vita."
+    },
+    "anthroposophy": {
+      "name": "Antroposofia",
+      "description": "Rudolf Steiner, sulla scia di Paracelso."
+    },
+    "human-design": {
+      "name": "Human Design",
+      "description": "Ra Uru Hu (1987): sintesi moderna di astrologia, I Ching, chakra e Cabala."
+    },
+    "modern-science": {
+      "name": "Scienza moderna",
+      "description": "Biometeorologia, cronobiologia: letteratura scientifica peer-reviewed."
+    }
+  }
+}

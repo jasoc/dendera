@@ -72,8 +72,8 @@ docker compose up -d --build    # build from this checkout instead
 Listens on `:8080` (`DENDERA_PORT` changes the host port). `GET /api/health` reports the
 image version.
 
-See [CLAUDE.md](CLAUDE.md) for architecture and [docs/](docs/) for the vision and the
-signal/rule guide.
+Installable as a PWA ("Add to home screen" on a phone). See [CLAUDE.md](CLAUDE.md) for architecture and
+[docs/](docs/) for the vision and the rules and events guide.
 
 ## Sources (influences)
 
@@ -95,16 +95,20 @@ to build history is a planned follow-up. The UI always marks it as *derivata*.
 
 ## Schools
 
-| Rule file | School | Tradition | References | Influences |
-|---|---|---|---|---|
-| `rules/melothesia.json` | Melotesia | Ptolemaic and medieval medical astrology (iatromathematics) | Ptolemy, *Tetrabiblos*; Manilius, *Astronomica*; Culpeper, *Astrological Judgement of Diseases*; medieval medical calendars | `ephemeris` |
-| `rules/biometeorology.json` | Biometeorologia | Human biometeorology: effects of weather, light and geomagnetism on the body | Hippocrates, *Airs, Waters, Places*; International Society of Biometeorology; SAD research; Chizhevsky; Schumann, Wever | `ephemeris`, `gfz`, `open-meteo`, `schumann` |
-| `rules/tcm.json` | Medicina tradizionale cinese | Zang-fu and meridians, five elements, seven emotions, five Shen, six excesses, Sheng/Ke cycles | *Huangdi Neijing* (Suwen, Lingshu); *Nanjing*; *Shanghan Lun*; Chen Wuze (1174); *Huainanzi* | `tcm-calendar`, `open-meteo`, `ephemeris` |
-| `rules/tantric-yoga.json` | Yoga tantrico | Tantric and Hatha yoga: chakras, nadis, Svara yoga | Pūrṇānanda, *Ṣaṭ-cakra-nirūpaṇa*; Avalon, *The Serpent Power*; *Haṭha Yoga Pradīpikā*; *Śiva Svarodaya*; Frawley (planets and chakras, modern) | `ephemeris` |
-| `rules/human-design.json` | Human Design | Synthetic system of 1987 (Ra Uru Hu): I Ching, astrology, chakras, Kabbalah | Ra Uru Hu, *The Definitive Book of Human Design*; *Rave I'Ching*; the I Ching | `human-design` |
+| Rule file | School | Lineage | Influences |
+|---|---|---|---|
+| `rules/traditional-astrology.json` | Astrologia tradizionale e melotesia | western astrology (Ptolemy, Valens, Lilly, Culpeper) | `ephemeris`, `planetary-hours`, `life-times`, `decumbiture` |
+| `rules/biometeorology.json` | Biometeorologia | modern science (Hippocrates, ISB, SAD research, Chizhevsky) | `ephemeris`, `gfz`, `open-meteo`, `schumann`, `noaa-swpc`, `air-quality` |
+| `rules/chronobiology.json` | Cronobiologia | modern science (circadian and seasonal rhythms) | `ephemeris` |
+| `rules/human-design.json` | Human Design | Ra Uru Hu (1987) | `human-design` |
 
-Toggle schools from the chips in the top bar. With several active, a node's score is the mean
-of the schools that can speak about it (consensus), and each school also gets its own tracks for
-the correlations. Weights and saturations are provisional until the calibration
-(`docs/plans/calibration.md`).
-See [docs/signals-and-rules.md](docs/signals-and-rules.md) to add an influence or a school.
+`rules/observatory.json` holds the facts (events with no school). Texts live in `rules/<file>.it.json`. Eight more
+schools are parked in `rules/parked/` (v1 format) and will be ported. Toggle schools from the chips on the home
+page; the journal's track record says which one describes you. See
+[docs/rules-and-events.md](docs/rules-and-events.md) to add an influence, a fact or a school.
+
+## AI narrator (optional)
+
+Profilo → *Narratore AI*: an OpenAI-compatible endpoint (e.g. `https://openrouter.ai/api/v1`), a model and your API
+key. No defaults: without them Dendera uses its static texts. The key is encrypted at rest (ASP.NET Data Protection,
+keys in `/data/keys` in the container) and never sent back to the browser.

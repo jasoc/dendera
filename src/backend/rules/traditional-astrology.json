@@ -1,0 +1,865 @@
+{
+  "id": "traditional-astrology",
+  "version": "2.0.0",
+  "icon": "school-traditional-astrology",
+  "lineage": "western-astrology",
+  "parents": [],
+  "requires": [
+    "ephemeris",
+    "planetary-hours",
+    "life-times",
+    "decumbiture"
+  ],
+  "references": [
+    "Tolomeo, Tetrabiblos (II sec.), libro III, cap. 12: le parti del corpo, i sensi e i tessuti dei pianeti",
+    "Manilio, Astronomica (I sec.), libro II: l'uomo zodiacale",
+    "Nicholas Culpeper, Astrological Judgement of Diseases (1655)",
+    "Calendari medici medievali: la regola di non operare la parte governata dal segno lunare",
+    "Vettio Valente, Antologia (II sec.), libro IV: profezioni e signori del tempo",
+    "Firmico Materno, Mathesis (IV sec.), libro II: i significati delle case",
+    "Tolomeo, Tetrabiblos (II sec.), I.4–5: le nature dei pianeti; I.17–19: domicili ed esaltazioni; III.10: i luoghi afetici",
+    "William Lilly, Christian Astrology (1647): tavola delle dignità (p. 104), punteggi (p. 115), case e malattia (libro II)"
+  ],
+  "correspondences": {
+    "aries": [
+      "head",
+      "brain",
+      "eyes"
+    ],
+    "taurus": [
+      "throat"
+    ],
+    "gemini": [
+      "shoulders",
+      "lungs",
+      "nervous-system"
+    ],
+    "cancer": [
+      "stomach",
+      "mood"
+    ],
+    "leo": [
+      "heart",
+      "vitality"
+    ],
+    "virgo": [
+      "gut",
+      "solar-plexus"
+    ],
+    "libra": [
+      "kidneys"
+    ],
+    "scorpio": [
+      "pelvis"
+    ],
+    "sagittarius": [
+      "thighs",
+      "liver"
+    ],
+    "capricorn": [
+      "knees",
+      "skeleton",
+      "skin"
+    ],
+    "aquarius": [
+      "calves",
+      "circulation"
+    ],
+    "pisces": [
+      "feet",
+      "lymph"
+    ],
+    "sun": [
+      "heart",
+      "vitality",
+      "choleric",
+      "eyes",
+      "sinews"
+    ],
+    "moon": [
+      "stomach",
+      "sleep",
+      "mood",
+      "lymph",
+      "brain",
+      "imagination",
+      "phlegmatic",
+      "eyes",
+      "mouth"
+    ],
+    "mercury": [
+      "nervous-system",
+      "lungs",
+      "shoulders",
+      "reason",
+      "memory",
+      "mouth"
+    ],
+    "venus": [
+      "kidneys",
+      "throat",
+      "sanguine",
+      "nose",
+      "muscles"
+    ],
+    "mars": [
+      "solar-plexus",
+      "circulation",
+      "head",
+      "choleric",
+      "ears"
+    ],
+    "jupiter": [
+      "liver",
+      "thighs",
+      "sanguine"
+    ],
+    "saturn": [
+      "skeleton",
+      "knees",
+      "melancholic",
+      "ears",
+      "skin"
+    ],
+    "uranus": [
+      "nervous-system",
+      "calves"
+    ],
+    "neptune": [
+      "lymph",
+      "sleep",
+      "feet"
+    ],
+    "pluto": [
+      "pelvis",
+      "gut"
+    ],
+    "asc": [
+      "vitality",
+      "head"
+    ],
+    "mc": [],
+    "north-node": [],
+    "1": [
+      "domain-1"
+    ],
+    "2": [
+      "domain-2"
+    ],
+    "3": [
+      "domain-3"
+    ],
+    "4": [
+      "domain-4"
+    ],
+    "5": [
+      "domain-5"
+    ],
+    "6": [
+      "domain-6"
+    ],
+    "7": [
+      "domain-7"
+    ],
+    "8": [
+      "domain-8"
+    ],
+    "9": [
+      "domain-9"
+    ],
+    "10": [
+      "domain-10"
+    ],
+    "11": [
+      "domain-11"
+    ],
+    "12": [
+      "domain-12"
+    ]
+  },
+  "relations": [
+    {
+      "id": "sanguine-heart",
+      "from": "sanguine",
+      "to": "heart",
+      "kind": "seat"
+    },
+    {
+      "id": "choleric-liver",
+      "from": "choleric",
+      "to": "liver",
+      "kind": "seat"
+    },
+    {
+      "id": "melancholic-spleen",
+      "from": "melancholic",
+      "to": "stomach",
+      "kind": "seat"
+    },
+    {
+      "id": "phlegmatic-brain",
+      "from": "phlegmatic",
+      "to": "brain",
+      "kind": "seat"
+    },
+    {
+      "id": "phlegmatic-lungs",
+      "from": "phlegmatic",
+      "to": "lungs",
+      "kind": "seat"
+    },
+    {
+      "id": "mood-heart",
+      "from": "mood",
+      "to": "heart",
+      "kind": "seat"
+    }
+  ],
+  "rules": [
+    {
+      "id": "decumbiture-crisis",
+      "reads": {
+        "kind": "decumbiture-moon",
+        "tags": {
+          "phase": [
+            "crisis"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "vitality"
+        ],
+        "zonesFrom": [
+          "sign"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.8
+      },
+      "source": "Nicholas Culpeper, Astrological Judgement of Diseases (1655)"
+    },
+    {
+      "id": "decumbiture-judicial",
+      "reads": {
+        "kind": "decumbiture-moon",
+        "tags": {
+          "phase": [
+            "judicial"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "vitality"
+        ],
+        "zonesFrom": [
+          "sign"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.4
+      },
+      "source": "Nicholas Culpeper, Astrological Judgement of Diseases (1655)"
+    },
+    {
+      "id": "planetary-hour",
+      "reads": {
+        "kind": "planetary-hour"
+      },
+      "lands": {
+        "zonesFrom": [
+          "ruler"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.15
+      },
+      "source": "Picatrix, libro II; William Lilly, Christian Astrology (1647), libro I, tavola delle ore planetarie"
+    },
+    {
+      "id": "fixed-star",
+      "reads": {
+        "kind": "fixed-star"
+      },
+      "lands": {
+        "zonesFrom": [
+          "body",
+          "sign"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.4,
+        "weightByTag": {
+          "royal": {
+            "true": 1.0,
+            "false": 0.7
+          }
+        }
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), I.9; Agrippa, De occulta philosophia, II.47"
+    },
+    {
+      "id": "profection",
+      "reads": {
+        "kind": "profection"
+      },
+      "lands": {
+        "zonesFrom": [
+          "sign",
+          "lord"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Vettio Valente, Antologia, libro IV"
+    },
+    {
+      "id": "transit-to-natal",
+      "reads": {
+        "kind": "transit-aspect"
+      },
+      "lands": {
+        "zonesFrom": [
+          "transitBody",
+          "natalPoint",
+          "natalSign"
+        ],
+        "valence": "tag:quality",
+        "quality": "tag:quality",
+        "weight": 1.0,
+        "weightByTag": {
+          "transitBody": {
+            "sun": 1.0,
+            "moon": 0.8,
+            "saturn": 0.6,
+            "jupiter": 0.6,
+            "mars": 0.53,
+            "venus": 0.47,
+            "mercury": 0.47,
+            "uranus": 0.33,
+            "neptune": 0.33,
+            "pluto": 0.33,
+            "*": 0.33
+          },
+          "natalPoint": {
+            "sun": 1.0,
+            "moon": 1.0,
+            "asc": 1.0,
+            "mc": 1.0,
+            "mercury": 0.6,
+            "venus": 0.6,
+            "mars": 0.6,
+            "jupiter": 0.6,
+            "saturn": 0.6,
+            "uranus": 0.3,
+            "neptune": 0.3,
+            "pluto": 0.3,
+            "*": 0.3
+          }
+        }
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), III.10 (luoghi afetici) e III.12 (parti del corpo); al-Bīrūnī, Libro dell'istruzione, §§ 436–437 (orbi)"
+    },
+    {
+      "id": "retrograde",
+      "reads": {
+        "kind": "retrograde"
+      },
+      "lands": {
+        "zonesFrom": [
+          "body"
+        ],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.5,
+        "weightByTag": {
+          "body": {
+            "mercury": 1.0,
+            "venus": 0.9,
+            "mars": 0.9,
+            "jupiter": 0.5,
+            "saturn": 0.6,
+            "uranus": 0.4,
+            "neptune": 0.4,
+            "pluto": 0.4
+          }
+        }
+      },
+      "source": "William Lilly, Christian Astrology (1647), p. 115 (retrogrado −5)"
+    },
+    {
+      "id": "slow-motion",
+      "reads": {
+        "kind": "slow-motion"
+      },
+      "lands": {
+        "zonesFrom": [
+          "body"
+        ],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.5,
+        "weightByTag": {
+          "body": {
+            "mercury": 1.0,
+            "venus": 0.9,
+            "mars": 0.9,
+            "jupiter": 0.5,
+            "saturn": 0.6,
+            "uranus": 0.4,
+            "neptune": 0.4,
+            "pluto": 0.4
+          }
+        }
+      },
+      "source": "William Lilly, Christian Astrology (1647), p. 115 (lento −2)"
+    },
+    {
+      "id": "station",
+      "reads": {
+        "kind": "station",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zonesFrom": [
+          "body",
+          "sign"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.8
+      },
+      "source": "Tradizione medievale delle stazioni; soglia e peso: convenzione dello strumento"
+    },
+    {
+      "id": "many-retrogrades",
+      "reads": {
+        "kind": "retrograde-count",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "mood",
+          "nervous-system",
+          "vitality"
+        ],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.6
+      },
+      "source": "Convenzione dello strumento, dalla dottrina delle debilità di Lilly"
+    },
+    {
+      "id": "sky-aspect",
+      "reads": {
+        "kind": "sky-aspect"
+      },
+      "lands": {
+        "zonesFrom": [
+          "bodyA",
+          "bodyB"
+        ],
+        "valence": "tag:quality",
+        "quality": "tag:quality",
+        "weight": 0.35,
+        "weightByTag": {
+          "bodyA": {
+            "moon": 0.4,
+            "*": 1.0
+          }
+        }
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), I.13 (i cinque aspetti)"
+    },
+    {
+      "id": "moon-sign",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "moon"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "sign"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.35
+      },
+      "source": "Calendari medici medievali; Manilio, Astronomica, II (l'uomo zodiacale)"
+    },
+    {
+      "id": "sun-sign",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "sun"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "sign"
+        ],
+        "valence": "mixed",
+        "quality": "fusion",
+        "weight": 0.25
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), III.12; Manilio, Astronomica, II"
+    },
+    {
+      "id": "full-moon",
+      "reads": {
+        "kind": "lunar-phase",
+        "tags": {
+          "phase": [
+            "full"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "sleep",
+          "mood",
+          "lymph"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.7
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), I.4 (la Luna umida); Culpeper"
+    },
+    {
+      "id": "new-moon",
+      "reads": {
+        "kind": "lunar-phase",
+        "tags": {
+          "phase": [
+            "new"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "vitality",
+          "mood"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.5
+      },
+      "source": "Calendari medici e agrari medievali"
+    },
+    {
+      "id": "perigee",
+      "reads": {
+        "kind": "lunar-distance",
+        "minIntensity": 0.7
+      },
+      "lands": {
+        "zones": [
+          "lymph",
+          "sleep"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.3
+      },
+      "source": "Convenzione dello strumento, dalla Luna umida di Tolomeo"
+    },
+    {
+      "id": "eclipse-season",
+      "reads": {
+        "kind": "eclipse"
+      },
+      "lands": {
+        "zones": [
+          "vitality",
+          "mood",
+          "nervous-system"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.8
+      },
+      "source": "Tolomeo, Tetrabiblos (II sec.), II.4–8 (eclissi)"
+    },
+    {
+      "id": "moon-element-fire",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "moon"
+          ],
+          "sign": [
+            "aries",
+            "leo",
+            "sagittarius"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "choleric"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Galeno e la medicina astrologica medievale; Tolomeo, Tetrabiblos (II sec.), I.11–12"
+    },
+    {
+      "id": "moon-element-earth",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "moon"
+          ],
+          "sign": [
+            "taurus",
+            "virgo",
+            "capricorn"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "melancholic"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Galeno e la medicina astrologica medievale"
+    },
+    {
+      "id": "moon-element-air",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "moon"
+          ],
+          "sign": [
+            "gemini",
+            "libra",
+            "aquarius"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "sanguine"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Galeno e la medicina astrologica medievale"
+    },
+    {
+      "id": "moon-element-water",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "moon"
+          ],
+          "sign": [
+            "cancer",
+            "scorpio",
+            "pisces"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "phlegmatic"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Galeno e la medicina astrologica medievale"
+    },
+    {
+      "id": "transit-house",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "house": [
+            "*"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "house"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3,
+        "weightByTag": {
+          "body": {
+            "sun": 1.0,
+            "moon": 0.8,
+            "saturn": 0.6,
+            "jupiter": 0.6,
+            "mars": 0.53,
+            "venus": 0.47,
+            "mercury": 0.47,
+            "*": 0.33
+          }
+        }
+      },
+      "source": "Firmico Materno, Mathesis, II (le case); William Lilly, Christian Astrology (1647)"
+    },
+    {
+      "id": "malefic-in-hard-house",
+      "reads": {
+        "kind": "placement",
+        "tags": {
+          "body": [
+            "mars",
+            "saturn"
+          ],
+          "house": [
+            "1",
+            "6",
+            "8",
+            "12"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "house"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.4
+      },
+      "source": "William Lilly, Christian Astrology (1647), libro II (domande di malattia)"
+    },
+    {
+      "id": "transit-natal-house",
+      "reads": {
+        "kind": "transit-aspect"
+      },
+      "lands": {
+        "zonesFrom": [
+          "natalHouse"
+        ],
+        "valence": "tag:quality",
+        "quality": "tag:quality",
+        "weight": 0.6,
+        "weightByTag": {
+          "transitBody": {
+            "sun": 1.0,
+            "moon": 0.8,
+            "saturn": 0.6,
+            "jupiter": 0.6,
+            "mars": 0.53,
+            "venus": 0.47,
+            "mercury": 0.47,
+            "*": 0.33
+          },
+          "natalPoint": {
+            "sun": 1.0,
+            "moon": 1.0,
+            "asc": 1.0,
+            "mc": 1.0,
+            "mercury": 0.6,
+            "venus": 0.6,
+            "mars": 0.6,
+            "jupiter": 0.6,
+            "saturn": 0.6,
+            "*": 0.3
+          }
+        }
+      },
+      "source": "Vettio Valente, Antologia; William Lilly, Christian Astrology (1647)"
+    },
+    {
+      "id": "profection-house",
+      "reads": {
+        "kind": "profection"
+      },
+      "lands": {
+        "zonesFrom": [
+          "house",
+          "lord"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.8
+      },
+      "source": "Vettio Valente, Antologia, IV"
+    },
+    {
+      "id": "dignified",
+      "reads": {
+        "kind": "dignity",
+        "tags": {
+          "condition": [
+            "dignified"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "body"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.4
+      },
+      "source": "William Lilly, Christian Astrology (1647), pp. 104 e 115; Tolomeo, Tetrabiblos (II sec.), I.17–19"
+    },
+    {
+      "id": "debilitated",
+      "reads": {
+        "kind": "dignity",
+        "tags": {
+          "condition": [
+            "debilitated"
+          ]
+        }
+      },
+      "lands": {
+        "zonesFrom": [
+          "body"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.4
+      },
+      "source": "William Lilly, Christian Astrology (1647), pp. 104 e 115"
+    },
+    {
+      "id": "stations-together",
+      "reads": {
+        "fact": "stations-cluster"
+      },
+      "lands": {
+        "zones": [
+          "vitality",
+          "mood",
+          "nervous-system"
+        ],
+        "valence": "mixed",
+        "quality": "pressure",
+        "weight": 1.0
+      },
+      "source": "Lilly, Christian Astrology (stazioni); il raggruppamento è una convenzione dello strumento"
+    }
+  ]
+}

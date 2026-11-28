@@ -42,6 +42,8 @@ USER $APP_UID
 EXPOSE 8080
 ENV ASPNETCORE_URLS=http://+:8080
 ENV ConnectionStrings__Dendera="Data Source=/data/dendera.db"
+# Keys that encrypt the narrator's API key at rest, next to the database.
+ENV Dendera__KeysDirectory=/data/keys
 VOLUME /data
 
 ENTRYPOINT ["dotnet", "Dendera.Api.dll"]

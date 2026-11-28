@@ -14,12 +14,13 @@ and — crucially — whether it actually matches how that person feels, day aft
 
 ## What it is not
 
-- Not a horoscope. No advice of the kind "avoid X today".
+- Not a horoscope: every reading is a prediction registered before the day, and the journal keeps the score. Advice
+  is allowed when a tradition gives it, with its source ("non iniziare cose nuove sulle stazioni", Lilly).
 - Not a static personality chart (that is what most natal-chart sites do). Dendera is
   about *the moment* and *the trend*: even the Human Design school reads the current
   transits through the gates and centers, not only the birth design.
-- Not a black box. Every activation on the body map can be traced back to the signals and
-  the rules that produced it.
+- Not a black box. Every reading can be traced back to its facts, its signals, its rule and the "why" of its
+  school, in plain words.
 
 ## The method: Babylonian diaries
 

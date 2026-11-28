@@ -1,35 +1,12 @@
 using System.Text.Json.Serialization;
-using Dendera.Api.Calibration;
 using Dendera.Api.Data;
 using Dendera.Api.Endpoints;
 using Dendera.Api.Services;
 using Dendera.Core.Astro;
 using Dendera.Core.Signals;
 using Dendera.Sources;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-
-// Release ritual (docs/plans/calibration.md), not part of the web app:
-//   fetch-reference  download the Kp and weather history into src/backend/calibration (network, gitignored) and check
-//                    it against calibration/manifest.json; --update-manifest accepts new data from the sources
-//   calibrate        write rules/<school>.quantiles.json and docs/calibration-report.md (offline, deterministic)
-if (args.Length > 0 && args[0] is "calibrate" or "fetch-reference")
-{
-    var root = CalibrationRitual.FindBackendRoot(Directory.GetCurrentDirectory());
-    var ritual = new CalibrationRitual(root, Console.Out);
-    try
-    {
-        if (args[0] == "fetch-reference")
-            return await ReferenceFixtures.FetchAsync(ritual.FixturesDir, Dendera.Core.Calibration.ReferenceSet.Default,
-                args.Contains("--update-manifest"), Console.Out) ? 0 : 1;
-        ritual.Run();
-        return 0;
-    }
-    catch (InvalidOperationException ex)
-    {
-        Console.Error.WriteLine(ex.Message);
-        return 1;
-    }
-}
 
 var builder = WebApplication.CreateBuilder(args);
 var services = builder.Services;
@@ -38,6 +15,7 @@ services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
     o.SerializerOptions.NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals;
+    o.SerializerOptions.Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping;
 });
 
 services.AddDbContext<DenderaDb>(o =>
@@ -48,14 +26,28 @@ services.AddSingleton(TimeProvider.System);
 
 // Core (pure)
 services.AddSingleton<IEphemeris, AstronomyEngineEphemeris>();
-services.AddSingleton(sp => new RuleSetCatalog(
+// Rules and texts: rules/ (observatory + schools, with their <name>.<lang>.json texts) and locales/<lang>/.
+services.AddSingleton(sp => new ContentStore(
     Path.Combine(AppContext.BaseDirectory, builder.Configuration["Dendera:RulesDirectory"] ?? "rules"),
+    Path.Combine(AppContext.BaseDirectory, builder.Configuration["Dendera:LocalesDirectory"] ?? "locales"),
     sp.GetServices<ISignalProvider>().Select(p => p.Info),
-    sp.GetRequiredService<ILoggerFactory>().CreateLogger<RuleSetCatalog>()));
+    sp.GetRequiredService<ILogger<ContentStore>>()));
 services.AddSingleton<InfluenceStatusBoard>();
-services.AddSingleton<PersonalReferenceCache>();
 services.AddSingleton<ProfileContextFactory>();
+services.AddSingleton<FrequencyService>();
+services.AddSingleton<OwnerScope>();
 services.AddScoped<SignalHub>();
+services.AddScoped<TimelineService>();
+services.AddScoped<NarratorService>();
+services.AddScoped<GlanceService>();
+services.AddHostedService<NarratorScheduler>();
+// A failing background job (narrator, sample collector) must never take the API down.
+services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
+services.AddHttpClient(NarratorService.HttpClient, c => c.Timeout = TimeSpan.FromSeconds(120));
+// The narrator's API key is encrypted at rest; the keys live next to the database (a volume in the container).
+services.AddDataProtection()
+    .SetApplicationName("Dendera")
+    .PersistKeysToFileSystem(new DirectoryInfo(builder.Configuration["Dendera:KeysDirectory"] ?? "keys"));
 
 // Influences: register every ISignalProvider here (pure ones from the Core, impure ones from Dendera.Sources).
 services.AddSingleton<ISignalProvider, EphemerisProvider>();
@@ -122,7 +114,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<DenderaDb>().Database.Migrate();
-    _ = scope.ServiceProvider.GetRequiredService<RuleSetCatalog>(); // fail fast on broken rule files
+    _ = scope.ServiceProvider.GetRequiredService<ContentStore>(); // fail fast on broken rule files or missing texts
 }
 
 app.UseCors();
@@ -130,7 +122,18 @@ app.MapDenderaApi();
 
 // Serve the built Angular app (src/frontend → wwwroot) when present, for single-process self-hosting.
 app.UseDefaultFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // The PWA manifest needs its own type; the service worker must never be cached by the browser.
+    ContentTypeProvider = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider
+    {
+        Mappings = { [".webmanifest"] = "application/manifest+json" },
+    },
+    OnPrepareResponse = ctx =>
+    {
+        if (ctx.File.Name is "sw.js" or "index.html") ctx.Context.Response.Headers.CacheControl = "no-cache";
+    },
+});
 app.MapFallbackToFile("index.html");
 
 app.Run();

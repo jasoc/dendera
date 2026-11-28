@@ -1,70 +1,67 @@
-import { Component, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { MatTooltipModule } from '@angular/material/tooltip';
-import { ProfileStore } from './core/profile-store';
-import { CatalogStore } from './core/catalog-store';
 import { Icon } from './components/icon';
+import { InstantPill } from './components/instant-pill';
+import { TPipe } from './core/i18n';
+import { Store } from './core/store';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, MatProgressBarModule, MatTooltipModule],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, TPipe, InstantPill],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="topbar" #topbar>
-      <a routerLink="/" class="brand" title="Dendera">
+      <a routerLink="/" class="brand">
         <svg viewBox="0 0 32 32" class="logo" aria-hidden="true">
           <circle cx="16" cy="16" r="14" />
-          <circle cx="16" cy="16" r="9" />
-          @for (i of rays; track i) {
-            <line [attr.x1]="16 + 9 * cos(i)" [attr.y1]="16 + 9 * sin(i)" [attr.x2]="16 + 14 * cos(i)" [attr.y2]="16 + 14 * sin(i)" />
-          }
-          <circle cx="16" cy="16" r="2.5" class="sun" />
+          <circle cx="16" cy="16" r="9.5" />
+          <path d="M16 2v5M16 25v5M2 16h5M25 16h5" />
+          <circle cx="16" cy="16" r="2.6" class="sun" />
         </svg>
         <span>Dendera</span>
       </a>
-
-
       <nav class="main-nav">
         @for (n of nav; track n.path) {
-          <a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: n.path === '/' }" [matTooltip]="n.label">
-            <app-icon [name]="n.icon" [size]="19" /><span class="label">{{ n.label }}</span><span class="short">{{ n.short }}</span>
+          <a [routerLink]="n.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: n.path === '/' }">
+            <app-icon [name]="n.icon" [size]="19" /><span class="label">{{ n.key | t }}</span>
           </a>
         }
-        <a routerLink="/profilo" routerLinkActive="active" class="who" matTooltip="Profilo">
-          <app-icon name="profile" [size]="19" /><span class="label">{{ store.current()?.name ?? 'Profilo' }}</span><span class="short">Profilo</span>
-        </a>
       </nav>
+      <div class="instant-slot"><app-instant /></div>
+      <a routerLink="/profilo" routerLinkActive="active" class="who">
+        <app-icon name="account_circle" [size]="19" /><span class="label">{{ store.profile()?.name ?? ('nav.profile' | t) }}</span>
+      </a>
     </header>
-    @if (store.saving()) { <mat-progress-bar mode="indeterminate" class="top-progress" /> }
     <main>
       @if (store.loaded()) {
+        @if (store.error() && !store.catalog()) { <p class="fatal">{{ 'app.offline' | t }}</p> }
         <router-outlet />
       } @else {
-        <p class="muted">Apertura del tempio…</p>
+        <p class="muted boot">{{ 'app.loading' | t }}</p>
       }
     </main>
   `,
   styles: `
-    .top-progress { position: sticky; top: 0; z-index: 11; }
+    .fatal { color: #ff5d6c; padding: 20px; }
+    .boot { padding: 20px; }
+    /* The date picker is global: one instant for the whole app (home, timeline, observatory). */
+    .instant-slot { margin-right: 12px; }
+    @media (max-width: 820px) {
+      .instant-slot { position: fixed; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); margin: 0; z-index: 21; }
+    }
   `,
 })
 export class App {
-  protected readonly store = inject(ProfileStore);
-  protected readonly catalog = inject(CatalogStore);
+  protected readonly store = inject(Store);
   protected readonly nav = [
-    { path: '/', label: 'Adesso', short: 'Adesso', icon: 'now' },
-    { path: '/timeline', label: 'Timeline', short: 'Timeline', icon: 'timeline' },
-    { path: '/diario', label: 'Diario', short: 'Diario', icon: 'journal' },
-    { path: '/corrispondenze', label: 'Corrispondenze', short: 'Riscontri', icon: 'correlations' },
-    { path: '/scuole', label: 'Scuole', short: 'Scuole', icon: 'catalog' },
+    { path: '/', key: 'nav.home', icon: 'accessibility_new' },
+    { path: '/osservatorio', key: 'nav.observatory', icon: 'satellite_alt' },
+    { path: '/scuole', key: 'nav.schools', icon: 'menu_book' },
+    { path: '/diario', key: 'nav.journal', icon: 'edit_note' },
   ];
   private readonly topbar = viewChild<ElementRef<HTMLElement>>('topbar');
-  protected readonly rays = Array.from({ length: 12 }, (_, i) => (i * Math.PI) / 6);
-  protected cos = Math.cos;
-  protected sin = Math.sin;
 
   constructor() {
-    // Full-screen pages (Adesso) sit under the top bar, whose height changes when it wraps.
     afterNextRender(() => {
       const bar = this.topbar()?.nativeElement;
       if (!bar) return;
@@ -72,9 +69,6 @@ export class App {
       new ResizeObserver(set).observe(bar);
       set();
     });
-    void this.store
-      .load()
-      .then(() => this.catalog.load())
-      .catch((e) => console.error('Backend non raggiungibile', e));
+    void this.store.load();
   }
 }

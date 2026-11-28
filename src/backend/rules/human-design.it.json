@@ -1,0 +1,34 @@
+{
+  "school": {
+    "human-design": {
+      "name": "Human Design",
+      "tradition": "Sistema sintetico del 1987 (Ra Uru Hu): I Ching, astrologia, chakra, Kabbalah",
+      "description": "Lo zodiaco è diviso nelle 64 porte dell'I Ching; ogni porta appartiene a uno dei nove centri del corpo. Il tema natale (nascita e 88° di Sole prima) definisce alcuni centri; quelli aperti sono i più esposti al condizionamento dei transiti. Un transito che completa un canale collega due centri per qualche ora o giorno."
+    }
+  },
+  "rule": {
+    "human-design": {
+      "transit-gate": {
+        "name": "Corpo celeste in una porta → il suo centro",
+        "why": "Lo Human Design divide lo zodiaco in 64 porte, gli esagrammi dell'I Ching, e ogni porta appartiene a un centro del bodygraph. Il pianeta che attraversa una porta accende il suo centro; Sole e Terra portano quasi tutta l'impronta del giorno.",
+        "detail": "{body} in porta {gate}: attiva il {center}"
+      },
+      "open-center": {
+        "name": "Transito su un centro aperto nel tuo tema → condizionamento",
+        "why": "Un centro non definito alla nascita è aperto: riceve e amplifica quello che arriva da fuori. È lì che un transito si sente di più, ed è lì che Ra Uru Hu parla di condizionamento: senti come tuo qualcosa che è solo di passaggio.",
+        "detail": "{body} in porta {gate} condiziona il {center}, aperto nel tuo tema (condizionamento)"
+      },
+      "channel": {
+        "name": "Transito che completa un tuo canale → i due centri collegati",
+        "why": "Un canale collega due centri attraverso due porte. Se tu ne hai una dalla nascita e un pianeta di oggi occupa l'altra, per qualche ora o giorno il canale si chiude: vivi un'energia che di tuo non hai.",
+        "detail": "{body} in porta {gate} completa il canale {channel} col tuo tema: {center} e {channelCenter} si collegano"
+      }
+    }
+  },
+  "relation": {
+    "human-design": {
+      "solar-plexus-mood": "Il Plesso solare è il centro delle emozioni nel bodygraph: le sue onde fanno salire e scendere l'umore.",
+      "lymph-fear": "Il centro della Milza governa il sistema immunitario e le paure istintive di sopravvivenza."
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  // Italian texts of the observatory's facts. Keys: rule.observatory.<id>.name (the fact), .title (the event's label,
+  // a template over its subjects), .why (what it is, in plain words, down to the root), .detail (the instant, a template).
+  // Template arguments: every subject tag (localized names: {body}, {sign}, {aspect}, {natalPoint}, {transitBody}…),
+  // {value}, {unit}, {passes}, {count}.
+  "rule": {
+    "observatory": {
+      "station": {
+        "name": "Un pianeta si ferma",
+        "title": "{body} si ferma",
+        "why": "Visti dalla Terra, i pianeti a volte rallentano, si fermano e invertono il moto: è la stazione. Succede perché anche noi giriamo intorno al Sole, e un pianeta più lento o più veloce sembra fare marcia indietro, come un'auto che sorpassi in autostrada. La tradizione considera la stazione il momento più potente di un pianeta: tutto quello che significa si concentra sul grado in cui si ferma.",
+        "detail": "{body} quasi fermo in {sign}"
+      },
+      "retrograde": {
+        "name": "Un pianeta è retrogrado",
+        "title": "{body} retrogrado",
+        "why": "Da una stazione all'altra il pianeta sembra camminare all'indietro nello zodiaco. È un effetto di prospettiva, ma per gli antichi era una debilità: Lilly gli dà −5, il peggior punteggio del moto. L'azione del pianeta si fa interna, torna su cose già vissute.",
+        "detail": "{body} retrogrado in {sign}"
+      },
+      "stations-cluster": {
+        "name": "Tre pianeti lenti si fermano insieme",
+        "title": "Il cielo si ferma: {count} stazioni",
+        "why": "Tre o più pianeti lenti (da Giove a Plutone) che si fermano nel giro di tre giorni. Ognuno, da solo, è già un momento forte; insieme sono come tre camion che inchiodano nello stesso punto: tutto quello che portavano arriva in quei giorni. È raro: in una vita può capitare una volta sola.",
+        "detail": "Stazioni di {body}"
+      },
+      "retrograde-crowd": {
+        "name": "Molti pianeti retrogradi",
+        "title": "{value} pianeti retrogradi",
+        "why": "Quando metà o più dei pianeti sono retrogradi insieme, il cielo intero sembra tornare sui suoi passi. Non è una regola di un autore preciso ma un fatto che si conta: in autunno 2026 si è arrivati a 5 su 8.",
+        "detail": "{value} pianeti su 8 retrogradi"
+      },
+      "ingress": {
+        "name": "Un pianeta cambia segno",
+        "title": "{body} in {sign}",
+        "why": "Ogni pianeta attraversa i dodici segni con il suo passo: Marte un paio di mesi a segno, Giove un anno, Saturno due anni e mezzo, Plutone fino a vent'anni. Per la tradizione il segno è l'ambiente in cui il pianeta lavora, e cambiarlo cambia il suo modo di agire.",
+        "detail": "{body} in {sign}"
+      },
+      "new-moon": {
+        "name": "Luna nuova",
+        "title": "Luna nuova",
+        "why": "Sole e Luna si allineano dalla stessa parte: la Luna non riflette luce verso di noi. Per la medicina antica è il momento delle riserve basse, il tempo di seminare e non di raccogliere.",
+        "detail": "Luna nuova"
+      },
+      "full-moon": {
+        "name": "Luna piena",
+        "title": "Luna piena",
+        "why": "Sole e Luna sono opposti e la Luna è tutta illuminata. Gli antichi vedevano che la Luna si tira il mare, le maree, e pensavano che il corpo fosse un mare in piccolo: a Luna piena le maree interne sono alte. Sonno leggero, liquidi trattenuti.",
+        "detail": "Luna piena"
+      },
+      "perigee": {
+        "name": "Luna vicina alla Terra",
+        "title": "Luna al perigeo",
+        "why": "L'orbita della Luna è un'ellisse: una volta al mese passa più vicina alla Terra. Vicina vuol dire maree più forti, e per la tradizione una presa più forte sui liquidi del corpo.",
+        "detail": "Luna a {value} km"
+      },
+      "eclipse": {
+        "name": "Eclissi",
+        "title": "Eclissi {type}",
+        "why": "Un'eclissi oscura uno dei due luminari, i datori di vita. Nella tradizione le settimane intorno sono instabili: la luce che regge la vita vacilla per un momento.",
+        "detail": "Eclissi {type}"
+      },
+      "transit": {
+        "name": "Un pianeta tocca un punto del tuo tema",
+        "title": "{transitBody} {aspect} {natalPoint}",
+        "why": "Il cielo di quando sei nato ti resta addosso come un timbro. Quando un pianeta di oggi forma un angolo preciso con uno di quei punti, il timbro si riaccende: è il transito. Se il pianeta torna indietro e poi avanti, passa sul punto più volte, e l'evento ha più picchi.",
+        "detail": "{transitBody} in {transitSign} {aspect} il tuo {natalPoint} in {natalSign}, casa {natalHouse}"
+      },
+      "sky-aspect": {
+        "name": "Due pianeti lenti in aspetto",
+        "title": "{bodyA} {aspect} {bodyB}",
+        "why": "Due pianeti lenti che formano un angolo preciso tra loro: un fatto del cielo che vale per tutti. Tolomeo prendeva gli aspetti dalla musica: 120° suona come un accordo, 90° e 180° stridono.",
+        "detail": "{bodyA} in {signA} {aspect} {bodyB} in {signB}"
+      },
+      "fixed-star": {
+        "name": "Un pianeta su una stella fissa",
+        "title": "{body} su {star}",
+        "why": "Le stelle fisse hanno ognuna la natura di un pianeta, dal loro colore (Tolomeo, Tetrabiblos I.9). Un pianeta che ci passa sopra ne prende la forza: Spica è la più generosa, Algol la più temuta, le quattro regali danno gloria e caduta.",
+        "detail": "{body} congiunto a {star}"
+      },
+      "dawn-dusk": {
+        "name": "Alba e tramonto",
+        "title": "{phase}",
+        "why": "I momenti in cui il Sole attraversa l'orizzonte: il passaggio tra giorno e notte. Nella tradizione indiana è la sandhya, il momento in cui si apre il canale centrale.",
+        "detail": "{phase}"
+      },
+      "solar-term": {
+        "name": "Termine solare",
+        "title": "{term}",
+        "why": "Il calendario cinese divide l'anno in 24 termini solari, uno ogni 15° di cammino del Sole. Ogni termine ha il suo clima e la sua fase: è il calendario agricolo e medico della Cina antica.",
+        "detail": "{term}"
+      },
+      "hd-gate": {
+        "name": "Un pianeta entra in una porta",
+        "title": "{body} nella porta {gate}",
+        "why": "Lo Human Design divide lo zodiaco in 64 porte, gli esagrammi dell'I Ching. Il pianeta che attraversa una porta ne accende il tema per tutti, e per te se la porta tocca il tuo bodygraph.",
+        "detail": "{body} nella porta {gate}, centro {center}"
+      },
+      "profection-year": {
+        "name": "Anno di profezione",
+        "title": "Anno della casa {house}, signore {lord}",
+        "why": "Ogni anno di vita l'Ascendente avanza di un segno, come una lancetta: la casa raggiunta è il tema dell'anno e il suo pianeta è il capo dell'anno. È una tecnica ellenistica (Vettio Valente).",
+        "detail": "Casa {house}, signore dell'anno {lord}"
+      },
+      "dasha-period": {
+        "name": "Periodo planetario (dasha)",
+        "title": "Dasha {lord}–{subLord}",
+        "why": "Il Jyotish divide 120 anni di vita tra i pianeti, partendo da dove stava la Luna alla tua nascita. Ogni periodo ha un pianeta che dà il tono, con dentro dei sottoperiodi.",
+        "detail": "Periodo di {lord}, sottoperiodo di {subLord}"
+      },
+      "septennial": {
+        "name": "Settennio",
+        "title": "{septennial}° settennio",
+        "why": "La vita a cicli di sette anni: un'idea antica (Solone) che Steiner ha messo al centro della sua antropologia.",
+        "detail": "{septennial}° settennio, anno {year}"
+      },
+      "geomagnetic-storm": {
+        "name": "Tempesta geomagnetica",
+        "title": "Tempesta geomagnetica (Kp {value})",
+        "why": "Il vento del Sole colpisce il campo magnetico della Terra e lo fa vibrare: dal Kp 5 è una tempesta. La biometeorologia ci associa sonno agitato e nervi tesi; l'eliobiologia di Čiževskij ne ha fatto il centro dei suoi studi.",
+        "detail": "Kp {value}"
+      },
+      "pressure-swing": {
+        "name": "Pressione che cambia in fretta",
+        "title": "Pressione: {value} hPa in 24 ore",
+        "why": "Quando la pressione dell'aria cambia di 5 hPa o più in un giorno, il corpo se ne accorge: articolazioni, testa, umore. Chi soffre di emicrania lo sa prima del barometro.",
+        "detail": "{value} hPa in 24 ore"
+      },
+      "temperature-swing": {
+        "name": "Sbalzo termico",
+        "title": "Sbalzo di {value} °C",
+        "why": "Un cambio di più di 3 °C nella temperatura media da un giorno all'altro: il corpo deve riadattarsi, e cuore e circolazione lavorano di più.",
+        "detail": "{value} °C rispetto al giorno prima"
+      },
+      "humid-air": {
+        "name": "Aria molto umida",
+        "title": "Umidità {value}%",
+        "why": "Aria piena d'acqua: il sudore non evapora, il corpo fatica a regolarsi e ci si sente pesanti. Lo dicono la fisiologia, la medicina galenica (flemma) e quella cinese (Umidità), ognuna a modo suo.",
+        "detail": "Umidità {value}%"
+      },
+      "heat": {
+        "name": "Caldo",
+        "title": "Caldo: {value} °C",
+        "why": "Temperatura alta: il corpo lavora per raffreddarsi, il sonno peggiora, il cuore fatica.",
+        "detail": "{value} °C"
+      },
+      "cold": {
+        "name": "Freddo",
+        "title": "Freddo: {value} °C",
+        "why": "Temperatura bassa: i vasi si stringono, le articolazioni si irrigidiscono.",
+        "detail": "{value} °C"
+      },
+      "air-episode": {
+        "name": "Aria inquinata",
+        "title": "Aria: {pollutant} alto",
+        "why": "Un inquinante sopra le linee guida dell'Organizzazione mondiale della sanità (2021): pesa su respiro, cuore e circolazione.",
+        "detail": "{pollutant}: {value} µg/m³"
+      },
+      "fast-solar-wind": {
+        "name": "Vento solare veloce",
+        "title": "Vento solare a {value} km/s",
+        "why": "Il Sole soffia un vento di particelle; quando supera i 500–600 km/s carica il campo magnetico terrestre e prepara le tempeste.",
+        "detail": "{value} km/s"
+      },
+      "solar-flare": {
+        "name": "Brillamento solare",
+        "title": "Brillamento solare",
+        "why": "Un'esplosione sulla superficie del Sole: i raggi X arrivano in otto minuti e disturbano la ionosfera.",
+        "detail": "Brillamento di classe {class}"
+      }
+    }
+  }
+}

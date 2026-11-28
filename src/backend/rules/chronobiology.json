@@ -1,0 +1,153 @@
+{
+  "id": "chronobiology",
+  "version": "2.0.0",
+  "icon": "school-chronobiology",
+  "lineage": "modern-science",
+  "parents": [],
+  "requires": [
+    "ephemeris"
+  ],
+  "references": [
+    "Czeisler e Gooley, Sleep and circadian rhythms in humans (Cold Spring Harbor Symposia, 2007)",
+    "Roenneberg et al., studi sul cronotipo e sul jet lag sociale (Current Biology, 2003–2012)",
+    "Rosenthal et al., Seasonal affective disorder (Archives of General Psychiatry, 1984)",
+    "Cajochen et al., Evidence that the lunar cycle influences human sleep (Current Biology 23(15), 2013)"
+  ],
+  "correspondences": {},
+  "relations": [
+    {
+      "id": "sleep-mood",
+      "from": "sleep",
+      "to": "mood",
+      "kind": "affects"
+    },
+    {
+      "id": "sleep-vitality",
+      "from": "sleep",
+      "to": "vitality",
+      "kind": "affects"
+    }
+  ],
+  "rules": [
+    {
+      "id": "night-melatonin",
+      "reads": {
+        "kind": "solar-hour",
+        "tags": {
+          "watch": [
+            "22-02",
+            "02-06"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "sleep"
+        ],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.6
+      },
+      "source": "Czeisler e Gooley, Cold Spring Harbor Symposia (2007) — da verificare"
+    },
+    {
+      "id": "morning-cortisol",
+      "reads": {
+        "kind": "solar-hour",
+        "tags": {
+          "hour": [
+            "6",
+            "7",
+            "8"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "vitality"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.4
+      },
+      "source": "Risposta del cortisolo al risveglio (letteratura cronobiologica)"
+    },
+    {
+      "id": "afternoon-dip",
+      "reads": {
+        "kind": "solar-hour",
+        "tags": {
+          "hour": [
+            "13",
+            "14",
+            "15"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "vitality",
+          "reason"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Letteratura cronobiologica sul calo post-prandiale"
+    },
+    {
+      "id": "short-days",
+      "reads": {
+        "kind": "photoperiod",
+        "minIntensity": 0.05
+      },
+      "lands": {
+        "zones": [
+          "mood",
+          "vitality",
+          "sleep"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.5
+      },
+      "source": "Rosenthal et al., Archives of General Psychiatry 41 (1984)"
+    },
+    {
+      "id": "light-change",
+      "reads": {
+        "kind": "photoperiod-change",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "sleep"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.3
+      },
+      "source": "Convenzione dello strumento"
+    },
+    {
+      "id": "full-moon-sleep",
+      "reads": {
+        "kind": "lunar-phase",
+        "tags": {
+          "phase": [
+            "full"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "sleep"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.2
+      },
+      "source": "Cajochen et al., Current Biology 23(15), 2013"
+    }
+  ]
+}

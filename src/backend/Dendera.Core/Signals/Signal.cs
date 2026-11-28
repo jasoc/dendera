@@ -137,9 +137,50 @@ public sealed record InfluenceInfo(
     string Url,
     string License,
     string Reliability,
-    IReadOnlyList<InfluenceKind> Kinds)
+    IReadOnlyList<InfluenceKind> Kinds,
+    Coverage? Coverage = null)
 {
     public bool Emits(string kind) => Kinds.Any(k => k.Kind == kind);
+
+    /// <summary>The dates it can answer for (computed influences: the ephemeris' range).</summary>
+    public Coverage Covers => Coverage ?? Coverage.Computed;
+}
+
+/// <summary>
+/// Which dates an influence can answer for. Computed influences cover the whole range of the ephemeris; measured ones
+/// start where their archive starts and end at now (plus their forecast horizon); feeds with a short memory cover only
+/// what Dendera has stored (<see cref="Stored"/>) plus their live window.
+/// </summary>
+/// <param name="From">First instant with data (null = no fixed start).</param>
+/// <param name="To">Last instant with data (null = open, see <see cref="Ahead"/>).</param>
+/// <param name="Ahead">For measured feeds: how far past now they answer (forecasts); null = up to now.</param>
+/// <param name="Stored">The history is what Dendera has collected (Samples table); the start is the first stored sample.</param>
+/// <param name="LiveDays">For stored feeds: how far back the live source answers by itself.</param>
+public sealed record Coverage(DateTimeOffset? From, DateTimeOffset? To, TimeSpan? Ahead, bool Stored = false, double LiveDays = 0)
+{
+    /// <summary>Astronomy Engine's comfortable range, used by every computed influence.</summary>
+    public static readonly Coverage Computed = new(
+        new DateTimeOffset(1700, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2200, 12, 31, 0, 0, 0, TimeSpan.Zero), null);
+
+    /// <summary>The actual range at <paramref name="now"/>; <paramref name="storedFrom"/> is the first stored sample.</summary>
+    public (DateTimeOffset? From, DateTimeOffset? To) RangeAt(DateTimeOffset now, DateTimeOffset? storedFrom = null)
+    {
+        var to = To ?? now + (Ahead ?? TimeSpan.Zero);
+        if (!Stored) return (From, to);
+        var live = now - TimeSpan.FromDays(LiveDays);
+        var from = storedFrom is { } s && s < live ? s : live;
+        return (from, to);
+    }
+
+    /// <summary>"full", "partial" or "none" for a window.</summary>
+    public string For(DateTimeOffset from, DateTimeOffset to, DateTimeOffset now, DateTimeOffset? storedFrom = null)
+    {
+        var (a, b) = RangeAt(now, storedFrom);
+        var start = a ?? DateTimeOffset.MinValue;
+        var end = b ?? DateTimeOffset.MaxValue;
+        if (to < start || from > end) return "none";
+        return from >= start && to <= end ? "full" : "partial";
+    }
 }
 
 public static class ProviderKinds

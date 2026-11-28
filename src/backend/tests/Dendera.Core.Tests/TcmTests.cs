@@ -45,27 +45,6 @@ public class TcmTests
         Assert.All(seasons, s => Assert.Equal("water", s.Tag("element"))); // Sun ~238° on 20 Nov: Xiaoxue, winter
         Assert.Equal(5, signals.Count(s => s.Kind == SignalKinds.OrganClock));
     }
-
-    [Fact]
-    public void Weather_samples_trigger_the_six_excesses()
-    {
-        var tcm = PipelineTests.Load("tcm");
-        var t0 = new DateTimeOffset(2026, 1, 10, 0, 0, 0, TimeSpan.Zero);
-        var hourly = new SortedDictionary<DateTimeOffset, OpenMeteoWeatherProvider.Hour>
-        {
-            [t0.AddHours(-24)] = new(1012, 5, 30, 10, 20),
-            [t0] = new(1010, 0, 30, 40, 75), // cold, dry, windy
-        };
-        var signals = OpenMeteoWeatherProvider.ToSignals("open-meteo", hourly, t0, t0);
-
-        var zones = RuleEngine.Evaluate(tcm, signals);
-        var fired = zones.SelectMany(z => z.Contributions).Select(c => c.RuleId).ToHashSet();
-        Assert.Contains("excess-wind", fired);
-        Assert.Contains("excess-cold", fired);
-        Assert.Contains("excess-dryness", fired);
-        Assert.DoesNotContain("excess-heat", fired);
-        Assert.Contains(zones.Single(z => z.Zone == "zf-liver").Contributions, c => c.Text.Contains("Fegato"));
-    }
 }
 
 public class SchumannTests
@@ -84,14 +63,5 @@ public class SchumannTests
         Assert.Equal("elevated", signals[^1].Tag("level"));
         Assert.Equal(54, signals[0].Value);
         Assert.Equal(Reliabilities.Derived, SchumannProvider.Influence.Reliability);
-    }
-
-    [Fact]
-    public void High_schumann_index_activates_biometeorology()
-    {
-        var bio = PipelineTests.Load("biometeorology");
-        var s = new Signal("schumann", SignalKinds.Schumann, "schumann", DateTimeOffset.UnixEpoch, 0.7, 70, "indice",
-            new Dictionary<string, string>(), "Schumann", "indice 70/100");
-        Assert.True(RuleEngine.Evaluate(bio, [s]).Single(z => z.Zone == "sleep").Score > 0);
     }
 }

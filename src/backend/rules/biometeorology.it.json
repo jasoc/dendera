@@ -1,0 +1,91 @@
+{
+  "school": {
+    "biometeorology": {
+      "name": "Biometeorologia",
+      "tradition": "Biometeorologia umana: effetti di tempo atmosferico, luce e geomagnetismo sul corpo",
+      "description": "Il corpo risponde all'ambiente fisico: poca luce rallenta il ritmo circadiano, i cali di pressione si sentono in testa e nelle articolazioni, le tempeste geomagnetiche agitano sonno e sistema nervoso. Nessun simbolismo: solo grandezze fisiche misurate nel luogo in cui vivi."
+    }
+  },
+  "rule": {
+    "biometeorology": {
+      "solar-wind": {
+        "name": "Vento solare veloce → nervi, sonno, cuore",
+        "why": "Il Sole soffia un vento di particelle. Sopra i 400 km/s carica il campo magnetico della Terra e prepara le tempeste geomagnetiche che il corpo sente: nervi, sonno, cuore.",
+        "detail": "Vento solare veloce ({detail})"
+      },
+      "imf-south": {
+        "name": "Campo interplanetario verso sud → nervi, sonno, cuore",
+        "why": "Il vento solare porta con sé un campo magnetico. Quando punta verso sud, la magnetosfera terrestre si apre come una porta e l'energia del Sole entra: è la condizione delle tempeste.",
+        "detail": "Campo interplanetario verso sud ({detail}): la magnetosfera si apre"
+      },
+      "flare": {
+        "name": "Brillamento solare M o X → nervi, testa",
+        "why": "Un brillamento è un'esplosione sul Sole: i raggi X arrivano in otto minuti e disturbano la ionosfera. L'eliobiologia (Čiževskij) ne cerca gli effetti su nervi e testa.",
+        "detail": "Brillamento solare ({detail})"
+      },
+      "air-pollution": {
+        "name": "Aria oltre le linee guida OMS → polmoni, cuore, circolazione",
+        "why": "Polveri sottili, ozono e biossido di azoto sopra le soglie dell'OMS entrano nei polmoni e da lì nel sangue: respiro, cuore e circolazione lavorano di più.",
+        "detail": "Aria: {pollutant} {level} ({detail})"
+      },
+      "pollen": {
+        "name": "Pollini alti → naso, occhi, polmoni",
+        "why": "Nei giorni di pollini alti naso, occhi e bronchi reagiscono, anche in chi non si sente allergico.",
+        "detail": "Pollini di {type} alti ({detail})"
+      },
+      "uv": {
+        "name": "Indice UV alto → pelle e occhi",
+        "why": "Dall'indice 6 i raggi ultravioletti sono forti per pelle e occhi.",
+        "detail": "Raggi UV forti ({detail})"
+      },
+      "light-deficit": {
+        "name": "Poca luce del giorno → sonno, umore, vitalità",
+        "why": "Il nostro orologio interno si regola sulla luce. Con le giornate corte rallenta: si dorme di più, l'umore scende, l'energia manca. È il disturbo affettivo stagionale, descritto da Rosenthal nel 1984.",
+        "detail": "Poca luce ({detail}): il Sole scende e il ritmo circadiano rallenta"
+      },
+      "light-change": {
+        "name": "La luce cambia in fretta → sonno",
+        "why": "Intorno agli equinozi le giornate cambiano di minuti ogni giorno e l'orologio interno fatica a starci dietro: il sonno ne risente.",
+        "detail": "La luce cambia in fretta ({detail})"
+      },
+      "geomagnetic": {
+        "name": "Tempesta geomagnetica → nervi, sonno, cuore, testa, paura",
+        "why": "Dal Kp 5 il campo magnetico terrestre è in tempesta. Gli studi riportano più infarti, ictus e notti agitate nei giorni di tempesta: il corpo sembra sentire il campo in cui vive.",
+        "detail": "Attività geomagnetica ({detail}): il campo terrestre vibra"
+      },
+      "pressure-drop": {
+        "name": "Pressione che cala di 5 hPa → testa, ginocchia, ossa",
+        "why": "Quando la pressione cala di oltre 5 hPa in un giorno, i tessuti si dilatano un poco: chi soffre di emicranie o di articolazioni lo sente prima del barometro.",
+        "detail": "Pressione in calo ({detail})"
+      },
+      "pressure-rise": {
+        "name": "Pressione che sale di 5 hPa → testa",
+        "why": "La salita brusca della pressione è meno studiata del calo, ma il corpo deve riadattarsi lo stesso: la testa è la prima a dirlo.",
+        "detail": "Pressione in salita ({detail})"
+      },
+      "low-pressure": {
+        "name": "Pressione bassa → testa, vitalità",
+        "why": "Sotto i 1007 hPa, sei sotto lo standard, le emicranie sono più frequenti e ci si sente fiacchi.",
+        "detail": "Bassa pressione ({detail})"
+      },
+      "temperature-swing": {
+        "name": "Sbalzo di 3 °C tra un giorno e l'altro → circolazione, vitalità",
+        "why": "Uno sbalzo di oltre 3 °C nella temperatura media da un giorno all'altro costringe il corpo a riadattarsi: vasi che si stringono e si allargano, cuore che lavora di più.",
+        "detail": "Sbalzo termico ({detail})"
+      },
+      "humidity": {
+        "name": "Umidità alta → ossa, linfa",
+        "why": "Con l'aria piena d'acqua il sudore non evapora e il corpo fatica a regolare il calore: ci si sente pesanti, le articolazioni dolgono. Ippocrate lo scriveva già in Arie, acque, luoghi.",
+        "detail": "Umidità alta ({detail})"
+      },
+      "schumann": {
+        "name": "Risonanza di Schumann alta → nervi, sonno, umore",
+        "why": "La Terra e la ionosfera formano una cavità che risuona a 7,8 Hz, la risonanza di Schumann. Wever ipotizzò che queste onde aiutino a tenere in fase i ritmi circadiani. L'indice che usiamo è derivato e relativo: da prendere con cautela.",
+        "detail": "Risonanza di Schumann alta ({detail}): dato derivato, da prendere con cautela"
+      }
+    }
+  },
+  "relation": {
+    "biometeorology": {}
+  }
+}

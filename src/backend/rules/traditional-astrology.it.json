@@ -1,0 +1,163 @@
+{
+  "school": {
+    "traditional-astrology": {
+      "name": "Astrologia tradizionale e melotesia",
+      "tradition": "Astrologia medica e tradizionale: Tolomeo, Valente, Lilly, Culpeper",
+      "description": "Ogni segno governa una parte del corpo, dalla testa (Ariete) ai piedi (Pesci), e ogni pianeta un organo o un sistema. Transiti, retrogradazioni, stazioni, Luna ed eclissi attivano le parti corrispondenti; il tema natale dice quali sono più sensibili. Il cielo letto sulla vita della persona: le dodici case del tema natale sono gli ambiti di vita (corpo, risorse, relazioni, malattia, lavoro…), i pianeti che le attraversano o toccano i punti che vi abitano le mettono in primo piano, la profezione indica la casa dell'anno, la dignità dei pianeti dice se agiscono con agio o con fatica sul temperamento."
+    }
+  },
+  "rule": {
+    "traditional-astrology": {
+      "decumbiture-crisis": {
+        "name": "Luna in crisi con l'inizio del malessere → la parte del suo segno",
+        "why": "Quando ti ammali, il cielo di quel momento diventa il tema della malattia (la decumbitura). La Luna gira tutto lo zodiaco in un mese: quando arriva a 90°, 180° o di nuovo sul punto dove stava all'inizio, è un giorno di crisi, in meglio o in peggio. È la vecchia dottrina dei giorni critici di Galeno, rimessa sulla Luna da Culpeper.",
+        "detail": "Decombitura: Luna in {moonAspect} col punto d'inizio, giorno di crisi ({day}° giorno)"
+      },
+      "decumbiture-judicial": {
+        "name": "Luna a 45° o 135° dall'inizio → giorno indicativo",
+        "why": "Tra una crisi e l'altra la Luna passa per 45° e 135° dal punto d'inizio: sono i giorni 'indicativi', che secondo Culpeper annunciano come andrà la crisi successiva. Da osservare, più leggeri delle crisi.",
+        "detail": "Decombitura: Luna in {moonAspect} col punto d'inizio, giorno indicativo ({day}° giorno)"
+      },
+      "planetary-hour": {
+        "name": "Pianeta dell'ora → i suoi organi",
+        "why": "Ogni ora del giorno, contata dall'alba, appartiene a un pianeta in ordine caldeo: Saturno, Giove, Marte, Sole, Venere, Mercurio, Luna. È lo stesso ordine che dà i nomi ai giorni della settimana. La medicina medievale sceglieva l'ora del rimedio secondo il pianeta dell'organo da curare.",
+        "detail": "Ora di {ruler} nel giorno di {dayRuler}: il pianeta dell'ora sui suoi organi"
+      },
+      "fixed-star": {
+        "name": "Pianeta su una stella fissa → il pianeta e il suo segno amplificati",
+        "why": "Le stelle fisse hanno la natura di un pianeta, dal loro colore (Tolomeo I.9). Un pianeta che ci passa sopra ne prende la forza e la porta sulle parti del corpo che governa: Spica dà, Algol toglie, le stelle regali danno gloria e caduta.",
+        "detail": "{body} congiunto a {star} in {sign}: la stella amplifica il pianeta"
+      },
+      "profection": {
+        "name": "Segno dell'anno di profezione → la sua parte del corpo e il suo signore",
+        "why": "Ogni anno di vita l'Ascendente avanza di un segno, come una lancetta. Il segno raggiunto colora l'anno intero e la parte del corpo che governa è quella che quest'anno si sente per prima. Il pianeta che governa quel segno è il capo dell'anno.",
+        "detail": "Anno di profezione in {sign}, casa {house}: signore dell'anno {lord}"
+      },
+      "transit-to-natal": {
+        "name": "Pianeta di oggi in aspetto con un punto natale → il pianeta, il punto e il segno del punto",
+        "why": "Il cielo di quando sei nato è un timbro; un pianeta di oggi che forma un angolo preciso con uno di quei punti lo riaccende. Si accendono gli organi del pianeta che passa, quelli del punto toccato e la parte del corpo del segno in cui sta il punto. I pianeti lenti e i punti principali (Sole, Luna, Ascendente, Medio Cielo) pesano di più; la natura dell'angolo dice se è tensione (90°, 180°) o sostegno (60°, 120°).",
+        "detail": "{transitBody} in {aspect} con {natalPoint} natale ({natalSign})"
+      },
+      "retrograde": {
+        "name": "Pianeta retrogrado → i suoi organi, verso l'interno",
+        "why": "Un pianeta che sembra camminare all'indietro, per Lilly, ha la peggior debilità del moto (−5). La sua azione si ritira: invece di uscire verso il mondo, lavora dentro, e gli organi che governa rallentano o tornano su vecchi problemi.",
+        "detail": "{body} retrogrado in {sign}: il flusso si ritira verso l'interno"
+      },
+      "slow-motion": {
+        "name": "Pianeta più lento del suo moto medio → i suoi organi, rallentati",
+        "why": "Un pianeta diretto ma più lento del suo passo medio è debilitato, meno di un retrogrado (Lilly: −2). Le cose che governa vanno a rilento.",
+        "detail": "{body} lento in {sign}: il flusso rallenta"
+      },
+      "station": {
+        "name": "Pianeta quasi fermo → i suoi organi e il suo segno, concentrati",
+        "why": "Il pianeta si ferma e inverte il moto: è il momento in cui pesa di più. Tutta la sua forza si concentra sul segno in cui si ferma, e quindi sulla parte del corpo di quel segno.",
+        "detail": "{body} stazionario in {sign}: il punto di svolta concentra la forza"
+      },
+      "many-retrogrades": {
+        "name": "Molti pianeti retrogradi insieme → umore, nervi, vitalità",
+        "why": "Quando molti pianeti sono retrogradi insieme, il cielo intero spinge verso l'interno: meno slancio, più riflessione, più fatica a far partire le cose. È stata la sensazione dell'autunno 2026.",
+        "detail": "{count} pianeti retrogradi insieme: il cielo spinge verso l'interno"
+      },
+      "sky-aspect": {
+        "name": "Aspetto tra due pianeti in cielo → gli organi di entrambi",
+        "why": "Due pianeti che formano un angolo preciso tra loro mettono in relazione i loro organi: in armonia se l'angolo è 60° o 120°, in attrito se è 90° o 180°. Vale per tutti, ma si sente dove il tuo corpo è già sensibile.",
+        "detail": "{bodyA} in {aspect} con {bodyB} nel cielo"
+      },
+      "moon-sign": {
+        "name": "Luna in un segno → la parte del corpo del segno",
+        "why": "La Luna governa i liquidi del corpo e li tira come tira il mare; passando in un segno, li porta verso la parte del corpo che quel segno governa (la melotesia: Ariete la testa, Toro la gola, fino ai Pesci i piedi). Per questo i calendari medici medievali dicevano: non operare né salassare la parte del segno in cui sta la Luna, lì gli umori sono in piena.",
+        "detail": "Luna in {sign}: zona sensibile (regola medievale: non operare la parte governata dal segno lunare)"
+      },
+      "sun-sign": {
+        "name": "Sole in un segno → la parte del corpo del segno",
+        "why": "Il segno del Sole è la stagione: la parte del corpo che quel segno governa è in primo piano per un mese intero, per tutti.",
+        "detail": "Sole in {sign}: la stagione illumina questa zona"
+      },
+      "full-moon": {
+        "name": "Luna piena → sonno, umore, linfa",
+        "why": "Gli antichi vedevano che la Luna si tira il mare, e pensavano che il corpo fosse un mare in piccolo: a Luna piena le maree interne sono alte. Si dorme peggio, si trattengono liquidi, l'umore è più mobile.",
+        "detail": "Luna piena: maree alte nei fluidi e nel sonno"
+      },
+      "new-moon": {
+        "name": "Luna nuova → vitalità e umore bassi",
+        "why": "A Luna nuova la Luna non riflette luce: le riserve del corpo sono basse. È il tempo di seminare, non di raccogliere.",
+        "detail": "Luna nuova: riserve basse, fase di semina"
+      },
+      "perigee": {
+        "name": "Luna vicina alla Terra → linfa e sonno",
+        "why": "Più la Luna è vicina, più forte è la sua marea: anche sugli umidi del corpo, dice la tradizione. Linfa e sonno ne risentono.",
+        "detail": "Luna vicina alla Terra: marea più forte"
+      },
+      "eclipse-season": {
+        "name": "Eclissi vicina → vitalità, umore, nervi",
+        "why": "Un'eclissi oscura uno dei luminari, i datori di vita. Nelle settimane intorno la vitalità vacilla, l'umore è incerto, i nervi più scoperti.",
+        "detail": "Stagione di eclissi ({label}): i luminari si oscurano"
+      },
+      "moon-element-fire": {
+        "name": "Luna in segno di Fuoco → temperamento collerico",
+        "why": "L'elemento del segno in cui sta la Luna colora il temperamento del giorno. Il Fuoco è caldo e secco: la bile gialla, il temperamento collerico. Più slancio, meno pazienza.",
+        "detail": "Luna in {sign}, segno di Fuoco: il temperamento del giorno si fa collerico"
+      },
+      "moon-element-earth": {
+        "name": "Luna in segno di Terra → temperamento melanconico",
+        "why": "La Terra è fredda e secca: la bile nera, il temperamento melanconico. Più concretezza, più peso.",
+        "detail": "Luna in {sign}, segno di Terra: il temperamento del giorno si fa melanconico"
+      },
+      "moon-element-air": {
+        "name": "Luna in segno d'Aria → temperamento sanguigno",
+        "why": "L'Aria è calda e umida: il sangue, il temperamento sanguigno. Più socievolezza e leggerezza.",
+        "detail": "Luna in {sign}, segno di Aria: il temperamento del giorno si fa sanguigno"
+      },
+      "moon-element-water": {
+        "name": "Luna in segno d'Acqua → temperamento flemmatico",
+        "why": "L'Acqua è fredda e umida: la flemma, il temperamento flemmatico. Più calma, più lentezza, più ricettività.",
+        "detail": "Luna in {sign}, segno di Acqua: il temperamento del giorno si fa flemmatico"
+      },
+      "transit-house": {
+        "name": "Pianeta che attraversa una tua casa → quell'ambito di vita",
+        "why": "Il tema di nascita divide il cielo in dodici case, ognuna un ambito della vita. Il pianeta che oggi passa in una tua casa porta la sua natura in quell'ambito: Saturno in casa X pesa sul lavoro, Venere in casa VII ammorbidisce le relazioni.",
+        "detail": "{body} attraversa la tua casa {house}"
+      },
+      "malefic-in-hard-house": {
+        "name": "Marte o Saturno nelle case del corpo e della malattia → tensione",
+        "why": "Marte e Saturno, i due malefici, nelle case del corpo (I), della malattia (VI), della crisi (VIII) e delle prove (XII): per la tradizione è il segnale classico di affaticamento e di salute da curare.",
+        "detail": "{body}, malefico, nella tua casa {house}"
+      },
+      "transit-natal-house": {
+        "name": "Transito su un punto natale → la casa di quel punto",
+        "why": "Il punto del tuo tema toccato da un transito vive in una casa: è quell'ambito della vita che si muove.",
+        "detail": "{transitBody} in {aspect} con {natalPoint} natale, nella tua casa {natalHouse}"
+      },
+      "profection-house": {
+        "name": "Casa dell'anno di profezione → quell'ambito e il suo signore",
+        "why": "Ogni anno di vita attiva una casa, contata dall'Ascendente: è il tema dell'anno, l'ambito su cui cade l'attenzione.",
+        "detail": "Anno della casa {house} ({sign}): signore dell'anno {lord}"
+      },
+      "dignified": {
+        "name": "Pianeta in domicilio o esaltazione → la sua natura, con agio",
+        "why": "Un pianeta nel suo domicilio o nella sua esaltazione è come te a casa tua: lavora bene. Il temperamento che governa si esprime con agio.",
+        "detail": "{body} {dignity} in {sign}: agisce con agio"
+      },
+      "debilitated": {
+        "name": "Pianeta in esilio o caduta → la sua natura, con fatica",
+        "why": "Un pianeta nel segno opposto al suo domicilio (esilio) o alla sua esaltazione (caduta) è fuori casa: agisce male, con fatica, e il temperamento che governa ne risente.",
+        "detail": "{body} {dignity} in {sign}: agisce con fatica"
+      },
+      "stations-together": {
+        "name": "Tre pianeti lenti fermi insieme → vitalità, umore, nervi",
+        "why": "Ogni stazione concentra la forza di un pianeta; tre pianeti lenti che si fermano negli stessi giorni concentrano tutto il cielo lento in un punto del tempo. La tradizione non ha una regola per tre stazioni insieme, ma ha la sua logica: è il momento in cui le cose lente diventano urgenti. Da annotare nel diario.",
+        "detail": "Stazioni di {body}"
+      }
+    }
+  },
+  "relation": {
+    "traditional-astrology": {
+      "sanguine-heart": "Il temperamento sanguigno nasce dal sangue, che il cuore spinge in tutto il corpo (Galeno, Sui temperamenti).",
+      "choleric-liver": "Il temperamento collerico nasce dalla bile gialla, che si raccoglie nella cistifellea accanto al fegato.",
+      "melancholic-spleen": "Il temperamento melanconico nasce dalla bile nera, che per Galeno ha sede nella milza.",
+      "phlegmatic-brain": "La flemma, fredda e umida, si raccoglie nel cervello e scende nei polmoni: il temperamento flemmatico.",
+      "phlegmatic-lungs": "La flemma scende dal cervello ai polmoni: catarro, respiro pesante.",
+      "mood-heart": "Per la tradizione l'umore di fondo vive nel cuore, dove si mescolano sangue e spiriti vitali."
+    }
+  }
+}

@@ -32,7 +32,8 @@ public sealed class NoaaSpaceWeatherProvider(HttpClient http, IMemoryCache cache
             new(SignalKinds.SolarWind, "Velocità del vento solare (km/s), media oraria; più intensa sopra i 400 km/s"),
             new(SignalKinds.ImfBz, "Componente nord–sud del campo magnetico interplanetario (nT); più intensa quando punta a sud"),
             new(SignalKinds.XrayFlare, "Flusso massimo orario di raggi X (0,1–0,8 nm, GOES): brillamenti di classe C, M, X"),
-        ]);
+        ],
+        new Coverage(null, null, null, Stored: true, LiveDays: 1));
 
     public InfluenceInfo Info => Influence;
     public string Source => Influence.Id;

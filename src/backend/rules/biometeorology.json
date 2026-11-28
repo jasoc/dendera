@@ -1,0 +1,302 @@
+{
+  "id": "biometeorology",
+  "version": "2.0.0",
+  "icon": "school-biometeorology",
+  "lineage": "modern-science",
+  "parents": [
+    "galenic"
+  ],
+  "requires": [
+    "ephemeris",
+    "gfz",
+    "open-meteo",
+    "schumann",
+    "noaa-swpc",
+    "air-quality"
+  ],
+  "references": [
+    "Ippocrate, Arie, acque, luoghi (V sec. a.C.)",
+    "International Society of Biometeorology (dal 1956), International Journal of Biometeorology",
+    "Ricerca sulla meteoropatia e sul disturbo affettivo stagionale (SAD)",
+    "Studi eliobiologici di A. L. Čiževskij (anni '20–'30) sull'attività solare e geomagnetica",
+    "Risonanze di Schumann: W. O. Schumann (1952); ipotesi di R. Wever sui ritmi circadiani (anni '60–'70)"
+  ],
+  "correspondences": {},
+  "relations": [],
+  "rules": [
+    {
+      "id": "solar-wind",
+      "reads": {
+        "kind": "solar-wind",
+        "minIntensity": 0.25
+      },
+      "lands": {
+        "zones": [
+          "nervous-system",
+          "sleep",
+          "heart"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.5
+      },
+      "source": "NOAA SWPC; Gonzalez et al., J. Geophys. Res. 99 (1994)"
+    },
+    {
+      "id": "imf-south",
+      "reads": {
+        "kind": "imf-bz",
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "nervous-system",
+          "sleep",
+          "heart"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.5
+      },
+      "source": "Gonzalez et al., «What is a geomagnetic storm?», J. Geophys. Res. 99 (1994)"
+    },
+    {
+      "id": "flare",
+      "reads": {
+        "kind": "xray-flare",
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "nervous-system",
+          "head"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.4
+      },
+      "source": "NOAA, scala R; A. L. Čiževskij, studi eliobiologici"
+    },
+    {
+      "id": "air-pollution",
+      "reads": {
+        "kind": "air-quality",
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "lungs",
+          "heart",
+          "circulation"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.6
+      },
+      "source": "OMS, Global air quality guidelines (2021)"
+    },
+    {
+      "id": "pollen",
+      "reads": {
+        "kind": "pollen",
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "nose",
+          "eyes",
+          "lungs"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.6
+      },
+      "source": "UK Met Office, fasce di conteggio dei pollini"
+    },
+    {
+      "id": "uv",
+      "reads": {
+        "kind": "uv",
+        "minIntensity": 0.55
+      },
+      "lands": {
+        "zones": [
+          "skin",
+          "eyes"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.4
+      },
+      "source": "OMS, Global Solar UV Index (2002)"
+    },
+    {
+      "id": "light-deficit",
+      "reads": {
+        "kind": "photoperiod",
+        "minIntensity": 0.05
+      },
+      "lands": {
+        "zones": [
+          "sleep",
+          "mood",
+          "vitality",
+          "melancholic"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.9
+      },
+      "source": "Rosenthal et al., Archives of General Psychiatry 41 (1984)"
+    },
+    {
+      "id": "light-change",
+      "reads": {
+        "kind": "photoperiod-change",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "sleep"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.4
+      },
+      "source": "Convenzione dello strumento"
+    },
+    {
+      "id": "geomagnetic",
+      "reads": {
+        "kind": "geomagnetic",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "nervous-system",
+          "sleep",
+          "heart",
+          "head",
+          "fear"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 1.0
+      },
+      "source": "NOAA, scala G; scoping review su 36 studi (Cureus 2025)"
+    },
+    {
+      "id": "pressure-drop",
+      "reads": {
+        "kind": "pressure-change",
+        "tags": {
+          "direction": [
+            "drop"
+          ]
+        },
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "head",
+          "knees",
+          "skeleton"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.8
+      },
+      "source": "Kimoto et al., Internal Medicine 50 (2011)"
+    },
+    {
+      "id": "pressure-rise",
+      "reads": {
+        "kind": "pressure-change",
+        "tags": {
+          "direction": [
+            "rise"
+          ]
+        },
+        "minIntensity": 0.5
+      },
+      "lands": {
+        "zones": [
+          "head"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.3
+      },
+      "source": "Convenzione dello strumento"
+    },
+    {
+      "id": "low-pressure",
+      "reads": {
+        "kind": "pressure",
+        "minIntensity": 0.6
+      },
+      "lands": {
+        "zones": [
+          "head",
+          "vitality"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.4
+      },
+      "source": "Okuma et al., SpringerPlus 4 (2015)"
+    },
+    {
+      "id": "temperature-swing",
+      "reads": {
+        "kind": "temperature-swing",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "circulation",
+          "vitality"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.4
+      },
+      "source": "Guo et al., PLoS ONE 6 (2011)"
+    },
+    {
+      "id": "humidity",
+      "reads": {
+        "kind": "humidity",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "skeleton",
+          "lymph"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.3
+      },
+      "source": "Ippocrate, Arie, acque, luoghi; soglia: convenzione"
+    },
+    {
+      "id": "schumann",
+      "reads": {
+        "kind": "schumann",
+        "minIntensity": 0.6
+      },
+      "lands": {
+        "zones": [
+          "nervous-system",
+          "sleep",
+          "mood"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.5
+      },
+      "source": "W. O. Schumann (1952); R. Wever, esperimenti sui ritmi circadiani (anni '60–'70)"
+    }
+  ]
+}

@@ -7,6 +7,9 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
     public DbSet<Profile> Profiles => Set<Profile>();
     public DbSet<JournalDay> Journal => Set<JournalDay>();
     public DbSet<StoredSample> Samples => Set<StoredSample>();
+    public DbSet<ReadingSnapshot> Readings => Set<ReadingSnapshot>();
+    public DbSet<Narration> Narrations => Set<Narration>();
+    public DbSet<AppSetting> Settings => Set<AppSetting>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -17,6 +20,40 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.Property(p => p.CurrentPlace).HasMaxLength(300);
             e.Property(p => p.HouseSystem).HasMaxLength(20);
             e.Property(p => p.Schools).HasMaxLength(500);
+            e.Property(p => p.OwnerId).HasMaxLength(100);
+            e.Property(p => p.Language).HasMaxLength(10);
+            e.HasIndex(p => p.OwnerId);
+        });
+
+        b.Entity<ReadingSnapshot>(e =>
+        {
+            e.HasIndex(r => new { r.ProfileId, r.EventId }).IsUnique();
+            e.HasIndex(r => new { r.ProfileId, r.Start });
+            e.HasOne<Profile>().WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(r => r.EventId).HasMaxLength(300);
+            e.Property(r => r.RuleKey).HasMaxLength(150);
+            e.Property(r => r.School).HasMaxLength(60);
+            e.Property(r => r.RuleVersion).HasMaxLength(30);
+            e.Property(r => r.Valence).HasMaxLength(20);
+            e.Property(r => r.Zones).HasMaxLength(1000);
+        });
+
+        b.Entity<Narration>(e =>
+        {
+            e.HasIndex(n => new { n.ProfileId, n.Kind, n.Subject, n.Language }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(n => n.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(n => n.Kind).HasMaxLength(20);
+            e.Property(n => n.Subject).HasMaxLength(300);
+            e.Property(n => n.Language).HasMaxLength(10);
+            e.Property(n => n.PayloadHash).HasMaxLength(64);
+            e.Property(n => n.Model).HasMaxLength(200);
+        });
+
+        b.Entity<AppSetting>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(100);
+            e.Property(x => x.Value).HasMaxLength(4000);
         });
 
         b.Entity<JournalDay>(e =>
@@ -63,6 +100,10 @@ public sealed class Profile
     public string? CurrentTimeZone { get; set; }
 
     public string HouseSystem { get; set; } = "Placidus";
+    /// <summary>Who owns the profile. Null on a self-hosted instance (one implicit owner); an account id on a public one.</summary>
+    public string? OwnerId { get; set; }
+    /// <summary>Preferred locale ("it").</summary>
+    public string Language { get; set; } = "it";
     /// <summary>Active schools (rule set ids), comma-separated. Stored so journal correlations stay reproducible.</summary>
     public string Schools { get; set; } = "";
     public DateTimeOffset CreatedAt { get; set; }
@@ -113,4 +154,51 @@ public sealed class StoredSample
     public string TagsJson { get; set; } = "{}";
     public string Label { get; set; } = "";
     public string Detail { get; set; } = "";
+}
+
+/// <summary>
+/// A reading as it was predicted: stored the first time a window touching a day was computed, so the journal can test
+/// predictions made before the day (a reading counts only for journal days after <see cref="CreatedAt"/>).
+/// </summary>
+public sealed class ReadingSnapshot
+{
+    public long Id { get; set; }
+    public int ProfileId { get; set; }
+    public string EventId { get; set; } = "";
+    public string RuleKey { get; set; } = "";
+    public string School { get; set; } = "";
+    /// <summary>Version of the school file the reading came from.</summary>
+    public string RuleVersion { get; set; } = "";
+    public DateTimeOffset Start { get; set; }
+    public DateTimeOffset End { get; set; }
+    public string Valence { get; set; } = "";
+    /// <summary>Body nodes, comma-separated.</summary>
+    public string Zones { get; set; } = "";
+    public double Weight { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A text written by the LLM narrator (an event's description or a day's glance), cached.</summary>
+public sealed class Narration
+{
+    public long Id { get; set; }
+    public int ProfileId { get; set; }
+    /// <summary>"glance" or "event".</summary>
+    public string Kind { get; set; } = "";
+    /// <summary>The date (yyyy-MM-dd) of a glance, or the event id.</summary>
+    public string Subject { get; set; } = "";
+    public string Language { get; set; } = "it";
+    /// <summary>Hash of the payload it was written from: a changed payload makes it stale.</summary>
+    public string PayloadHash { get; set; } = "";
+    public string Model { get; set; } = "";
+    /// <summary>The structured answer (JSON: paragraphs with their citations).</summary>
+    public string Json { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>Instance settings (narrator endpoint, model, encrypted key…), key → value.</summary>
+public sealed class AppSetting
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
 }

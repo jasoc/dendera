@@ -1,0 +1,49 @@
+{
+  "school": {
+    "chronobiology": {
+      "name": "Cronobiologia",
+      "tradition": "Cronobiologia moderna: ritmi circadiani e stagionali",
+      "description": "L'orologio interno segue la luce: di notte cresce la melatonina e il corpo chiede sonno, al risveglio il cortisolo dà la spinta del mattino, nel primo pomeriggio la vigilanza cala, nelle giornate corte l'umore e l'energia scendono. La scienza moderna, come termine di confronto per le tradizioni antiche."
+    }
+  },
+  "rule": {
+    "chronobiology": {
+      "night-melatonin": {
+        "name": "Notte biologica → sonno",
+        "why": "Di notte, al buio, il cervello produce melatonina e il corpo chiede sonno. È l'orologio interno, regolato dalla luce.",
+        "detail": "Notte biologica ({detail}): melatonina alta, il corpo chiede sonno"
+      },
+      "morning-cortisol": {
+        "name": "Primo mattino → vitalità",
+        "why": "Nella prima ora dopo il risveglio il cortisolo ha il suo picco: è la spinta del mattino.",
+        "detail": "Mattino ({detail}): il picco del cortisolo al risveglio"
+      },
+      "afternoon-dip": {
+        "name": "Primo pomeriggio → vitalità e lucidità in calo",
+        "why": "Nel primo pomeriggio la vigilanza cala, anche senza pranzo: è un avvallamento naturale del ritmo circadiano.",
+        "detail": "Primo pomeriggio ({detail}): il calo della vigilanza"
+      },
+      "short-days": {
+        "name": "Giornate corte → umore, vitalità, sonno",
+        "why": "Meno ore di luce, meno segnale all'orologio interno: energia e umore scendono, il sonno si allunga.",
+        "detail": "Giornate corte ({detail}): meno luce, umore ed energia più bassi"
+      },
+      "light-change": {
+        "name": "La luce cambia in fretta → sonno",
+        "why": "Quando la durata del giorno cambia in fretta, l'orologio interno deve riadattarsi, e il sonno lo paga.",
+        "detail": "La luce cambia in fretta ({detail}): l'orologio interno si riadatta"
+      },
+      "full-moon-sleep": {
+        "name": "Luna piena → sonno più breve",
+        "why": "Uno studio in laboratorio, senza finestre (Cajochen 2013), ha trovato un sonno più breve e leggero nei giorni di Luna piena. Altri studi non l'hanno confermato: è la stessa domanda delle tradizioni, posta con i metodi di oggi.",
+        "detail": "Luna piena: sonno più breve e leggero (Cajochen 2013)"
+      }
+    }
+  },
+  "relation": {
+    "chronobiology": {
+      "sleep-mood": "Dormire male abbassa l'umore del giorno dopo: è uno dei legami più solidi della cronobiologia.",
+      "sleep-vitality": "Il sonno è il momento in cui il corpo ricarica l'energia: meno sonno, meno vitalità."
+    }
+  }
+}
