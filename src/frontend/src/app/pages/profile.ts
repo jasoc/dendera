@@ -93,6 +93,12 @@ import { Store } from '../core/store';
           @if (narrator()?.hasKey) { <button type="button" class="d-btn danger" (click)="clearKey()">{{ 'narrator.clearKey' | t }}</button> }
         </div>
       </section>
+
+      <section class="card">
+        <h2>{{ 'profile.notifyTitle' | t }}</h2>
+        <p class="muted">{{ 'profile.notifyLede' | t }}</p>
+        <button type="button" class="d-btn" (click)="toggleNotify()">{{ (notify() ? 'profile.notifyOff' : 'profile.notifyOn') | t }}</button>
+      </section>
     </div>
   `,
   styles: `
@@ -122,6 +128,21 @@ import { Store } from '../core/store';
   `,
 })
 export class ProfilePage {
+  /** Browser notifications for "In arrivo" (only while the app is open: no push server yet). */
+  protected readonly notify = signal(readNotify());
+
+  protected async toggleNotify(): Promise<void> {
+    if (this.notify()) {
+      writeNotify(false);
+      this.notify.set(false);
+      return;
+    }
+    if (!('Notification' in window)) return;
+    const perm = await Notification.requestPermission();
+    writeNotify(perm === 'granted');
+    this.notify.set(perm === 'granted');
+  }
+
   protected readonly store = inject(Store);
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
@@ -271,5 +292,21 @@ export class ProfilePage {
       birthLongitude: 12.5, birthTimeZone: 'Europe/Rome', currentPlace: '', currentLatitude: 41.9, currentLongitude: 12.5,
       currentTimeZone: 'Europe/Rome', houseSystem: 'Placidus', schools: (this.store.catalog()?.schools ?? []).map((s) => s.id), language: 'it',
     };
+  }
+}
+
+function readNotify(): boolean {
+  try {
+    return localStorage.getItem('dendera.notify') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeNotify(on: boolean): void {
+  try {
+    localStorage.setItem('dendera.notify', on ? '1' : '0');
+  } catch {
+    /* ignore */
   }
 }

@@ -25,16 +25,60 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, ILo
     private readonly IReadOnlyList<ISignalProvider> _pure =
         providers.Where(p => p.SampleValidity == TimeSpan.Zero && ScanSources.Contains(p.Source)).ToList();
 
-    /// <summary>The table if the scan is done, otherwise <see cref="FrequencyTable.Empty"/> (and the scan starts).</summary>
+    /// <summary>Years of measured weather and Kp scanned at the person's place for the climate table.</summary>
+    public const int ClimateYears = 10;
+    private static readonly IReadOnlySet<string> ClimateSources = new HashSet<string> { "open-meteo", "gfz" };
+    private readonly ConcurrentDictionary<string, Task<FrequencyTable>> _climates = new();
+    private readonly IReadOnlyList<ISignalProvider> _measured = providers.Where(p => ClimateSources.Contains(p.Source)).ToList();
+
+    /// <summary>The table if the scans are done, otherwise what is ready (and the scans start).</summary>
     public FrequencyTable Get(ProfileContext ctx)
     {
         var task = _scans.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ScanAsync(ctx)));
-        return task.IsCompletedSuccessfully ? task.Result : FrequencyTable.Empty;
+        var climate = _climates.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ClimateAsync(ctx)));
+        var life = task.IsCompletedSuccessfully ? task.Result : FrequencyTable.Empty;
+        return climate.IsCompletedSuccessfully ? life.WithClimate(climate.Result) : life;
     }
 
-    /// <summary>Waits for the scan (tests and the narrator, which wants the numbers).</summary>
-    public Task<FrequencyTable> GetAsync(ProfileContext ctx) =>
-        _scans.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ScanAsync(ctx)));
+    /// <summary>Waits for the life scan (tests and the narrator); adds the climate when it is ready.</summary>
+    public async Task<FrequencyTable> GetAsync(ProfileContext ctx)
+    {
+        var life = await _scans.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ScanAsync(ctx)));
+        var climate = _climates.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ClimateAsync(ctx)));
+        return climate.IsCompletedSuccessfully ? life.WithClimate(climate.Result) : life;
+    }
+
+    /// <summary>The last <see cref="ClimateYears"/> of weather and Kp at the person's place, in 90-day chunks (archives).</summary>
+    private async Task<FrequencyTable> ClimateAsync(ProfileContext ctx)
+    {
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            var step = TimeSpan.FromHours(3);
+            var end = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(-3), TimeSpan.Zero);
+            var start = end.AddYears(-ClimateYears);
+            var session = new EventSession(ctx.Rules, ctx.Schools, step);
+            var p = ctx.Profile;
+            for (var chunk = start; chunk < end; chunk = chunk.AddDays(90))
+            {
+                var to = chunk.AddDays(90) < end ? chunk.AddDays(90) - step : end;
+                var query = new SignalQuery(chunk, to, p.CurrentLatitude, p.CurrentLongitude, ctx.Natal, step);
+                var samples = new List<Signal>();
+                foreach (var pr in _measured) samples.AddRange(await pr.GetAsync(query, CancellationToken.None));
+                foreach (var frame in samples.GroupBy(s => s.At).OrderBy(g => g.Key))
+                    session.Push(frame.Key, frame.ToList());
+            }
+            var table = FrequencyTable.From(session.Finish(), ClimateYears);
+            log.LogInformation("Climate scan for profile {Id}: {Keys} event kinds in {Ms} ms", p.Id, table.Size, sw.ElapsedMilliseconds);
+            return table;
+        }
+        catch (Exception ex)
+        {
+            log.LogWarning(ex, "Climate scan failed for profile {Id}", ctx.Profile.Id);
+            _climates.TryRemove(ctx.ScanKey, out _);
+            return FrequencyTable.Empty;
+        }
+    }
 
     private async Task<FrequencyTable> ScanAsync(ProfileContext ctx)
     {

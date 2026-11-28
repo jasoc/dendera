@@ -1,4 +1,5 @@
 {
+  "upcoming": { "inDays": "{n, plural, =0 {oggi} =1 {domani} other {tra # giorni}}" },
   // Texts the API produces besides the rules and the lexicon: event families, valences, frequencies, coverage,
   // signal labels (templates over a signal's tags, the localized replacement of the providers' own labels),
   // journal metrics and errors.

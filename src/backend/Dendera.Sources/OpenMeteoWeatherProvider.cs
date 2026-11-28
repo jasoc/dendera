@@ -131,7 +131,7 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
                 // Sea-level pressure below the 1013 hPa standard: Okuma et al., SpringerPlus 4 (2015),
                 // migraine most frequent 6–10 hPa below 1013 (intensity 0.6 at 1007, 1 at 1003).
                 signals.Add(Make("pressure", SignalKinds.Pressure, Math.Clamp((1013 - p) / 10, 0, 1), p, "hPa",
-                    new(), "Pressione atmosferica", $"{p:0} hPa"));
+                    new(), "Pressure", $"{p:0} hPa"));
 
                 if (dayBefore.Pressure is { } p0)
                 {
@@ -141,7 +141,7 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
                     signals.Add(Make("pressure-change", SignalKinds.PressureChange, Math.Clamp(Math.Abs(dp) / 10, 0, 1),
                         Math.Round(dp, 1), "hPa/24h",
                         new() { ["direction"] = dp < 0 ? "drop" : "rise" },
-                        "Variazione di pressione", $"{dp:+0.0;-0.0} hPa in 24h"));
+                        "Pressure change", $"{dp:+0.0;-0.0} hPa / 24h"));
                 }
             }
 
@@ -155,7 +155,7 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
                     _ => 0,
                 };
                 signals.Add(Make("temperature", SignalKinds.Temperature, intensity, Math.Round(temp, 1), "°C",
-                    new() { ["level"] = level }, "Temperatura", $"{temp:0.0}°C ({Lexicon.Name(level)})"));
+                    new() { ["level"] = level }, "Temperature", $"{temp:0.0}°C ({Lexicon.Name(level)})"));
             }
 
             // Guo et al., PLoS ONE 6 (2011): a change of > 3 °C in mean temperature between neighbouring days raises
@@ -164,18 +164,18 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
             {
                 signals.Add(Make("temperature-swing", SignalKinds.TemperatureSwing, Math.Clamp(Math.Abs(dt) / 10, 0, 1),
                     Math.Round(dt, 1), "°C/24h", new() { ["direction"] = dt < 0 ? "colder" : "warmer" },
-                    "Sbalzo termico", $"{t:0.0}°C (media {dt:+0.0;-0.0}°C sul giorno prima)"));
+                    "Temperature swing", $"{t:0.0}°C (Δ {dt:+0.0;-0.0}°C / 24h)"));
             }
 
             if (now.Humidity is { } rh)
             {
                 var level = rh < 45 ? "low" : rh > 75 ? "high" : "normal";
                 signals.Add(Make("humidity", SignalKinds.Humidity, Math.Clamp((rh - 60) / 40, 0, 1), rh, "%",
-                    new() { ["level"] = level }, "Umidità", $"{rh:0}%"));
+                    new() { ["level"] = level }, "Humidity", $"{rh:0}%"));
                 if (rh < 45)
                 {
                     signals.Add(Make("dryness", SignalKinds.Dryness, Math.Clamp((45 - rh) / 30, 0, 1), rh, "%",
-                        new() { ["level"] = "low" }, "Aria secca", $"umidità {rh:0}%"));
+                        new() { ["level"] = "low" }, "Dry air", $"RH {rh:0}%"));
                 }
             }
 
@@ -183,7 +183,7 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
             {
                 var k = Math.Clamp((tm - 26) / 8, 0, 1) * Math.Clamp((hm - 55) / 35, 0, 1);
                 signals.Add(Make("muggy", SignalKinds.Muggy, Math.Clamp(0.2 + 0.8 * k, 0, 1), Math.Round(tm, 1), "°C",
-                    new() { ["level"] = "heat" }, "Afa", $"{tm:0.0}°C con umidità {hm:0}%"));
+                    new() { ["level"] = "heat" }, "Muggy", $"{tm:0.0}°C · RH {hm:0}%"));
             }
 
             if (now.WindSpeed is { } wind)
@@ -191,7 +191,7 @@ public sealed class OpenMeteoWeatherProvider(IHttpClientFactory httpFactory, IMe
                 var gust = now.WindGusts ?? wind;
                 var level = gust switch { < 20 => "calm", < 40 => "breezy", < 62 => "windy", _ => "strong" };
                 signals.Add(Make("wind", SignalKinds.Wind, Math.Clamp((gust - 20) / 50, 0, 1), Math.Round(wind, 1), "km/h",
-                    new() { ["level"] = level }, "Vento", $"{wind:0} km/h, raffiche {gust:0} km/h"));
+                    new() { ["level"] = level }, "Wind", $"{wind:0} km/h · {gust:0} km/h max"));
             }
         }
     }

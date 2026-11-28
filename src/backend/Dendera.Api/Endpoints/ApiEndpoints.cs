@@ -125,11 +125,13 @@ public static class ApiEndpoints
                 .Select(b => new SkyBodyView(b.Id, views.Name(b.Id), b.Longitude, b.Speed, b.Sign, b.Position, b.House, b.Retrograde))
                 .ToList();
             var hd = HumanDesign.Compute(eph, p.BirthUtc);
+            var ramc = Zodiac.Norm(eph.SiderealTimeHours(when) * 15.0 + p.CurrentLongitude);
+            var angles = new AnglesView(Houses.Ascendant(ramc, eph.Obliquity(when), p.CurrentLatitude), Houses.Midheaven(ramc, eph.Obliquity(when)));
             var coverage = await timeline.CoverageAsync(when, when, clock.GetUtcNow(), ct);
             return Results.Ok(new MomentView(when, sky, views.Natal(ctx.Natal), ctx.Natal.Cusps.ToArray(),
                 result.ActiveAt(when).Select(views.Signal).OrderBy(s => s.Source).ThenBy(s => s.Key).ToList(),
                 active.Select(views.Event).ToList(), ViewBuilder.Lights(active), coverage.Select(views.Coverage).ToList(),
-                new HdView(hd.DefinedCenters.ToList(), hd.Gates.OrderBy(g => g).ToList()), frequencies.Get(ctx).Size > 0));
+                new HdView(hd.DefinedCenters.ToList(), hd.Gates.OrderBy(g => g).ToList()), frequencies.Get(ctx).Size > 0, angles));
         });
 
         // The timeline: curves and events (facts and readings) over a window, with coverage. Any date the sources cover.
@@ -215,6 +217,51 @@ public static class ApiEndpoints
 
         api.MapPut("/settings/narrator", async (NarratorSettingsInput input, NarratorService narrator, CancellationToken ct) =>
             Results.Ok(await narrator.SaveAsync(input, ct)));
+
+        // In arrivo: what is worth knowing in the next days (rare or personal events), ranked, with "tra N giorni".
+        profiles.MapGet("/{id:int}/upcoming", async (int id, int? days, string? lang, DenderaDb db, OwnerScope owner,
+            ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies, ContentStore content,
+            TimeProvider clock, CancellationToken ct) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            var ctx = factory.Create(p);
+            var now = clock.GetUtcNow();
+            var span = Math.Clamp(days ?? 14, 1, 60);
+            var result = await timeline.ComputeAsync(ctx, now, now.AddDays(span), TimeSpan.FromHours(3), ct);
+            var views = new ViewBuilder(content.For(lang ?? p.Language), content.Book, await frequencies.GetAsync(ctx));
+            string[] notable = ["station", "stations-cluster", "eclipse", "transit", "retrograde", "full-moon", "new-moon", "geomagnetic-storm", "ingress", "sky-aspect"];
+            var list = result.Events.Where(e => e.Family == EventFamilies.Fact && notable.Contains(e.Rule))
+                .Select(views.Event)
+                .Select(e => (e, when: e.Peaks.Where(x => x >= now).DefaultIfEmpty(e.Start).First()))
+                .Where(x => x.when >= now.AddHours(-12) && (x.e.Start >= now.AddHours(-12) || x.e.Peaks.Any(pk => pk >= now)))
+                .Select(x => (x.e, x.when, score: (x.e.Frequency?.Once == true ? 100 : 0) + Math.Min(50, (x.e.Frequency?.EveryDays ?? 0) / 365) + x.e.Peaks.Count))
+                .OrderByDescending(x => x.score).ThenBy(x => x.when).Take(8)
+                .Select(x => new
+                {
+                    @event = x.e, at = x.when,
+                    inDays = views.L.T("upcoming.inDays", ("n", Math.Max(0, (int)Math.Round((x.when - now).TotalDays)))),
+                })
+                .ToList();
+            return Results.Ok(list);
+        });
+
+        // The week's summary (cached; POST writes it).
+        profiles.MapGet("/{id:int}/week", async (int id, DateOnly? date, string? lang, DenderaDb db, OwnerScope owner,
+            NarratorService narrator, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            var monday = GlanceService.MondayOf(date ?? DateOnly.FromDateTime(clock.GetUtcNow().DateTime));
+            var settings = await narrator.SettingsAsync(ct);
+            return Results.Ok(new { enabled = settings.Enabled, monday, narration = await narrator.CachedAsync(id, "week", monday.ToString("yyyy-MM-dd"), Locales.Resolve(lang ?? p.Language), null, ct) });
+        });
+        profiles.MapPost("/{id:int}/week", async (int id, DateOnly? date, string? lang, bool? force, DenderaDb db, OwnerScope owner,
+            GlanceService glances, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            var monday = GlanceService.MondayOf(date ?? DateOnly.FromDateTime(clock.GetUtcNow().DateTime));
+            try { return Results.Ok(await glances.WeekAsync(p, monday, lang ?? p.Language, force ?? false, ct)); }
+            catch (NarratorException ex) { return Results.BadRequest(new { error = ex.Message }); }
+        });
 
         // The cached glance of a day (never calls the model): null when there is none yet.
         profiles.MapGet("/{id:int}/glance", async (int id, DateOnly date, string? lang, DenderaDb db, OwnerScope owner,

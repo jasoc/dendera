@@ -47,7 +47,7 @@ public class ContentTests
     public void Rule_book_is_valid_against_the_registered_influences()
     {
         Assert.Empty(Content.Book.Validate(Influences.All));
-        Assert.Equal(["biometeorology", "chronobiology", "human-design", "traditional-astrology"],
+        Assert.Equal(["biometeorology", "chronobiology", "human-design", "tantric-yoga", "tcm", "traditional-astrology"],
             Content.Book.Schools.Select(s => s.Id).ToArray());
     }
 

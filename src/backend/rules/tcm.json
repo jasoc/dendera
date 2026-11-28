@@ -1,0 +1,720 @@
+{
+  "id": "tcm",
+  "version": "2.0.0",
+  "icon": "school-tcm",
+  "lineage": "chinese-classics",
+  "parents": [],
+  "requires": [
+    "tcm-calendar",
+    "open-meteo",
+    "ephemeris"
+  ],
+  "references": [
+    "Huangdi Neijing Suwen (Canone interno dell'Imperatore Giallo, II–I sec. a.C.): capp. 2 (stagioni), 4 e 5 (cinque elementi e corrispondenze), 8 (funzioni degli organi), 23 (cinque Shen), 39 (le emozioni e il Qi)",
+    "Huangdi Neijing Lingshu: cap. 8 (Benshen, gli spiriti), cap. 10 (i meridiani)",
+    "Nanjing (Classico delle difficoltà, I–II sec.): cicli Sheng e Ke",
+    "Zhang Zhongjing, Shanghan Lun (~200 d.C.): le malattie da Freddo",
+    "Chen Wuze, Sanyin Jiyi Bingzheng Fanglun (1174): le tre cause, i sei eccessi esterni e le sette emozioni interne",
+    "Huainanzi (II sec. a.C.): i 24 termini solari",
+    "Ziwu liuzhu: l'orologio dei meridiani (agopuntura classica)"
+  ],
+  "correspondences": {
+    "stem-jia": [
+      "zf-gallbladder"
+    ],
+    "stem-yi": [
+      "zf-liver"
+    ],
+    "stem-bing": [
+      "zf-small-intestine"
+    ],
+    "stem-ding": [
+      "zf-heart"
+    ],
+    "stem-wu": [
+      "zf-stomach"
+    ],
+    "stem-ji": [
+      "zf-spleen"
+    ],
+    "stem-geng": [
+      "zf-large-intestine"
+    ],
+    "stem-xin": [
+      "zf-lung"
+    ],
+    "stem-ren": [
+      "zf-bladder"
+    ],
+    "stem-gui": [
+      "zf-kidney"
+    ],
+    "liver": [
+      "zf-liver"
+    ],
+    "gallbladder": [
+      "zf-gallbladder"
+    ],
+    "heart": [
+      "zf-heart"
+    ],
+    "small-intestine": [
+      "zf-small-intestine"
+    ],
+    "pericardium": [
+      "zf-pericardium"
+    ],
+    "triple-burner": [
+      "zf-triple-burner"
+    ],
+    "spleen": [
+      "zf-spleen"
+    ],
+    "stomach": [
+      "zf-stomach"
+    ],
+    "lung": [
+      "zf-lung"
+    ],
+    "large-intestine": [
+      "zf-large-intestine"
+    ],
+    "kidney": [
+      "zf-kidney"
+    ],
+    "bladder": [
+      "zf-bladder"
+    ]
+  },
+  "relations": [
+    {
+      "id": "emotion-anger",
+      "from": "zf-liver",
+      "to": "anger",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-joy",
+      "from": "zf-heart",
+      "to": "joy",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-fright-heart",
+      "from": "zf-heart",
+      "to": "fright",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-pensiveness",
+      "from": "zf-spleen",
+      "to": "pensiveness",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-grief",
+      "from": "zf-lung",
+      "to": "grief",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-worry",
+      "from": "zf-lung",
+      "to": "worry",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-fear",
+      "from": "zf-kidney",
+      "to": "fear",
+      "kind": "affects"
+    },
+    {
+      "id": "emotion-fright-kidney",
+      "from": "zf-kidney",
+      "to": "fright",
+      "kind": "affects"
+    },
+    {
+      "id": "spirit-shen",
+      "from": "zf-heart",
+      "to": "shen",
+      "kind": "affects"
+    },
+    {
+      "id": "spirit-hun",
+      "from": "zf-liver",
+      "to": "hun",
+      "kind": "affects"
+    },
+    {
+      "id": "spirit-po",
+      "from": "zf-lung",
+      "to": "po",
+      "kind": "affects"
+    },
+    {
+      "id": "spirit-yi",
+      "from": "zf-spleen",
+      "to": "yi",
+      "kind": "affects"
+    },
+    {
+      "id": "spirit-zhi",
+      "from": "zf-kidney",
+      "to": "zhi",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-liver-eyes",
+      "from": "zf-liver",
+      "to": "eyes",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-liver-sinews",
+      "from": "zf-liver",
+      "to": "sinews",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-heart-mouth",
+      "from": "zf-heart",
+      "to": "mouth",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-heart-circulation",
+      "from": "zf-heart",
+      "to": "circulation",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-spleen-mouth",
+      "from": "zf-spleen",
+      "to": "mouth",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-spleen-muscles",
+      "from": "zf-spleen",
+      "to": "muscles",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-lung-nose",
+      "from": "zf-lung",
+      "to": "nose",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-lung-skin",
+      "from": "zf-lung",
+      "to": "skin",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-kidney-ears",
+      "from": "zf-kidney",
+      "to": "ears",
+      "kind": "affects"
+    },
+    {
+      "id": "opens-kidney-skeleton",
+      "from": "zf-kidney",
+      "to": "skeleton",
+      "kind": "affects"
+    },
+    {
+      "id": "substance-qi-lung",
+      "from": "zf-lung",
+      "to": "qi",
+      "kind": "affects"
+    },
+    {
+      "id": "substance-qi-spleen",
+      "from": "zf-spleen",
+      "to": "qi",
+      "kind": "affects"
+    },
+    {
+      "id": "substance-xue-heart",
+      "from": "zf-heart",
+      "to": "xue",
+      "kind": "affects"
+    },
+    {
+      "id": "substance-xue-liver",
+      "from": "zf-liver",
+      "to": "xue",
+      "kind": "affects"
+    },
+    {
+      "id": "substance-jing",
+      "from": "zf-kidney",
+      "to": "jing",
+      "kind": "affects"
+    },
+    {
+      "id": "sheng-liver",
+      "from": "zf-liver",
+      "to": "zf-heart",
+      "kind": "affects"
+    },
+    {
+      "id": "sheng-heart",
+      "from": "zf-heart",
+      "to": "zf-spleen",
+      "kind": "affects"
+    },
+    {
+      "id": "sheng-spleen",
+      "from": "zf-spleen",
+      "to": "zf-lung",
+      "kind": "affects"
+    },
+    {
+      "id": "sheng-lung",
+      "from": "zf-lung",
+      "to": "zf-kidney",
+      "kind": "affects"
+    },
+    {
+      "id": "sheng-kidney",
+      "from": "zf-kidney",
+      "to": "zf-liver",
+      "kind": "affects"
+    },
+    {
+      "id": "ke-liver",
+      "from": "zf-liver",
+      "to": "zf-spleen",
+      "kind": "affects"
+    },
+    {
+      "id": "ke-heart",
+      "from": "zf-heart",
+      "to": "zf-lung",
+      "kind": "affects"
+    },
+    {
+      "id": "ke-spleen",
+      "from": "zf-spleen",
+      "to": "zf-kidney",
+      "kind": "affects"
+    },
+    {
+      "id": "ke-lung",
+      "from": "zf-lung",
+      "to": "zf-liver",
+      "kind": "affects"
+    },
+    {
+      "id": "ke-kidney",
+      "from": "zf-kidney",
+      "to": "zf-heart",
+      "kind": "affects"
+    }
+  ],
+  "rules": [
+    {
+      "id": "day-stem",
+      "reads": {
+        "kind": "ganzhi"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.2,
+        "zonesFrom": [
+          "dayStem"
+        ]
+      },
+      "source": "Letteratura Ziwu liuzhu (He Ruoyu, 1153; Xu Feng, Zhenjiu daquan, 1439) — edizione da verificare"
+    },
+    {
+      "id": "season-wood",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "wood"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "zf-liver",
+          "zf-gallbladder"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 e 4"
+    },
+    {
+      "id": "season-fire",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "fire"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "zf-heart",
+          "zf-small-intestine",
+          "zf-pericardium",
+          "zf-triple-burner"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 e 4"
+    },
+    {
+      "id": "season-earth",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "earth"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "zf-spleen",
+          "zf-stomach"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 e 4"
+    },
+    {
+      "id": "season-metal",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "metal"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "zf-lung",
+          "zf-large-intestine"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 e 4"
+    },
+    {
+      "id": "season-water",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "water"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "zf-kidney",
+          "zf-bladder"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 e 4"
+    },
+    {
+      "id": "season-yang",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "wood",
+            "fire"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "yang"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.4,
+        "weightByTag": {
+          "element": {
+            "wood": 0.5,
+            "fire": 1.0
+          }
+        }
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2 (le quattro stagioni)"
+    },
+    {
+      "id": "season-yin",
+      "reads": {
+        "kind": "solar-term",
+        "tags": {
+          "element": [
+            "metal",
+            "water"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "yin"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.4,
+        "weightByTag": {
+          "element": {
+            "metal": 0.5,
+            "water": 1.0
+          }
+        }
+      },
+      "source": "Huangdi Neijing Suwen, cap. 2"
+    },
+    {
+      "id": "day-yang",
+      "reads": {
+        "kind": "day-phase",
+        "tags": {
+          "light": [
+            "day"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "yang"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 3 (il ciclo dello Yang nel giorno)"
+    },
+    {
+      "id": "night-yin",
+      "reads": {
+        "kind": "day-phase",
+        "tags": {
+          "light": [
+            "night"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "yin"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 3"
+    },
+    {
+      "id": "organ-clock",
+      "reads": {
+        "kind": "organ-clock"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.25,
+        "zonesFrom": [
+          "organ"
+        ]
+      },
+      "source": "Tradizione Ziwu liuzhu (successiva al Neijing); Huangdi Neijing Lingshu, cap. 16 (il flusso del Qi nutritivo)"
+    },
+    {
+      "id": "excess-wind",
+      "reads": {
+        "kind": "wind",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "zf-liver",
+          "head",
+          "sinews",
+          "skin"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.7
+      },
+      "source": "Huangdi Neijing Suwen, cap. 42 (il Vento)"
+    },
+    {
+      "id": "excess-cold",
+      "reads": {
+        "kind": "temperature",
+        "tags": {
+          "level": [
+            "cold"
+          ]
+        },
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "zf-kidney",
+          "zf-bladder",
+          "sinews",
+          "skeleton"
+        ],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.7
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5; Zhang Zhongjing, Shanghan Lun"
+    },
+    {
+      "id": "cold-injures-yang",
+      "reads": {
+        "kind": "temperature",
+        "tags": {
+          "level": [
+            "cold"
+          ]
+        },
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "yang"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.5
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5"
+    },
+    {
+      "id": "excess-heat",
+      "reads": {
+        "kind": "temperature",
+        "tags": {
+          "level": [
+            "heat"
+          ]
+        },
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "zf-heart",
+          "shen"
+        ],
+        "valence": "tension",
+        "quality": "agitation",
+        "weight": 0.7
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5"
+    },
+    {
+      "id": "heat-injures-yin",
+      "reads": {
+        "kind": "temperature",
+        "tags": {
+          "level": [
+            "heat"
+          ]
+        },
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "yin",
+          "jinye"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.5
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5"
+    },
+    {
+      "id": "excess-summer-heat",
+      "reads": {
+        "kind": "muggy",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "zf-heart",
+          "zf-pericardium",
+          "zf-spleen",
+          "qi",
+          "jinye"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.7
+      },
+      "source": "Huangdi Neijing Suwen, cap. 3; Chen Wuze, Sanyin fang (1174)"
+    },
+    {
+      "id": "excess-damp",
+      "reads": {
+        "kind": "humidity",
+        "minIntensity": 0.3
+      },
+      "lands": {
+        "zones": [
+          "zf-spleen",
+          "zf-stomach",
+          "muscles",
+          "jinye"
+        ],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5"
+    },
+    {
+      "id": "excess-dryness",
+      "reads": {
+        "kind": "dryness",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [
+          "zf-lung",
+          "nose",
+          "skin",
+          "jinye"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.6
+      },
+      "source": "Huangdi Neijing Suwen, cap. 5"
+    }
+  ]
+}

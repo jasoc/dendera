@@ -1,5 +1,13 @@
 {
   "lexicon": {
+    "quiet": "quieto",
+    "unsettled": "instabile",
+    "active": "attivo",
+    "storm-g1": "tempesta G1",
+    "storm-g2": "tempesta G2",
+    "storm-g3": "tempesta G3",
+    "storm-g4": "tempesta G4",
+    "storm-g5": "tempesta G5",
     "sun": "Sole",
     "moon": "Luna",
     "mercury": "Mercurio",

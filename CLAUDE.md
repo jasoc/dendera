@@ -65,8 +65,12 @@ INFLUENCES ──► SIGNALS ──► FACTS ───────────�
 - **Localization from day one**: every user-facing string and every paragraph goes through the
   i18n layer, backend and frontend, with a switchable language. **Only Italian (`it`) exists for
   now** — not even English; other languages come later.
-- **First schools**: traditional astrology with melothesia, biometeorology, chronobiology, Human
-  Design. The other schools are parked and ported later in the new format.
+- **Schools now**: traditional astrology with melothesia, biometeorology, chronobiology, Human Design, Chinese
+  medicine (TCM), tantric yoga. The others (ayurveda, galenic, jyotish, kabbalah, Steiner) are parked in
+  `rules/parked/` and ported later in the new format.
+- **Alerts**: "In arrivo" (`/upcoming`, rare and personal events in the next 14 days, browser notifications while the
+  app is open) and the weekly summary (`/week`). Open points (push, journal reminder, multi-profile) are listed in
+  `docs/plans/dendera-2.md`.
 
 Name: the **Temple of Hathor at Dendera** (Egypt), whose ceiling held the *Dendera
 Zodiac* — the oldest known complete circular zodiac (12 signs, 36 decans, the planets) on
@@ -158,7 +162,7 @@ dendera/
                             TimelineService, FrequencyService (life scan), NarratorService (+ GlanceService, scheduler),
                             Endpoints/ (ApiEndpoints, Views = localized views, Dtos), Data/ (one Initial migration)
       rules/                observatory.json (facts) + one file per school, each with its <name>.it.json texts;
-                            parked/ = the eight v1 schools still to port
+                            parked/ = the five v1 schools still to port
       locales/it/           lexicon, body, influences, lineages, app (UI-side backend texts)
       prompts/it/           the narrator's prompts
       tests/Dendera.Core.Tests/   Core, content (rules + texts), engine on the real sky, frontend contracts
@@ -183,7 +187,8 @@ dendera/
 - **Events** have a start, peaks (exactness: orb minima for aspects) and an end; the passes of a transit are one
   event. `TimelineService` computes a window plus a margin so events keep their real edges, and stores the readings
   that touch today or later (predictions). `FrequencyService` scans the person's 90 years on the slow influences
-  (~15–20 s per profile, in background, cached in memory) and gives each event "una volta nella vita / ogni N anni".
+  (~15–20 s per profile, in background, cached in memory) and gives each event "una volta nella vita / ogni N anni";
+  a climate scan (the last 10 years of weather and Kp at the person's place) does the same for measured events.
 - **Body**: `BodyZones` nodes in fourteen layers with a hierarchy (`Parent`); relations between nodes are school data.
   A node's light in 3D = 1 − e^(−Σ weight of the readings active on it), coloured by the strongest valence.
 - **Journal**: metrics 1–5, notes, optional illness onset (decumbiture). `TrackRecord` tests each rule.

@@ -128,6 +128,16 @@ public class SkyEventTests
     private static DateTimeOffset D(int y, int m, int d) => new(y, m, d, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task Each_retrograde_pass_keeps_its_own_sign()
+    {
+        // Two passes of the same subject are far apart in time: each keeps the tags of its own stretch.
+        var events = await Sky(D(2026, 1, 1), D(2026, 12, 31), TimeSpan.FromHours(6), null);
+        var signs = events.Where(e => e.Rule == "retrograde" && e.Owner == EventRule.ObservatoryOwner && e.Subjects["body"] == "mercury" && e.Start.Year == 2026)
+            .OrderBy(e => e.Start).Select(e => e.Subjects["sign"]).ToList();
+        Assert.Equal(["pisces", "cancer", "scorpio"], signs);
+    }
+
+    [Fact]
     public async Task Three_slow_planets_station_in_december_2026_and_make_a_cluster()
     {
         var events = await Sky(D(2026, 11, 20), D(2026, 12, 31), TimeSpan.FromHours(6), null);

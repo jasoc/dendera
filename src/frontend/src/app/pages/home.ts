@@ -6,7 +6,7 @@ import { Icon } from '../components/icon';
 import { TimelineView } from '../components/timeline';
 import { Api, errorText } from '../core/api';
 import { I18n, TPipe } from '../core/i18n';
-import { DEvent, GlanceState, JournalDay, Timeline, Track } from '../core/models';
+import { DEvent, GlanceState, JournalDay, Timeline, Track, Upcoming } from '../core/models';
 import { Store, TimelineState } from '../core/store';
 import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
 
@@ -26,9 +26,15 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
         [selectedEvent]="selectedEvent()"
         [selectedNode]="selectedNode()"
         [relations]="store.relations()"
+        [layers]="layerIds()"
         (nodePick)="open({ type: 'node', id: $event })" />
 
       <header class="controls">
+        <div class="d-seg layers" role="group" [attr.aria-label]="'home.layers' | t">
+          @for (l of layerGroups; track l.key) {
+            <button type="button" [class.on]="layer() === l.key" (click)="layer.set(l.key)">{{ 'home.layer.' + l.key | t }}</button>
+          }
+        </div>
         <div class="d-seg schools" role="group" [attr.aria-label]="'home.schools' | t">
           @for (s of store.catalog()?.schools ?? []; track s.id) {
             <button type="button" [class.on]="store.profile()?.schools?.includes(s.id)" (click)="store.toggleSchool(s.id)">
@@ -70,6 +76,15 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
         }
       </section>
 
+      @if (week()?.narration; as w) {
+        <section class="week glass" [class.open]="weekOpen()" (click)="weekOpen.set(!weekOpen())">
+          <p class="d-kicker">{{ 'home.week' | t }}</p>
+          <b>{{ w.headline }}</b>
+          @if (weekOpen()) { @for (p of w.paragraphs; track $index) { <p>{{ p.text }}</p> } }
+        </section>
+      } @else if (week()?.enabled) {
+        <button type="button" class="week glass d-btn" (click)="writeWeek()" [disabled]="glanceBusy()">{{ 'home.weekAsk' | t }}</button>
+      }
       <aside class="side glass">
         @if (selection(); as sel) {
           <button type="button" class="back" (click)="selection.set(null)"><app-icon name="chevron_left" [size]="18" /> {{ 'home.backToEvents' | t }}</button>
@@ -79,6 +94,16 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
             <p class="d-kicker">{{ 'home.eventsKicker' | t }}</p>
             <h2>{{ 'home.eventsTitle' | t: { n: active().length } }}</h2>
           </div>
+          @if (upcoming().length) {
+            <p class="d-label group">{{ 'home.upcoming' | t }}</p>
+            @for (u of upcoming(); track u.event.id) {
+              <button type="button" class="row" (click)="open({ type: 'event', event: u.event })">
+                <i class="mark" [style.background]="kindColor(u.event)"></i>
+                <span class="row-main"><b>{{ u.event.title }}</b><span>{{ u.inDays }}@if (u.event.frequency?.label) { · {{ u.event.frequency?.label }} }</span></span>
+                @if (u.event.frequency?.once) { <span class="once">★</span> }
+              </button>
+            }
+          }
           @if (facts().length) {
             <p class="d-label group">{{ 'family.facts' | t }}</p>
             @for (e of facts(); track e.id) {
@@ -155,6 +180,9 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
     .error { color: var(--danger) !important; font-size: 13px; }
 
     .side { position: absolute; top: var(--gap); right: var(--gap); bottom: var(--dock-h); width: var(--side-w); overflow: auto; padding: 16px 14px 18px 18px; display: grid; gap: 4px; align-content: start; z-index: 3; }
+    .week { position: absolute; left: var(--gap); bottom: calc(var(--dock-h) + var(--gap)); width: var(--side-w); padding: 12px 16px; display: grid; gap: 6px; z-index: 3; cursor: pointer; text-align: left; }
+    .week b { font: 500 16px/1.3 var(--font-title); }
+    .week p { margin: 0; font-size: 13.5px; line-height: 1.5; }
     .side-head { display: grid; gap: 4px; margin-bottom: 8px; }
     .side-head h2 { margin: 0; font: 500 24px var(--font-title); }
     .group { margin: 12px 0 4px; display: flex; align-items: center; gap: 6px; }
@@ -186,7 +214,7 @@ import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
       :host { --gap: 10px; --bar: 52px; }
       app-body-sky { inset: 0 !important; }
       .controls { top: var(--gap); bottom: auto; max-width: calc(100% - 2 * var(--gap)); }
-      .schools, .side, .dock, .full-toggle { display: none; }
+      .schools, .side, .dock, .full-toggle, .week, .layers { display: none; }
       .m-switch { display: inline-flex; position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--gap); z-index: 9; white-space: nowrap; }
       .m-switch button { display: inline-flex; align-items: center; gap: 5px; }
       .glance { top: auto; bottom: calc(var(--gap) + var(--bar)); left: var(--gap); right: var(--gap); width: auto; max-height: 55%; padding: 12px 16px; gap: 6px; cursor: pointer; }
@@ -209,6 +237,20 @@ export class Home implements OnDestroy {
   /** Mobile only: which of the three things fills the screen. */
   protected readonly view = signal<'body' | 'events' | 'time'>('body');
   protected readonly glanceOpen = signal(false);
+  protected readonly upcoming = signal<Upcoming[]>([]);
+  protected readonly week = signal<GlanceState | null>(null);
+  protected readonly weekOpen = signal(false);
+  /** Which layers of body nodes the 3D shows. */
+  protected readonly layerGroups = [
+    { key: 'all', ids: null },
+    { key: 'body', ids: ['soma', 'systems'] },
+    { key: 'psyche', ids: ['emotions', 'mind', 'temperament'] },
+    { key: 'chinese', ids: ['zangfu', 'spirits', 'substances'] },
+    { key: 'yoga', ids: ['chakras', 'nadis'] },
+    { key: 'life', ids: ['domains'] },
+  ];
+  protected readonly layer = signal('all');
+  protected readonly layerIds = computed(() => this.layerGroups.find((g) => g.key === this.layer())?.ids ?? null);
   protected readonly merged = computed(() => mergeYears(this.tl.years()));
   protected readonly loadedYears = computed(() => [...this.tl.years().keys()]);
   protected readonly selectedEvent = computed(() => { const s = this.selection(); return s?.type === 'event' ? s.event : null; });
@@ -275,8 +317,18 @@ export class Home implements OnDestroy {
         if (p) this.api.glance(p.id, day).then((g) => this.glance.set(g)).catch(() => this.glance.set(null));
       });
     });
+    effect(() => {
+      const p = this.store.profile();
+      untracked(() => {
+        if (!p) return;
+        void this.loadUpcoming();
+        this.api.week(p.id).then((w) => this.week.set(w)).catch(() => undefined);
+      });
+    });
+    let ticks = 0;
     this.clock = window.setInterval(() => {
       if (!this.store.at()) void this.store.refreshMoment();
+      if (++ticks % 12 === 0) void this.loadUpcoming();
     }, 5 * 60000);
   }
 
@@ -307,6 +359,41 @@ export class Home implements OnDestroy {
     } finally {
       this.inflight.delete(key);
       this.tl.loadingYears.update((l) => l.filter((x) => x !== year));
+    }
+  }
+
+  /** In arrivo, and a browser notification for what is new (when the person asked for it in the profile). */
+  private async loadUpcoming(): Promise<void> {
+    const p = this.store.profile();
+    if (!p) return;
+    const list = await this.api.upcoming(p.id).catch(() => [] as Upcoming[]);
+    this.upcoming.set(list.slice(0, 5));
+    try {
+      if (localStorage.getItem('dendera.notify') !== '1' || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const seen = new Set<string>(JSON.parse(localStorage.getItem('dendera.notified') ?? '[]'));
+      for (const u of list.slice(0, 5)) {
+        const key = `${u.event.rule}|${JSON.stringify(u.event.subjects)}|${u.at.slice(0, 10)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        new Notification(u.event.title, { body: [u.inDays, u.event.frequency?.label].filter(Boolean).join(' · '), icon: '/icons/icon-192.png', tag: key });
+      }
+      localStorage.setItem('dendera.notified', JSON.stringify([...seen].slice(-200)));
+    } catch {
+      /* no storage or notifications: nothing */
+    }
+  }
+
+  protected async writeWeek(): Promise<void> {
+    const p = this.store.profile();
+    if (!p) return;
+    this.glanceBusy.set(true);
+    try {
+      const n = await this.api.writeWeek(p.id);
+      this.week.update((w) => ({ enabled: true, auto: w?.auto ?? false, narration: n }));
+    } catch (e) {
+      this.glanceError.set(errorText(e));
+    } finally {
+      this.glanceBusy.set(false);
     }
   }
 

@@ -80,7 +80,7 @@ public sealed class NoaaSpaceWeatherProvider(HttpClient http, IMemoryCache cache
         var level = speed switch { < 500 => "slow", < 700 => "fast", _ => "very-fast" };
         return new Signal("solar-wind", SignalKinds.SolarWind, Influence.Id, at, Math.Clamp((speed - 400) / 400, 0, 1),
             Math.Round(speed), "km/s", new Dictionary<string, string> { ["level"] = level },
-            "Vento solare", $"{speed:0} km/s ({Lexicon.Name(level)})");
+            "Solar wind", $"{speed:0} km/s ({Lexicon.Name(level)})");
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed class NoaaSpaceWeatherProvider(HttpClient http, IMemoryCache cache
     public static Signal BzSignal(DateTimeOffset at, double bz) =>
         new("imf-bz", SignalKinds.ImfBz, Influence.Id, at, Math.Clamp(-bz / 10, 0, 1), Math.Round(bz, 1), "nT",
             new Dictionary<string, string> { ["direction"] = bz < 0 ? "south" : "north" },
-            "Campo magnetico interplanetario (Bz)", $"Bz {bz:+0.0;-0.0} nT ({(bz < 0 ? "verso sud" : "verso nord")})");
+            "IMF Bz", $"Bz {bz:+0.0;-0.0} nT ({(bz < 0 ? "S" : "N")})");
 
     /// <summary>
     /// Flare classes by peak 0.1–0.8 nm flux: C 10⁻⁶, M 10⁻⁵, X 10⁻⁴ W/m²; NOAA radio blackout scale R1 = M1, R3 = X1.
@@ -103,7 +103,7 @@ public sealed class NoaaSpaceWeatherProvider(HttpClient http, IMemoryCache cache
         var magnitude = flux / Math.Pow(10, Math.Floor(exponent));
         return new Signal("xray", SignalKinds.XrayFlare, Influence.Id, at, Math.Clamp((exponent + 6) / 2, 0, 1),
             flux, "W/m²", new Dictionary<string, string> { ["class"] = cls },
-            "Raggi X dal Sole (GOES)", $"classe {cls}{magnitude:0.0}");
+            "Solar X-rays (GOES)", $"{cls}{magnitude:0.0}");
     }
 
     private sealed class WindRow

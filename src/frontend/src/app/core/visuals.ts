@@ -108,6 +108,8 @@ export const SCHOOL_COLORS: Record<string, string> = {
   biometeorology: '#56b3a8',
   chronobiology: '#9cc47a',
   'human-design': '#8f86d6',
+  tcm: '#c8553d',
+  'tantric-yoga': '#d98fb0',
 };
 
 export function schoolColor(id: string | null): string {

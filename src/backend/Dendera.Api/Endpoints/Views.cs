@@ -17,7 +17,8 @@ public sealed record EventView(
     DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<DateTimeOffset> Peaks, string? PassesLabel,
     double MaxIntensity, double? Value, string? Unit, bool OpenStart, bool OpenEnd,
     string? Valence, string? ValenceLabel, string? Quality, double Weight, IReadOnlyList<string> Zones,
-    FrequencyView? Frequency, IReadOnlyList<string> FactIds, IReadOnlyList<string> SignalKeys);
+    FrequencyView? Frequency, IReadOnlyList<string> FactIds, IReadOnlyList<string> SignalKeys,
+    int Tier, double Score, string? ParentFactId);
 
 public sealed record SignalView(
     string Key, string Kind, string Source, string Label, string Detail, double Intensity, double? Value, string? Unit,
@@ -47,7 +48,10 @@ public sealed record HdView(IReadOnlyList<string> DefinedCenters, IReadOnlyList<
 public sealed record MomentView(
     DateTimeOffset At, IReadOnlyList<SkyBodyView> Sky, IReadOnlyList<NatalPointView> Natal, double[] NatalCusps,
     IReadOnlyList<SignalView> Signals, IReadOnlyList<EventView> Events, IReadOnlyList<NodeLightView> Lights,
-    IReadOnlyList<CoverageView> Coverage, HdView HumanDesign, bool FrequenciesReady);
+    IReadOnlyList<CoverageView> Coverage, HdView HumanDesign, bool FrequenciesReady, AnglesView Angles);
+
+/// <summary>The sky's angles now, at the person's current place: where the horizon and the meridian are.</summary>
+public sealed record AnglesView(double Asc, double Mc);
 
 /// <summary>Turns core objects into localized views. One per request (a locale and the frequency table).</summary>
 public sealed class ViewBuilder(Localizer l, RuleBook book, FrequencyTable frequencies)
@@ -85,13 +89,14 @@ public sealed class ViewBuilder(Localizer l, RuleBook book, FrequencyTable frequ
         var title = l.TryT($"{key}.title", args) ?? l.TryT($"signal.{e.Kind}", args) ?? name;
         var detail = l.TryT($"{key}.detail", args) ?? "";
         var freq = frequencies.Of(e, rule);
+        var (tier, score) = Hierarchy.Rank(e, freq);
         return new EventView(
             e.Id, e.Family, e.Rule, e.RuleKey, e.Owner, e.School, e.Kind, title, name, l.T($"{key}.why", args), detail,
             rule?.Source ?? "", e.Subjects, e.Start, e.End, e.Peaks,
             e.Peaks.Count > 1 ? l.T("passes", ("n", e.Peaks.Count)) : null,
             e.MaxIntensity, e.Value, e.Unit, e.OpenStart, e.OpenEnd,
             e.Valence, e.Valence is null ? null : l.T($"valence.{e.Valence}"), e.Quality, e.Weight, e.Zones,
-            freq is null ? null : Frequency(freq), e.FactIds, e.SignalKeys);
+            freq is null ? null : Frequency(freq), e.FactIds, e.SignalKeys, tier, score, e.FactIds.FirstOrDefault());
     }
 
     public FrequencyView Frequency(EventFrequency f)

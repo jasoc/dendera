@@ -96,20 +96,20 @@ public sealed class OpenMeteoAirQualityProvider(IHttpClientFactory httpFactory, 
         var level = value <= guideline ? "within" : value <= 2 * guideline ? "above" : "far-above";
         return new Signal($"air:{pollutant}", SignalKinds.AirQuality, Influence.Id, at, Math.Clamp(value / (2 * guideline), 0, 1),
             Math.Round(value, 1), "µg/m³", new Dictionary<string, string> { ["pollutant"] = pollutant, ["level"] = level },
-            $"Aria: {Lexicon.Name(pollutant)}", $"{value:0.0} µg/m³ (linea guida OMS {guideline:0})");
+            $"Air: {pollutant}", $"{value:0.0} µg/m³ (WHO {guideline:0})");
     }
 
     /// <summary>Intensity 0.5 at the "high" count, 1 at twice it.</summary>
     public static Signal PollenSignal(DateTimeOffset at, string type, double value, double high) =>
         new($"pollen:{type}", SignalKinds.Pollen, Influence.Id, at, Math.Clamp(value / (2 * high), 0, 1),
             Math.Round(value), "granuli/m³", new Dictionary<string, string> { ["type"] = type },
-            $"Pollini: {Lexicon.Name(type)}", $"{value:0} granuli/m³");
+            $"Pollen: {type}", $"{value:0} /m³");
 
     /// <summary>WHO Global Solar UV Index (2002): 11+ extreme → intensity 1.</summary>
     public static Signal UvSignal(DateTimeOffset at, double uv) =>
         new("uv", SignalKinds.Uv, Influence.Id, at, Math.Clamp(uv / 11, 0, 1), Math.Round(uv, 1), "indice",
             new Dictionary<string, string> { ["level"] = uv switch { < 3 => "low", < 6 => "moderate", < 8 => "high", < 11 => "very-high", _ => "extreme" } },
-            "Indice UV", $"UV {uv:0.0}");
+            "UV index", $"UV {uv:0.0}");
 
     private sealed class Response
     {

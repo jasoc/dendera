@@ -61,7 +61,21 @@
     "aiAgain": "Riscrivi",
     "viewBody": "Corpo",
     "viewEvents": "Eventi",
-    "viewTime": "Tempo"
+    "viewTime": "Tempo",
+    "play": "Fai scorrere il tempo",
+    "playStep": "{n} g",
+    "layers": "Strati",
+    "layer": {
+      "all": "Tutto",
+      "body": "Corpo",
+      "psyche": "Psiche",
+      "chinese": "Cinese",
+      "yoga": "Yoga",
+      "life": "Vita"
+    },
+    "upcoming": "In arrivo",
+    "week": "La settimana",
+    "weekAsk": "Scrivi la settimana con l'AI"
   },
   "timeline": {
     "fold": "Scala dell'effemeride",
@@ -184,7 +198,11 @@
     "language": "Lingua",
     "schools": "Scuole attive",
     "delete": "Elimina profilo",
-    "saved": "Profilo salvato."
+    "saved": "Profilo salvato.",
+    "notifyTitle": "Avvisi",
+    "notifyLede": "Una notifica quando sta per arrivare qualcosa di raro o di personale (funziona mentre l'app è aperta).",
+    "notifyOn": "Avvisami",
+    "notifyOff": "Non avvisarmi più"
   },
   "narrator": {
     "title": "Narratore AI",

@@ -73,6 +73,10 @@ export interface DEvent {
   frequency: Frequency | null;
   factIds: string[];
   signalKeys: string[];
+  /** Deterministic importance: 1 epoch, 2 season, 3 days, 4 detail. */
+  tier: number;
+  score: number;
+  parentFactId: string | null;
 }
 
 export interface SignalView {
@@ -149,6 +153,7 @@ export interface Moment {
   coverage: CoverageView[];
   humanDesign: HdView;
   frequenciesReady: boolean;
+  angles: { asc: number; mc: number };
 }
 
 export interface Timeline {
@@ -316,6 +321,13 @@ export interface Narration {
   headline: string;
   paragraphs: { text: string; cites: string[] }[];
   journal: string[];
+}
+
+/** An event worth knowing in the next days, with "tra N giorni". */
+export interface Upcoming {
+  event: DEvent;
+  at: string;
+  inDays: string;
 }
 
 export interface GlanceState {

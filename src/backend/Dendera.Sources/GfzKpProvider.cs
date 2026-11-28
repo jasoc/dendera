@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
+using Dendera.Core;
 using Dendera.Core.Signals;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -68,7 +69,7 @@ public sealed class GfzKpProvider(HttpClient http, IMemoryCache cache) : ISignal
             Math.Clamp((kp - 4) / 5.0, 0, 1), kp, "Kp",
             new Dictionary<string, string> { ["level"] = Level(kp), ["status"] = status },
             "Attività geomagnetica (Kp)",
-            $"Kp {kp:0.0} – {LevelLabel(kp)}");
+            $"Kp {kp:0.0} – {Lexicon.Name(Level(kp))}");
 
     private static string Level(double kp) => kp switch
     {
@@ -82,13 +83,6 @@ public sealed class GfzKpProvider(HttpClient http, IMemoryCache cache) : ISignal
         _ => "storm-g5",
     };
 
-    private static string LevelLabel(double kp) => kp switch
-    {
-        < 3 => "quieto",
-        < 4 => "instabile",
-        < 5 => "attivo",
-        _ => $"tempesta G{Math.Min(5, (int)kp - 4)}",
-    };
 
     private sealed class KpResponse
     {

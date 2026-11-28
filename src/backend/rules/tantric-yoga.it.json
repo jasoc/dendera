@@ -1,0 +1,92 @@
+{
+  "school": {
+    "tantric-yoga": {
+      "name": "Yoga tantrico",
+      "tradition": "Yoga tantrico e Hatha yoga: chakra, nadi, Kundalini; Svara yoga per i ritmi di Sole e Luna",
+      "description": "Lungo la colonna corre Sushumna, il canale centrale; intorno si intrecciano Ida, la corrente lunare, e Pingala, quella solare. Dove si incrociano stanno i chakra, i centri del corpo sottile, dalla radice (Muladhara) alla sommità del capo (Sahasrara). Di giorno prevale Pingala, di notte Ida; all'alba e al tramonto si apre Sushumna. I pianeti toccano ciascuno il suo chakra, e ogni chakra governa una regione del corpo."
+    }
+  },
+  "rule": {
+    "tantric-yoga": {
+      "nakshatra-chakra": {
+        "name": "Nakshatra della Luna → il chakra del suo signore",
+        "why": "Il pianeta che governa la stazione lunare del giorno accende il proprio chakra.",
+        "detail": "Luna in {nakshatra} (pada {pada}), signore {lord}: il suo chakra"
+      },
+      "dasha-chakra": {
+        "name": "Periodo dasha → i chakra dei suoi signori",
+        "why": "Il pianeta del periodo maggiore e quello del sotto-periodo restano in primo piano per anni e mesi.",
+        "detail": "Dasha di {lord}, sotto-periodo di {subLord}: i loro chakra in primo piano"
+      },
+      "day-pingala": {
+        "name": "Giorno → Pingala, la nadi solare",
+        "why": "Di giorno prevale la corrente solare, a destra: calore e azione.",
+        "detail": "Giorno ({detail}): prevale Pingala, la nadi solare"
+      },
+      "night-ida": {
+        "name": "Notte → Ida, la nadi lunare",
+        "why": "Di notte prevale la corrente lunare, a sinistra: freschezza e ricettività.",
+        "detail": "Notte ({detail}): prevale Ida, la nadi lunare"
+      },
+      "sandhya-sushumna": {
+        "name": "Alba e tramonto → Sushumna",
+        "why": "Nei momenti di passaggio, il sandhya, le due correnti si equilibrano e si apre il canale centrale: l'ora della meditazione.",
+        "detail": "Sandhya, l'ora di passaggio ({detail}): Ida e Pingala si equilibrano e si apre Sushumna"
+      },
+      "paksha-ida": {
+        "name": "Luna crescente → Ida",
+        "why": "Nella metà chiara del mese lunare la corrente lunare è favorita.",
+        "detail": "Metà chiara del mese lunare (tithi {tithi}): secondo lo Shiva Swarodaya la Luna crescente favorisce Ida"
+      },
+      "paksha-pingala": {
+        "name": "Luna calante → Pingala",
+        "why": "Nella metà scura del mese lunare è favorita la corrente solare.",
+        "detail": "Metà scura del mese lunare (tithi {tithi}): la Luna calante favorisce Pingala"
+      },
+      "transit-chakra": {
+        "name": "Pianeta in aspetto con un punto natale → il chakra del pianeta",
+        "why": "Il pianeta che oggi tocca un punto del tuo tema muove l'energia del chakra che governa.",
+        "detail": "{transitBody} in {aspect} con {natalPoint} natale: il pianeta tocca il suo chakra"
+      },
+      "retrograde-chakra": {
+        "name": "Pianeta retrogrado → il suo chakra, verso l'interno",
+        "why": "L'energia del chakra del pianeta si ritira come il suo moto.",
+        "detail": "{body} retrogrado: l'energia del suo chakra si ritira verso l'interno"
+      },
+      "station-chakra": {
+        "name": "Pianeta stazionario → il suo chakra, concentrato",
+        "why": "Nel punto di svolta del pianeta il suo chakra si concentra.",
+        "detail": "{body} stazionario: il suo chakra si concentra"
+      },
+      "eclipse-ajna": {
+        "name": "Eclissi → Ajna",
+        "why": "Sole e Luna sono i due occhi di Ajna, dove Ida e Pingala si uniscono: l'eclissi li oscura.",
+        "detail": "Eclissi ({label}): Sole e Luna, i luminari di Ajna, si oscurano"
+      }
+    }
+  },
+  "relation": {
+    "tantric-yoga": {
+      "region-muladhara-pelvis": "perineo, gambe, ossa",
+      "region-muladhara-feet": "perineo, gambe, ossa",
+      "region-muladhara-skeleton": "perineo, gambe, ossa",
+      "region-svadhisthana-pelvis": "bacino, reni",
+      "region-svadhisthana-kidneys": "bacino, reni",
+      "region-manipura-solar-plexus": "plesso solare, stomaco, fegato",
+      "region-manipura-stomach": "plesso solare, stomaco, fegato",
+      "region-manipura-liver": "plesso solare, stomaco, fegato",
+      "region-anahata-heart": "cuore, polmoni",
+      "region-anahata-lungs": "cuore, polmoni",
+      "region-vishuddha-throat": "gola, collo, braccia",
+      "region-vishuddha-shoulders": "gola, collo, braccia",
+      "region-ajna-brain": "fronte, occhi",
+      "region-ajna-eyes": "fronte, occhi",
+      "region-sahasrara": "sommità del capo",
+      "sushumna-rises": "Sahasrara",
+      "ida-mind-imagination": "immaginazione, Ajna",
+      "ida-mind-ajna": "immaginazione, Ajna",
+      "pingala-body-vitality": "vitalità, Ajna",
+      "pingala-body-ajna": "vitalità, Ajna"
+    }
+  }
+}

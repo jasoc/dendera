@@ -313,6 +313,10 @@ public sealed class NarratorScheduler(IServiceProvider services, TimeProvider cl
                             try { await glances.GlanceAsync(p, today.AddDays(d), p.Language, force: false, stoppingToken); }
                             catch (NarratorException ex) { log.LogInformation("Narrator skipped: {Reason}", ex.Message); break; }
                         }
+                        // The week (this one, and the next from Sunday): cached, so this calls the model once per week.
+                        var monday = GlanceService.MondayOf(today.DayOfWeek == DayOfWeek.Sunday ? today.AddDays(1) : today);
+                        try { await glances.WeekAsync(p, monday, p.Language, force: false, stoppingToken); }
+                        catch (NarratorException ex) { log.LogInformation("Narrator skipped: {Reason}", ex.Message); }
                     }
                 }
             }
@@ -347,6 +351,22 @@ public sealed class GlanceService(
         return (NarratorService.Payload(date.ToString("yyyy-MM-dd"), picked, ctx, from.AddHours(12), journal),
             picked.Select(e => e.Id).ToHashSet(), ctx, from);
     }
+
+    /// <summary>The week starting on <paramref name="monday"/>: the most telling events of the seven days.</summary>
+    public async Task<NarrationView> WeekAsync(Profile p, DateOnly monday, string lang, bool force, CancellationToken ct)
+    {
+        var ctx = factory.Create(p);
+        var offset = ctx.CurrentOffset(new DateTimeOffset(monday.ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero));
+        var from = new DateTimeOffset(monday.ToDateTime(TimeOnly.MinValue), offset);
+        var result = await timeline.ComputeAsync(ctx, from, from.AddDays(7), TimeSpan.FromHours(3), ct);
+        var views = new ViewBuilder(content.For(lang), content.Book, await frequencies.GetAsync(ctx));
+        var picked = NarratorService.Pick(result.Events.Select(views.Event));
+        var payload = NarratorService.Payload(monday.ToString("yyyy-MM-dd"), picked, ctx, from.AddDays(3), []);
+        return await narrator.NarrateAsync(p.Id, "week", monday.ToString("yyyy-MM-dd"), Locales.Resolve(lang), payload,
+            picked.Select(e => e.Id).ToHashSet(), force, ct);
+    }
+
+    public static DateOnly MondayOf(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
 
     public async Task<NarrationView> GlanceAsync(Profile p, DateOnly date, string lang, bool force, CancellationToken ct)
     {

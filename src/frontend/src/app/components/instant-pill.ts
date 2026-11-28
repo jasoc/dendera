@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { TPipe } from '../core/i18n';
 import { Store } from '../core/store';
 import { Icon } from './icon';
@@ -17,6 +17,8 @@ import { Icon } from './icon';
       <input type="date" [value]="dateValue()" (change)="setDate($any($event.target).value)" [attr.aria-label]="'home.instant' | t" />
       <input type="time" [value]="timeValue()" (change)="setTime($any($event.target).value)" [attr.aria-label]="'home.instantTime' | t" />
       <button type="button" class="step" (click)="shift(1)" [attr.aria-label]="'home.nextDay' | t"><app-icon name="chevron_right" [size]="18" /></button>
+      <button type="button" class="step" [class.playing]="playing()" (click)="toggle()" [attr.aria-label]="'home.play' | t"><app-icon [name]="playing() ? 'pause' : 'play_arrow'" [size]="18" /></button>
+      <button type="button" class="speed" (click)="stepDays.set(stepDays() === 1 ? 7 : stepDays() === 7 ? 30 : 1)">{{ 'home.playStep' | t: { n: stepDays() } }}</button>
       <span class="sep"></span>
       <button type="button" class="now" [class.on]="!store.at()" (click)="store.at.set(null)">{{ 'home.now' | t }}</button>
       @if (store.momentLoading()) { <span class="spin" aria-hidden="true"></span> }
@@ -33,6 +35,8 @@ import { Icon } from './icon';
     .step { display: inline-flex; background: transparent; border: 0; color: var(--muted); border-radius: 999px; padding: 6px; cursor: pointer; }
     .step:hover { color: var(--text); background: rgba(242, 232, 210, 0.08); }
     .sep { width: 1px; align-self: stretch; margin: 6px 4px; background: var(--line-strong); }
+    .playing { color: var(--accent); }
+    .speed { font: 11px var(--font-mono); color: var(--muted); background: transparent; border: 0; padding: 4px 6px; cursor: pointer; }
     .now { font: 600 12px var(--font-ui); color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
     .now.on { color: var(--accent-ink); background: var(--accent); }
     .spin { width: 14px; height: 14px; margin: 0 8px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
@@ -40,8 +44,24 @@ import { Icon } from './icon';
     .cover { margin: 0; display: inline-flex; gap: 6px; align-items: center; font: 12px var(--font-ui); color: var(--warn); }
   `,
 })
-export class InstantPill {
+export class InstantPill implements OnDestroy {
   protected readonly store = inject(Store);
+  /** Playback: the instant moves forward by itself, a step every ~0.7 s once the previous moment has arrived. */
+  protected readonly playing = signal(false);
+  protected readonly stepDays = signal(1);
+  private timer = 0;
+
+  protected toggle(): void {
+    this.playing.set(!this.playing());
+    clearInterval(this.timer);
+    if (this.playing()) this.timer = window.setInterval(() => {
+      if (!this.store.momentLoading()) this.store.at.set(new Date(this.store.instant().getTime() + this.stepDays() * 86400000));
+    }, 700);
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.timer);
+  }
 
   protected readonly dateValue = computed(() => {
     const d = this.store.instant();

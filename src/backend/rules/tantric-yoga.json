@@ -1,0 +1,379 @@
+{
+  "id": "tantric-yoga",
+  "version": "2.0.0",
+  "icon": "school-tantric-yoga",
+  "lineage": "tantra",
+  "parents": [
+    "vedic"
+  ],
+  "requires": [
+    "ephemeris",
+    "lunar-stations",
+    "life-times"
+  ],
+  "references": [
+    "Pūrṇānanda, Ṣaṭ-cakra-nirūpaṇa (1577): i sei chakra e il loto dai mille petali",
+    "Arthur Avalon (John Woodroffe), The Serpent Power (1919): traduzione e commento del Ṣaṭ-cakra-nirūpaṇa",
+    "Svātmārāma, Haṭha Yoga Pradīpikā (XV sec.): nadi, Kundalini, Ida lunare e Pingala solare",
+    "Śiva Svarodaya (svara yoga): il respiro nelle nadi secondo il giorno, la notte e la metà del mese lunare",
+    "David Frawley, Astrology of the Seers (1990): pianeti e chakra (sintesi moderna, non nei testi classici)"
+  ],
+  "correspondences": {
+    "saturn": [
+      "muladhara"
+    ],
+    "jupiter": [
+      "svadhisthana"
+    ],
+    "mars": [
+      "manipura"
+    ],
+    "venus": [
+      "anahata"
+    ],
+    "mercury": [
+      "vishuddha"
+    ],
+    "sun": [
+      "ajna",
+      "pingala"
+    ],
+    "moon": [
+      "ajna",
+      "ida"
+    ]
+  },
+  "relations": [
+    {
+      "id": "region-muladhara-pelvis",
+      "from": "muladhara",
+      "to": "pelvis",
+      "kind": "affects"
+    },
+    {
+      "id": "region-muladhara-feet",
+      "from": "muladhara",
+      "to": "feet",
+      "kind": "affects"
+    },
+    {
+      "id": "region-muladhara-skeleton",
+      "from": "muladhara",
+      "to": "skeleton",
+      "kind": "affects"
+    },
+    {
+      "id": "region-svadhisthana-pelvis",
+      "from": "svadhisthana",
+      "to": "pelvis",
+      "kind": "affects"
+    },
+    {
+      "id": "region-svadhisthana-kidneys",
+      "from": "svadhisthana",
+      "to": "kidneys",
+      "kind": "affects"
+    },
+    {
+      "id": "region-manipura-solar-plexus",
+      "from": "manipura",
+      "to": "solar-plexus",
+      "kind": "affects"
+    },
+    {
+      "id": "region-manipura-stomach",
+      "from": "manipura",
+      "to": "stomach",
+      "kind": "affects"
+    },
+    {
+      "id": "region-manipura-liver",
+      "from": "manipura",
+      "to": "liver",
+      "kind": "affects"
+    },
+    {
+      "id": "region-anahata-heart",
+      "from": "anahata",
+      "to": "heart",
+      "kind": "affects"
+    },
+    {
+      "id": "region-anahata-lungs",
+      "from": "anahata",
+      "to": "lungs",
+      "kind": "affects"
+    },
+    {
+      "id": "region-vishuddha-throat",
+      "from": "vishuddha",
+      "to": "throat",
+      "kind": "affects"
+    },
+    {
+      "id": "region-vishuddha-shoulders",
+      "from": "vishuddha",
+      "to": "shoulders",
+      "kind": "affects"
+    },
+    {
+      "id": "region-ajna-brain",
+      "from": "ajna",
+      "to": "brain",
+      "kind": "affects"
+    },
+    {
+      "id": "region-ajna-eyes",
+      "from": "ajna",
+      "to": "eyes",
+      "kind": "affects"
+    },
+    {
+      "id": "region-sahasrara",
+      "from": "sahasrara",
+      "to": "brain",
+      "kind": "affects"
+    },
+    {
+      "id": "sushumna-rises",
+      "from": "sushumna",
+      "to": "sahasrara",
+      "kind": "affects"
+    },
+    {
+      "id": "ida-mind-imagination",
+      "from": "ida",
+      "to": "imagination",
+      "kind": "affects"
+    },
+    {
+      "id": "ida-mind-ajna",
+      "from": "ida",
+      "to": "ajna",
+      "kind": "affects"
+    },
+    {
+      "id": "pingala-body-vitality",
+      "from": "pingala",
+      "to": "vitality",
+      "kind": "affects"
+    },
+    {
+      "id": "pingala-body-ajna",
+      "from": "pingala",
+      "to": "ajna",
+      "kind": "affects"
+    }
+  ],
+  "rules": [
+    {
+      "id": "nakshatra-chakra",
+      "reads": {
+        "kind": "nakshatra"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.25,
+        "zonesFrom": [
+          "lord"
+        ]
+      },
+      "source": "Parashara (signori dei nakshatra); David Frawley, pianeti e chakra (sintesi moderna)"
+    },
+    {
+      "id": "dasha-chakra",
+      "reads": {
+        "kind": "dasha"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3,
+        "zonesFrom": [
+          "lord",
+          "subLord"
+        ]
+      },
+      "source": "Parashara, BPHS (dasha); Frawley (chakra)"
+    },
+    {
+      "id": "day-pingala",
+      "reads": {
+        "kind": "day-phase",
+        "tags": {
+          "light": [
+            "day"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "pingala"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.5
+      },
+      "source": "Shiva Swarodaya"
+    },
+    {
+      "id": "night-ida",
+      "reads": {
+        "kind": "day-phase",
+        "tags": {
+          "light": [
+            "night"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "ida"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.5
+      },
+      "source": "Shiva Swarodaya"
+    },
+    {
+      "id": "sandhya-sushumna",
+      "reads": {
+        "kind": "day-phase",
+        "tags": {
+          "light": [
+            "twilight"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "sushumna"
+        ],
+        "valence": "support",
+        "quality": "fusion",
+        "weight": 0.8
+      },
+      "source": "Shiva Swarodaya; Ṣaṭ-cakra-nirūpaṇa"
+    },
+    {
+      "id": "paksha-ida",
+      "reads": {
+        "kind": "lunar-phase",
+        "tags": {
+          "paksha": [
+            "shukla"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "ida"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Shiva Swarodaya"
+    },
+    {
+      "id": "paksha-pingala",
+      "reads": {
+        "kind": "lunar-phase",
+        "tags": {
+          "paksha": [
+            "krishna"
+          ]
+        }
+      },
+      "lands": {
+        "zones": [
+          "pingala"
+        ],
+        "valence": "mixed",
+        "quality": "sensitivity",
+        "weight": 0.3
+      },
+      "source": "Shiva Swarodaya"
+    },
+    {
+      "id": "transit-chakra",
+      "reads": {
+        "kind": "transit-aspect"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "neutral",
+        "quality": "sensitivity",
+        "weight": 0.6,
+        "zonesFrom": [
+          "transitBody"
+        ],
+        "weightByTag": {
+          "transitBody": {
+            "saturn": 1.0,
+            "jupiter": 0.8,
+            "mars": 0.8,
+            "venus": 0.6,
+            "mercury": 0.6,
+            "sun": 0.7,
+            "moon": 0.4,
+            "*": 0
+          }
+        }
+      },
+      "source": "David Frawley, Astrology of the Seers (sintesi moderna di Jyotish e Tantra)"
+    },
+    {
+      "id": "retrograde-chakra",
+      "reads": {
+        "kind": "retrograde"
+      },
+      "lands": {
+        "zones": [],
+        "valence": "fluid",
+        "quality": "inward",
+        "weight": 0.4,
+        "zonesFrom": [
+          "body"
+        ]
+      },
+      "source": "Frawley (sintesi moderna)"
+    },
+    {
+      "id": "station-chakra",
+      "reads": {
+        "kind": "station",
+        "minIntensity": 0.2
+      },
+      "lands": {
+        "zones": [],
+        "valence": "tension",
+        "quality": "pressure",
+        "weight": 0.6,
+        "zonesFrom": [
+          "body"
+        ]
+      },
+      "source": "Frawley (sintesi moderna)"
+    },
+    {
+      "id": "eclipse-ajna",
+      "reads": {
+        "kind": "eclipse"
+      },
+      "lands": {
+        "zones": [
+          "ajna"
+        ],
+        "valence": "tension",
+        "quality": "tension",
+        "weight": 0.6
+      },
+      "source": "Ṣaṭ-cakra-nirūpaṇa (Ajna, Sole e Luna)"
+    }
+  ]
+}

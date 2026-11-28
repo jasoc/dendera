@@ -42,6 +42,8 @@ export class BodySky implements OnDestroy {
   readonly selectedEvent = input<DEvent | null>(null);
   readonly selectedNode = input<string | null>(null);
   readonly relations = input<Relation[]>([]);
+  /** Which layers of nodes to show (null = all): a group of `BodyNode.layer` ids. */
+  readonly layers = input<string[] | null>(null);
   readonly nodePick = output<string>();
 
   private readonly store = inject(Store);
@@ -76,6 +78,7 @@ export class BodySky implements OnDestroy {
       const ev = this.selectedEvent();
       const node = this.selectedNode();
       this.relations();
+      this.layers();
       if (this.renderer) this.rebuild(m, ev, node);
     });
   }
@@ -183,14 +186,20 @@ export class BodySky implements OnDestroy {
     this.beams = [];
     this.mist = undefined;
     this.aurora = undefined;
+    this.asc = m?.angles?.asc ?? 180;
     this.drawZodiac();
+    if (m) this.drawHorizon(m);
     if (m) {
       this.drawSky(m, ev);
       this.drawEnvironment(m);
       this.drawGates(m);
     }
     this.drawLights(m, ev, node);
-    if (ev && m) this.drawBeams(m, ev);
+    if (ev && m) this.drawBeams(m, ev, true);
+    else if (m && !node) {
+      // Nothing selected: a faint thread from each planet to the nodes of the strongest active readings.
+      for (const r of m.events.filter((e) => e.family === 'reading').sort((a, b) => b.weight - a.weight).slice(0, 12)) this.drawBeams(m, r, false);
+    }
     if (node) this.drawRelations(node);
   }
 
@@ -204,14 +213,18 @@ export class BodySky implements OnDestroy {
     }
   }
 
-  /** Ring of the zodiac: radius R, tilted, Aries at angle 0, counter-clockwise like a chart. */
+  /**
+   * The sky as a chart wheel standing behind the body: the current Ascendant on the left (east), the Midheaven on top,
+   * longitude growing counter-clockwise. The upper half is the sky above the horizon, the lower half below it.
+   */
   private readonly R = 1.65;
-  private at(lon: number, r = this.R, y = 0): THREE.Vector3 {
-    const a = (-lon * Math.PI) / 180;
-    const v = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-    v.applyEuler(new THREE.Euler(0.3, 0, 0.05));
-    v.y += 1.0;
-    return v;
+  private asc = 180;
+  private at(lon: number, r = this.R, z = 0): THREE.Vector3 {
+    const a = Math.PI + ((lon - this.asc) * Math.PI) / 180;
+    return new THREE.Vector3(Math.cos(a) * r, 1.0 + Math.sin(a) * r, -0.35 + z);
+  }
+  private above(lon: number): boolean {
+    return Math.sin(Math.PI + ((lon - this.asc) * Math.PI) / 180) > 0;
   }
 
   private drawZodiac(): void {
@@ -239,7 +252,7 @@ export class BodySky implements OnDestroy {
     const phase = m.signals.find((s) => s.kind === 'lunar-phase')?.value ?? 0;
     for (const b of m.sky) {
       const color = PLANET_COLORS[b.id] ?? '#ffffff';
-      const on = involved.size === 0 || involved.has(b.id);
+      const on = (involved.size === 0 || involved.has(b.id)) && (involved.has(b.id) || this.above(b.longitude));
       const pos = this.at(b.longitude);
       const tex = b.id === 'moon' ? this.moonTexture(phase) : this.glow;
       const glowS = this.sprite(tex, b.id === 'moon' ? '#ffffff' : color, b.id === 'sun' ? 0.26 : b.id === 'moon' ? 0.2 : 0.13, on ? 1 : 0.35);
@@ -302,7 +315,9 @@ export class BodySky implements OnDestroy {
   private drawLights(m: Moment | null, ev: DEvent | null, node: string | null): void {
     const lights = new Map((m?.lights ?? []).map((l) => [l.node, l] as const));
     const evZones = new Set(ev?.zones ?? []);
+    const layers = this.layers();
     for (const [id, s] of this.nodeSprites) {
+      s.visible = !layers || layers.includes(this.store.node(id)?.layer ?? '');
       const l = lights.get(id);
       const focus = evZones.size > 0 ? evZones.has(id) : true;
       const color = evZones.has(id) && ev?.valence ? VALENCE_COLORS[ev.valence] : l ? VALENCE_COLORS[l.valence] : '#e8d9b5';
@@ -314,7 +329,24 @@ export class BodySky implements OnDestroy {
     }
   }
 
-  private drawBeams(m: Moment, ev: DEvent): void {
+  /** The horizon (a line through the body's middle) and the four angles. */
+  private drawHorizon(m: Moment): void {
+    const line = (a: THREE.Vector3, b: THREE.Vector3, color: string, opacity: number) =>
+      this.skyRing.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+    line(this.at(m.angles.asc, this.R * 1.25), this.at(m.angles.asc + 180, this.R * 1.25), '#d4b066', 0.55);
+    line(this.at(m.angles.mc, this.R * 1.2), this.at(m.angles.mc + 180, this.R * 1.2), '#d4b066', 0.2);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(this.R * 2.5, this.R * 1.25),
+      new THREE.MeshBasicMaterial({ color: '#0a0b0f', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
+    ground.position.set(0, 1.0 - this.R * 0.625, -0.36);
+    this.skyRing.add(ground);
+    for (const [label, lon] of [['ASC', m.angles.asc], ['DSC', m.angles.asc + 180], ['MC', m.angles.mc], ['IC', m.angles.mc + 180]] as const) {
+      const t = this.sprite(this.textTexture(label, '#d4b066'), '#ffffff', 0.12, 0.9);
+      t.position.copy(this.at(lon, this.R * 1.32));
+      this.skyRing.add(t);
+    }
+  }
+
+  private drawBeams(m: Moment, ev: DEvent, strong: boolean): void {
     const bodies = Object.entries(ev.subjects).filter(([k]) => /^(body|transitBody|bodyA|bodyB)$/.test(k)).flatMap(([, v]) => v.split(','));
     const color = ev.valence ? VALENCE_COLORS[ev.valence] : '#d4b066';
     const targets = ev.zones.filter((z) => ANCHORS[z]).slice(0, 5);
@@ -330,7 +362,8 @@ export class BodySky implements OnDestroy {
         mid.y += 0.4;
         const curve = new THREE.QuadraticBezierCurve3(from, mid, to);
         this.dynamic.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(40)),
-          new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })));
+          new THREE.LineBasicMaterial({ color, transparent: true, opacity: strong ? 0.5 : 0.12 + 0.2 * Math.min(1, ev.weight), blending: THREE.AdditiveBlending, depthWrite: false })));
+        if (!strong) return;
         const spark = this.sprite(this.glow, color, 0.07, 1);
         this.dynamic.add(spark);
         this.beams.push({ curve, spark, off: k * 0.21 });

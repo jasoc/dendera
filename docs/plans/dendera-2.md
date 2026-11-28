@@ -250,11 +250,23 @@ rewritten (no v2 prefix: nobody used v1), migrations restarted from `Initial`; f
 legacy removed (zone rarity, quantile tables, calibration ritual and fixtures, Adesso, insights). Tests on the real
 sky: the December 2026 stations and their once-in-a-life cluster, Paride's Mercury, Pluto and Uranus passes.
 
-Left:
-- Providers still compose their own Italian `Detail` strings (the label goes through `signal.<kind>` templates;
-  the instant detail does not yet).
-- Weather events have no frequency (the life scan covers computed influences only; the climate fixtures were dropped).
-- The eight parked schools (`rules/parked/`, v1 format) to port: TCM first for organs and emotions.
-- The 3D body is the plain scaffold (`components/body-sky.ts`); the professional figure replaces it behind the same
-  inputs.
-- No browser test was run on this pass; the API endpoints the UI calls were exercised with real data.
+Done after (2026-11-28): timeline as a trend viewer (one calendar year loaded at a time, reorderable and collapsible
+blocks, right-drag to zoom, double click, graphical ephemeris with planet drawings, retrograde halos, transit rings,
+the Sun's sign band, a reading guide); the global date picker with time playback; the 3D wheel turned to the current
+Ascendant with the horizon, faint planet → node threads for the strongest readings, a layer selector; "In arrivo"
+(`/upcoming`, browser notifications while the app is open) and the weekly summary (`/week`, prompt `week.md`); TCM
+and tantric yoga ported to v2 (their v1 "node" second-pass rules became node relations); providers' details made
+language-neutral; a climate table (the last 10 years of Open-Meteo and GFZ at the person's place) gives weather and
+storm events a frequency; per-pass tags in the engine (each retrograde keeps its own sign); the Docker image builds and
+answers.
+
+Open points (decided to do later):
+- **Evening journal reminder** as a real push notification, and a "Chi ti descrive meglio" page (schools ranked on the
+  person's journal, in plain sentences).
+- **Real Web Push** (VAPID, a service-worker push handler, subscriptions in the DB): today notifications only fire while
+  the app is open.
+- **Several profiles on the same sky** (friends/couple mode: "oggi pesa su entrambi").
+- **The 3D's aesthetic pass**: a professional figure and sky behind the same `BodyView` inputs.
+- **The other parked schools** (ayurveda, galenic medicine, jyotish, kabbalah, Steiner) in the v2 format.
+- TCM's rich v1 extras (natal amplification, saturation, the five-element table) were not carried over: the engine
+  has no second pass; the Sheng/Ke cycles live on only as relations.

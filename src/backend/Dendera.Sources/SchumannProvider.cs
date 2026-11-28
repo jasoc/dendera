@@ -76,7 +76,7 @@ public sealed class SchumannProvider(HttpClient http, IMemoryCache cache) : ISig
                 "schumann", SignalKinds.Schumann, Influence.Id, at, Math.Clamp(score / 100.0, 0, 1), score, "indice",
                 tags,
                 "Risonanza di Schumann (indice derivato)",
-                $"indice {score:0}/100 (scala relativa Tomsk, dato derivato)"));
+                $"{score:0}/100 (Tomsk relative scale, derived)"));
         }
         return signals;
     }

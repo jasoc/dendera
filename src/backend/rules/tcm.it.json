@@ -1,0 +1,150 @@
+{
+  "school": {
+    "tcm": {
+      "name": "Medicina tradizionale cinese",
+      "tradition": "Medicina classica cinese: zang-fu e meridiani, cinque elementi, sette emozioni, cinque Shen, sei eccessi",
+      "description": "Il corpo è fatto di funzioni, non di pezzi: dodici organi zang-fu legati dai meridiani, ciascuno con il suo elemento, la sua emozione e il suo spirito. Ogni stagione e ogni ora mettono in primo piano un organo; il clima esterno (Vento, Freddo, Calore, Calore estivo, Umidità, Secchezza) entra dagli organi più esposti. Un organo sollecitato muove l'emozione e lo Shen che ospita, i suoi organi di senso e i suoi tessuti, e attraverso i cicli Sheng e Ke nutre o sottomette gli altri."
+    }
+  },
+  "rule": {
+    "tcm": {
+      "day-stem": {
+        "name": "Tronco celeste del giorno → il meridiano del suo organo",
+        "why": "Nel calendario sessagesimale ogni giorno ha un tronco celeste; il metodo Najia associa ogni tronco a un organo, il cui meridiano quel giorno è «aperto».",
+        "detail": "Giorno {dayStem} ({dayBranch}): il tronco del giorno apre il meridiano del suo organo"
+      },
+      "season-wood": {
+        "name": "Stagione del Legno (primavera) → Fegato e Vescica biliare",
+        "why": "Dal termine solare corrente: la stagione del Legno mette in primo piano gli organi del suo elemento.",
+        "detail": "Stagione del Legno ({term}): Fegato e Vescica biliare in primo piano"
+      },
+      "season-fire": {
+        "name": "Stagione del Fuoco (estate) → Cuore, Intestino tenue, Pericardio e Triplice riscaldatore",
+        "why": "Dal termine solare corrente: la stagione del Fuoco mette in primo piano gli organi del suo elemento.",
+        "detail": "Stagione del Fuoco ({term}): Cuore, Intestino tenue, Pericardio e Triplice riscaldatore"
+      },
+      "season-earth": {
+        "name": "Stagione del Terra (tarda estate) → Milza e Stomaco",
+        "why": "Dal termine solare corrente: la stagione del Terra mette in primo piano gli organi del suo elemento.",
+        "detail": "Tarda estate, stagione della Terra ({term}): Milza-Pancreas e Stomaco"
+      },
+      "season-metal": {
+        "name": "Stagione del Metallo (autunno) → Polmone e Intestino crasso",
+        "why": "Dal termine solare corrente: la stagione del Metallo mette in primo piano gli organi del suo elemento.",
+        "detail": "Stagione del Metallo ({term}): Polmone e Intestino crasso"
+      },
+      "season-water": {
+        "name": "Stagione del Acqua (inverno) → Rene e Vescica",
+        "why": "Dal termine solare corrente: la stagione del Acqua mette in primo piano gli organi del suo elemento.",
+        "detail": "Stagione dell'Acqua ({term}): Rene e Vescica"
+      },
+      "season-yang": {
+        "name": "Primavera ed estate → lo Yang cresce",
+        "why": "Nella metà calda dell'anno lo Yang si espande.",
+        "detail": "{term}: la stagione fa crescere lo Yang (primavera ed estate)"
+      },
+      "season-yin": {
+        "name": "Autunno e inverno → lo Yin cresce",
+        "why": "Nella metà fredda dell'anno lo Yin si raccoglie.",
+        "detail": "{term}: la stagione fa crescere lo Yin (autunno e inverno)"
+      },
+      "day-yang": {
+        "name": "Giorno → Yang",
+        "why": "Il giorno è il tempo dello Yang: luce, calore, movimento. Le funzioni attive del corpo sono in primo piano, come il sole sopra l'orizzonte (Suwen, cap. 3).",
+        "detail": "Giorno ({detail}): è il tempo dello Yang"
+      },
+      "night-yin": {
+        "name": "Notte → Yin",
+        "why": "La notte è il tempo dello Yin: buio, quiete, nutrimento. Il corpo si raccoglie e ricostruisce, e lo Yang rientra all'interno come il sole sotto la terra (Suwen, cap. 3).",
+        "detail": "Notte ({detail}): è il tempo dello Yin"
+      },
+      "organ-clock": {
+        "name": "Ora solare → l'organo nelle sue due ore di massimo flusso",
+        "why": "Il Qi percorre i dodici meridiani in ventiquattro ore: ogni organo ha due ore di pieno.",
+        "detail": "Ore di massimo flusso del meridiano di {organ} ({detail})"
+      },
+      "excess-wind": {
+        "name": "Vento → Fegato, testa, tendini, pelle",
+        "why": "Il Vento, «capo delle cento malattie», entra dalla pelle e sale in alto.",
+        "detail": "Eccesso di Vento ({detail}): «capo delle cento malattie», entra dalla pelle, sale alla testa, scuote il Fegato e i tendini"
+      },
+      "excess-cold": {
+        "name": "Freddo → Rene, Vescica, tendini, ossa",
+        "why": "Il Freddo contrae e ristagna, e ferisce l'organo dell'inverno.",
+        "detail": "Eccesso di Freddo ({detail}): contrae tendini e articolazioni, pesa sul Rene"
+      },
+      "cold-injures-yang": {
+        "name": "Freddo → consuma lo Yang",
+        "why": "Il Freddo è un eccesso Yin: contrae, rallenta e consuma il calore vitale. Colpisce per primo lo Yang, il fuoco che muove e scalda il corpo (Suwen, cap. 5).",
+        "detail": "Il Freddo ({detail}) consuma lo Yang"
+      },
+      "excess-heat": {
+        "name": "Calore → Cuore, Shen",
+        "why": "Il Calore agita il Cuore e la mente che vi abita.",
+        "detail": "Eccesso di Calore ({detail}): agita il Cuore e lo Shen"
+      },
+      "heat-injures-yin": {
+        "name": "Calore → consuma Yin e Liquidi",
+        "why": "Il Calore è un eccesso Yang: agita e asciuga. Consuma lo Yin e i Liquidi, le acque che raffreddano e nutrono il corpo (Suwen, cap. 5).",
+        "detail": "Il Calore ({detail}) consuma lo Yin e i Liquidi"
+      },
+      "excess-summer-heat": {
+        "name": "Afa (calore estivo) → Cuore, Milza, Qi, Liquidi",
+        "why": "Il calore umido dell'estate disperde il Qi e appesantisce la Milza.",
+        "detail": "Calore estivo, shu ({detail}): disperde il Qi e i Liquidi, appesantisce la Milza"
+      },
+      "excess-damp": {
+        "name": "Umidità → Milza, Stomaco, muscoli",
+        "why": "L'Umidità è pesante e ristagna: ferisce l'organo della Terra.",
+        "detail": "Eccesso di Umidità ({detail}): appesantisce Milza e Stomaco, ristagna nei muscoli"
+      },
+      "excess-dryness": {
+        "name": "Secchezza → Polmone, naso, pelle",
+        "why": "La Secchezza ferisce il Polmone, organo dell'autunno, e asciuga i Liquidi.",
+        "detail": "Eccesso di Secchezza ({detail}): ferisce il Polmone, il naso e la pelle, asciuga i Liquidi"
+      }
+    }
+  },
+  "relation": {
+    "tcm": {
+      "emotion-anger": "Collera",
+      "emotion-joy": "Gioia",
+      "emotion-fright-heart": "Spavento",
+      "emotion-pensiveness": "Rimuginio",
+      "emotion-grief": "Tristezza",
+      "emotion-worry": "Preoccupazione",
+      "emotion-fear": "Paura",
+      "emotion-fright-kidney": "Spavento",
+      "spirit-shen": "Shen",
+      "spirit-hun": "Hun",
+      "spirit-po": "Po",
+      "spirit-yi": "Yi",
+      "spirit-zhi": "Zhi",
+      "opens-liver-eyes": "occhi, tendini",
+      "opens-liver-sinews": "occhi, tendini",
+      "opens-heart-mouth": "lingua, vasi",
+      "opens-heart-circulation": "lingua, vasi",
+      "opens-spleen-mouth": "bocca, muscoli",
+      "opens-spleen-muscles": "bocca, muscoli",
+      "opens-lung-nose": "naso, pelle",
+      "opens-lung-skin": "naso, pelle",
+      "opens-kidney-ears": "orecchie, ossa",
+      "opens-kidney-skeleton": "orecchie, ossa",
+      "substance-qi-lung": "Qi",
+      "substance-qi-spleen": "Qi",
+      "substance-xue-heart": "Sangue",
+      "substance-xue-liver": "Sangue",
+      "substance-jing": "Jing",
+      "sheng-liver": "Cuore (ciclo Sheng)",
+      "sheng-heart": "Milza (ciclo Sheng)",
+      "sheng-spleen": "Polmone (ciclo Sheng)",
+      "sheng-lung": "Rene (ciclo Sheng)",
+      "sheng-kidney": "Fegato (ciclo Sheng)",
+      "ke-liver": "Milza (ciclo Ke)",
+      "ke-heart": "Polmone (ciclo Ke)",
+      "ke-spleen": "Rene (ciclo Ke)",
+      "ke-lung": "Fegato (ciclo Ke)",
+      "ke-kidney": "Cuore (ciclo Ke)"
+    }
+  }
+}
