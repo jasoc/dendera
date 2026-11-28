@@ -4,7 +4,8 @@ Status: **proposed** (2026-11-28), nothing built. Read `CLAUDE.md` first. Answer
 House rules are unchanged: every string through i18n, Core pure, every step ends with `dotnet test` and `npm run build`
 green, legacy code is deleted.
 
-Before starting: the working tree holds ~40 uncommitted files. Paride should commit them, so this plan starts clean.
+**To build it, open `docs/plans/dendera-3/00-read-first.md`**: one detailed file per step (data, signatures, algorithms, tests,
+acceptance). This file is the what and the why; where they differ, the step file wins.
 
 ## 0. What the code does today (checked on the local DB, read-only)
 
@@ -41,7 +42,6 @@ Everything below compares events computed at different moments, so identity cann
 - Core `EventMatch`: two events are the same when rule and subject are equal **and** their spans overlap (or are closer
   than the rule's `mergeGapDays`). Pure, tested.
 - `SnapshotAsync` uses it: an overlapping prediction keeps its first `CreatedAt` and only gets new edges.
-  One migration step merges the existing duplicates.
 - **Stories**: new table `Stories` (id, profile, body, start, end). A computed theme is matched to a stored story with the
   same moving body and an overlapping span; otherwise a new id is minted. Cards hang on that id and survive.
 - **True spans and real links** (found in §11): readings get their fact by shared signals, and `/moment` and the daily
@@ -54,13 +54,13 @@ Everything below compares events computed at different moments, so identity cann
 
 ```
 Narration         Id · ProfileId · Kind · Subject · Language            (unique on the last four; the "document")
-NarrationVersion  Id (public, ULID) · NarrationId · Number · CreatedAt · Model · PromptVersion
+NarrationVersion  Id (public, UUID v7) · NarrationId · Number · CreatedAt · Model · PromptVersion
                   Trigger (first | refresh | manual)  · Json (the text)
                   InputsJson (the events it was told: rule, subjects, title, start, end, peaks, tier)
                   ContextJson (schools, birth fingerprint)
 ```
 
-Versions are never updated. Existing rows become version 1 without inputs: their freshness is "unknown", not stale.
+Versions are never updated.
 Retention deletes old versions but always keeps the latest one.
 
 ### When a text is out of date
@@ -142,12 +142,11 @@ Also fixed: `GET /week` picks Monday from UTC instead of the person's time zone.
 
 A text box (several entries a day, time optional), dictation by the phone's keyboard. The text is **always saved first**;
 the reading by the LLM follows and may fail without losing anything. Without a narrator the parameters can be tapped by
-hand. The first use asks consent: the entry is sent to the configured endpoint. The 1–5 dots disappear; old days keep
-their values as observations.
+hand. The first use asks consent: the entry is sent to the configured endpoint. The 1–5 dots disappear.
 
 ### Parameters
 
-A **fixed vocabulary** (`journal/parameters.json` + `it` texts, about 70), because free words cannot be counted: sleep
+A **fixed vocabulary** (`journal/parameters.json` + `it` texts, about 80), because free words cannot be counted: sleep
 (duration, latency, awakenings, dreams), energy, mood (joy, sadness, anger, anxiety, calm), mind (focus, confusion,
 drive), pains by place, digestion, skin, breath, heart, cycle, desire, relations, work; and **confounders** (alcohol,
 coffee, training, travel, illness, medicines). Each has a scale (present/absent, 0–4, minutes, count), a body node, a
@@ -415,6 +414,12 @@ it and lights the same planet, nodes and ribbons in the 3D. Not a Sankey: that w
 On a phone: the tree only. A group opens as its own page (`/eventi?vista=chi&gruppo=saturno`), so there is never more than
 one level of indentation.
 
+## 12. Mock data (asked by Paride)
+
+The local DB is a test DB. A development-only endpoint fills about 500 days of journal with planted effects, plus versions of every glance
+level and past suggestions, so every screen that waits for data can be judged. No model call, everything marked `mock`,
+removable in one click, real pages never touched. Details: `dendera-3/03-journal.md` E, `06` D, `09` D.
+
 ## Order
 
 | Step | What | Why here |
@@ -430,6 +435,8 @@ one level of indentation.
 | 9 | §6 correspondences, record page, Dal diario; §5 calendar page finished | by then there is something to count |
 
 Steps 2–9 each end with a screenshot check by Paride, **phone and desktop**.
+
+**Database**: rebuilt from zero by Paride, migrations flattened into one `Initial` (steps 1 and 3). No data migration.
 
 ## Defaults taken (change them before the step)
 
