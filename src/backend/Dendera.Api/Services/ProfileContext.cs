@@ -11,7 +11,7 @@ public sealed record ProfileContext(Profile Profile, NatalChart Natal, IReadOnly
 
     /// <summary>Identity of what a frequency scan depends on: the birth, the current place and the rules.</summary>
     public string ScanKey => string.Join('|', Profile.BirthUtc.UtcTicks, Profile.BirthLatitude, Profile.BirthLongitude,
-        Math.Round(Profile.CurrentLatitude, 2), Math.Round(Profile.CurrentLongitude, 2), Profile.HouseSystem,
+        Math.Round(Profile.CurrentLatitude, 2), Math.Round(Profile.CurrentLongitude, 2), Profile.HouseSystem, Profile.Sex,
         string.Join(',', Schools.Select(s => $"{s.Id}@{s.Version}")));
 }
 
@@ -22,7 +22,7 @@ public sealed class ProfileContextFactory(IEphemeris ephemeris, ContentStore con
     {
         var system = Enum.TryParse<HouseSystem>(profile.HouseSystem, true, out var hs) ? hs : HouseSystem.Placidus;
         var natal = ChartCalculator.Compute(ephemeris,
-            new BirthData(profile.BirthUtc, profile.BirthLatitude, profile.BirthLongitude), system);
+            new BirthData(profile.BirthUtc, profile.BirthLatitude, profile.BirthLongitude, profile.Sex), system);
         var ids = content.Book.Normalize(schools ?? profile.SchoolIds);
         var active = ids.Select(id => content.Book.School(id)!).ToList();
         return new ProfileContext(profile, natal, active, content.Book.RulesFor(ids));

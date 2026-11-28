@@ -1,3 +1,5 @@
+import type { Sex } from './figures';
+
 /** API contracts of /api/v2 (Dendera.Api/Endpoints/Views.cs, Dtos.cs). Texts arrive localized. */
 
 export interface Profile {
@@ -18,6 +20,8 @@ export interface Profile {
   houseSystem: string;
   schools: string[];
   language: string;
+  /** Sex at birth; null only on profiles older than the field (the app asks for it). */
+  sex: Sex | null;
 }
 
 export type ProfileInput = Omit<Profile, 'id' | 'birthUtc'>;

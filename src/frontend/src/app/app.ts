@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, inject, viewChild } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, effect, inject, isDevMode, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { Icon } from './components/icon';
 import { InstantPill } from './components/instant-pill';
 import { TPipe } from './core/i18n';
@@ -26,6 +27,7 @@ import { Store } from './core/store';
             <app-icon [name]="n.icon" [size]="19" /><span class="label">{{ n.key | t }}</span>
           </a>
         }
+        @if (debug) { <a routerLink="/debug/icone" routerLinkActive="active"><app-icon name="edit_note" [size]="19" /><span class="label">{{ 'nav.debug' | t }}</span></a> }
       </nav>
       <div class="instant-slot"><app-instant /></div>
       <a routerLink="/profilo" routerLinkActive="active" class="who">
@@ -53,6 +55,8 @@ import { Store } from './core/store';
 })
 export class App {
   protected readonly store = inject(Store);
+  /** The debug pages exist only in development (`app.routes.ts`). */
+  protected readonly debug = isDevMode();
   protected readonly nav = [
     { path: '/', key: 'nav.home', icon: 'accessibility_new' },
     { path: '/osservatorio', key: 'nav.observatory', icon: 'satellite_alt' },
@@ -61,7 +65,15 @@ export class App {
   ];
   private readonly topbar = viewChild<ElementRef<HTMLElement>>('topbar');
 
+  private readonly router = inject(Router);
+  private readonly navigation = toSignal(this.router.events);
+
   constructor() {
+    // The sex at birth is required: a profile without it is sent to its page first.
+    effect(() => {
+      const p = this.store.profile();
+      if (this.navigation() instanceof NavigationEnd && p && !p.sex && this.router.url !== '/profilo') void this.router.navigateByUrl('/profilo');
+    });
     afterNextRender(() => {
       const bar = this.topbar()?.nativeElement;
       if (!bar) return;

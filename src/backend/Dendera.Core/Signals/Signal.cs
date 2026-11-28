@@ -43,6 +43,7 @@ public static class SignalKinds
     public const string LunarMansion = "lunar-mansion";
     public const string Nakshatra = "nakshatra";
     public const string Septennial = "septennial";
+    public const string JingCycle = "jing-cycle";
     public const string Profection = "profection";
     public const string Dasha = "dasha";
     public const string Ganzhi = "ganzhi";

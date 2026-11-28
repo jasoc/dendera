@@ -82,6 +82,7 @@
     "nakshatra": "Nakshatra {nakshatra}",
     "sidereal-placement": "{body} siderale in {sign}",
     "septennial": "{septennial}° settennio",
+    "jing-cycle": "Ciclo del Jing dai {age} anni",
     "profection": "Profezione: casa {house}",
     "dasha": "Dasha {lord}–{subLord}",
     "decumbiture-moon": "Luna della decumbitura",
@@ -108,6 +109,7 @@
     "unknownTimeZone": "Fuso orario sconosciuto: {tz}"
   },
   "validation": {
+    "sex": "Indica il sesso biologico.",
     "name": "Serve un nome.",
     "birthPlace": "Il luogo di nascita non è valido.",
     "currentPlace": "Il luogo in cui vivi non è valido.",

@@ -68,6 +68,36 @@
         "why": "Il Vento, «capo delle cento malattie», entra dalla pelle e sale in alto.",
         "detail": "Eccesso di Vento ({detail}): «capo delle cento malattie», entra dalla pelle, sale alla testa, scuote il Fegato e i tendini"
       },
+      "essence-rises": {
+        "name": "Essenza che sale → Rene, ossa, forza",
+        "why": "Il Rene è la radice: finché l'essenza cresce nutre denti, capelli e ossa, e il corpo si ripara in fretta. Il Suwen la fa salire per gradini fino al pieno: ventotto anni per la donna, trentadue per l'uomo.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
+      "yangming-declines": {
+        "name": "Yangming che cala → Stomaco, Intestino, pelle",
+        "why": "Non si cala tutti dallo stesso punto. Nella donna, dai trentacinque anni, il Suwen fa cedere per primo lo Yangming, il canale di Stomaco e Intestino crasso che sale al volto: lì il tempo si vede prima. Non è una malattia, è dove conviene mettere cura.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
+      "kidney-declines": {
+        "name": "Qi del Rene che cala → capelli, denti, ossa",
+        "why": "Nell'uomo il tempo comincia dalla radice: a quarant'anni, dice il Suwen, il Qi del Rene si indebolisce, e con lui i capelli e i denti che nutre. Il Rene governa le ossa e conserva l'essenza: va risparmiato.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
+      "yang-declines": {
+        "name": "Yang che cala in alto → testa, calore",
+        "why": "Dai quarantotto anni dell'uomo il Suwen vede esaurirsi lo Yang nella parte alta: il viso si segna e i capelli imbiancano. È il fuoco che sale meno fino alla testa, perché la radice che lo alimenta si è già ristretta.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
+      "liver-declines": {
+        "name": "Qi del Fegato che cala → tendini",
+        "why": "Dai cinquantasei anni dell'uomo, dice il Suwen, il Qi del Fegato si indebolisce e i tendini non si muovono più bene. Il Fegato nasce dal Rene, il Legno dall'Acqua: quando la sorgente cala, si asciuga anche ciò che ne beve.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
+      "essence-declines": {
+        "name": "Essenza che si ritira → Rene, Jing",
+        "why": "A quarantanove anni per la donna e a sessantaquattro per l'uomo il Suwen fa esaurire il Tiangui, l'acqua della fertilità maturata dal Rene. Da qui l'essenza non cresce più: si vive bene di ciò che si conserva.",
+        "detail": "Ciclo del Jing dai {age} anni"
+      },
       "excess-cold": {
         "name": "Freddo → Rene, Vescica, tendini, ossa",
         "why": "Il Freddo contrae e ristagna, e ferisce l'organo dell'inverno.",

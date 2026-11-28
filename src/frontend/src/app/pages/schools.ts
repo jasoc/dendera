@@ -27,7 +27,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
         <div class="grid">
           @for (s of store.catalog()?.schools ?? []; track s.id) {
             <a class="card" [routerLink]="['/scuole', s.id]" [style.--c]="color(s.id)">
-              <h2><app-glyph [key]="'school:' + s.id" [size]="30" /> {{ s.name }}</h2>
+              <h2 class="school-title"><app-glyph [key]="'school:' + s.id" [size]="40" /> <span>{{ s.name }}</span></h2>
               <p class="trad">{{ s.tradition }}</p>
               <p>{{ s.description }}</p>
               <p class="meta">{{ s.lineageName }} · {{ 'schools.rules' | t: { n: s.rules.length } }}</p>
@@ -40,7 +40,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
         <header [style.--c]="color(s.id)">
           <a routerLink="/scuole" class="back">← {{ 'schools.all' | t }}</a>
           <p class="kicker">{{ s.lineageName }}</p>
-          <h1><app-glyph [key]="'school:' + s.id" [size]="40" /> {{ s.name }}</h1>
+          <h1 class="school-title"><app-glyph [key]="'school:' + s.id" [size]="56" /> <span>{{ s.name }}</span></h1>
           <p class="trad">{{ s.tradition }}</p>
           <p class="lede">{{ s.description }}</p>
           <button type="button" class="toggle" [class.on]="active(s.id)" (click)="store.toggleSchool(s.id)">
@@ -91,6 +91,7 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
     </div>
   `,
   styles: `
+    .school-title { display: flex; align-items: center; gap: 10px; }
     .page { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 18px; }
     header { display: grid; gap: 6px; }
     .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--c, var(--accent)); }

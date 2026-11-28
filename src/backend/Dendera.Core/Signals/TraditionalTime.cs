@@ -274,6 +274,37 @@ public static class LifeTimes
 
     public static double AgeYears(DateTimeOffset birth, DateTimeOffset at) => (at - birth).TotalDays / YearDays;
 
+    /// <param name="Reached">Cycles completed: 5 from the 35th birthday of a woman, from the 40th of a man.</param>
+    /// <param name="Stage">What the Suwen says of these years.</param>
+    /// <param name="Turn">True in the first <see cref="JingTurnDays"/> days of a cycle.</param>
+    public sealed record JingCycle(int Step, int Reached, string Stage, bool Turn);
+
+    public const double JingTurnDays = 60;
+
+    /// <summary>
+    /// The cycles of the Jing (Suwen, ch. 1): seven years for a woman, eight for a man. The text gives no count for an
+    /// intersex person, so there is none. Null before birth or without a count.
+    /// </summary>
+    public static JingCycle? JingCycleAt(BirthData birth, DateTimeOffset at)
+    {
+        var step = birth.Sex switch { "female" => 7, "male" => 8, _ => 0 };
+        var age = AgeYears(birth.BirthUtc, at);
+        if (step == 0 || age < 0) return null;
+        var reached = (int)(age / step);
+        var stage = (step, reached) switch
+        {
+            (_, 0) => "child",
+            (_, <= 3) => "rise",
+            (_, 4) => "full",
+            (7, 5 or 6) => "yangming",
+            (8, 5) => "kidney",
+            (8, 6) => "yang",
+            (8, 7) => "liver",
+            _ => "essence",
+        };
+        return new JingCycle(step, reached, stage, reached > 0 && (age - reached * step) * YearDays < JingTurnDays);
+    }
+
     public sealed record Profection(int Age, int House, string Sign, string Lord);
 
     public static Profection ProfectionAt(NatalChart natal, DateTimeOffset at)
@@ -339,6 +370,7 @@ public sealed class LifeTimesProvider : ISignalProvider
         Reliabilities.Primary,
         [
             new(SignalKinds.Septennial, "Settennio della vita in corso e anno al suo interno"),
+            new(SignalKinds.JingCycle, "Ciclo del Jing in corso (sette anni per la donna, otto per l'uomo)"),
             new(SignalKinds.Profection, "Profezione annuale: casa e segno attivati quest'anno e il loro signore"),
             new(SignalKinds.Dasha, "Mahadasha e antardasha vimshottari in corso"),
         ]);
@@ -366,6 +398,15 @@ public sealed class LifeTimesProvider : ISignalProvider
         signals.Add(new Signal("septennial", SignalKinds.Septennial, Id, at, 1.0, Math.Round(age, 2), "anni",
             new Dictionary<string, string> { ["septennial"] = septennial.ToString(), ["year"] = year.ToString() },
             "Settennio", $"{septennial}° settennio ({(septennial - 1) * 7}–{septennial * 7} anni), {year}° anno"));
+
+        if (LifeTimes.JingCycleAt(natal.Birth, at) is { } j)
+            signals.Add(new Signal("jing-cycle", SignalKinds.JingCycle, Id, at, 1.0, j.Reached, null,
+                new Dictionary<string, string>
+                {
+                    ["step"] = j.Step.ToString(), ["reached"] = j.Reached.ToString(), ["age"] = (j.Reached * j.Step).ToString(),
+                    ["stage"] = j.Stage, ["turn"] = j.Turn ? "yes" : "no",
+                },
+                "Ciclo del Jing", $"dai {j.Reached * j.Step} ai {(j.Reached + 1) * j.Step} anni"));
 
         var p = LifeTimes.ProfectionAt(natal, at);
         signals.Add(new Signal("profection", SignalKinds.Profection, Id, at, 1.0, p.House, "casa",

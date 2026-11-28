@@ -21,6 +21,7 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.Property(p => p.BirthPlace).HasMaxLength(300);
             e.Property(p => p.CurrentPlace).HasMaxLength(300);
             e.Property(p => p.HouseSystem).HasMaxLength(20);
+            e.Property(p => p.Sex).HasMaxLength(10);
             e.Property(p => p.Schools).HasMaxLength(500);
             e.Property(p => p.OwnerId).HasMaxLength(100);
             e.Property(p => p.Language).HasMaxLength(10);
@@ -92,6 +93,13 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
     }
 }
 
+public static class Sexes
+{
+    public const string Female = "female", Male = "male", Intersex = "intersex";
+
+    public static bool IsValid(string? sex) => sex is Female or Male or Intersex;
+}
+
 public sealed class Profile
 {
     public int Id { get; set; }
@@ -114,6 +122,8 @@ public sealed class Profile
     public string? CurrentTimeZone { get; set; }
 
     public string HouseSystem { get; set; } = "Placidus";
+    /// <summary>Sex at birth (<see cref="Sexes"/>). Required on save; null only on profiles older than the field (never guessed).</summary>
+    public string? Sex { get; set; }
     /// <summary>Who owns the profile. Null on a self-hosted instance (one implicit owner); an account id on a public one.</summary>
     public string? OwnerId { get; set; }
     /// <summary>Preferred locale ("it").</summary>

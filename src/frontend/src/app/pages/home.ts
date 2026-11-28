@@ -47,7 +47,7 @@ function savedSplit(): number {
 
       <button type="button" class="schools-btn" [matMenuTriggerFor]="schoolsMenu">
         @for (s of store.catalog()?.schools ?? []; track s.id) {
-          <app-glyph [class.off]="!store.profile()?.schools?.includes(s.id)" [key]="'school:' + s.id" [size]="20" />
+          <app-glyph [class.off]="!store.profile()?.schools?.includes(s.id)" [key]="'school:' + s.id" [size]="24" />
         }
         <span>{{ 'home.schools' | t }}</span>
       </button>
@@ -56,7 +56,7 @@ function savedSplit(): number {
           <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="store.profile()?.schools?.includes(s.id)"
             (click)="$event.stopPropagation(); store.toggleSchool(s.id)">
             <span class="school-row" [class.off]="!store.profile()?.schools?.includes(s.id)">
-              <app-glyph [key]="'school:' + s.id" [size]="24" /><span>{{ s.name }}</span><i class="switch" [style.--c]="color(s.id)"></i>
+              <app-glyph [key]="'school:' + s.id" [size]="30" /><span>{{ s.name }}</span><i class="switch" [style.--c]="color(s.id)"></i>
             </span>
           </button>
         }
@@ -172,7 +172,7 @@ function savedSplit(): number {
               <p class="d-label group">{{ 'home.upcoming' | t }}</p>
               @for (u of upcoming(); track u.event.id) {
                 <button type="button" class="row" (click)="open({ type: 'event', event: u.event })">
-                  <app-glyph [key]="'kind:' + u.event.kind" [size]="20" />
+                  <app-glyph [key]="'kind:' + u.event.kind" [size]="30" />
                   <span class="row-main"><b>{{ u.event.title }}</b><span>{{ u.inDays }}@if (u.event.frequency?.label) { · {{ u.event.frequency?.label }} }</span></span>
                 </button>
               }
@@ -187,13 +187,13 @@ function savedSplit(): number {
                 @for (it of g.items; track it.fact.id) {
                   <div class="flow-row" [class.alone]="!it.readings.length">
                     <button type="button" class="node fact" [class.on]="selectedEvent()?.id === it.fact.id" (click)="open({ type: 'event', event: it.fact })" [style.--c]="kindColor(it.fact)">
-                      <b><app-glyph [key]="'kind:' + it.fact.kind" [size]="16" /> @if (it.fact.frequency?.once) { <span class="once">★</span> }{{ it.fact.title }}</b><span>{{ sub(it.fact) }}</span>
+                      <app-glyph [key]="'kind:' + it.fact.kind" [size]="28" /><b>@if (it.fact.frequency?.once) { <span class="once">★</span> }{{ it.fact.title }}</b><span>{{ sub(it.fact) }}</span>
                     </button>
                     <span class="wire"></span>
                     <div class="outs">
                       @for (r of it.readings.slice(0, openFacts().has(it.fact.id) ? 99 : 3); track r.id) {
                         <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                          <b>{{ r.name }}</b><span><app-glyph [key]="'school:' + r.school" [size]="14" /> <em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
+                          <app-glyph [key]="'school:' + r.school" [size]="28" /><b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
                         </button>
                       }
                       @if (it.readings.length > 3 && !openFacts().has(it.fact.id)) {
@@ -204,11 +204,11 @@ function savedSplit(): number {
                 }
                 @for (r of g.loose; track r.id) {
                   <div class="flow-row">
-                    <span class="node source"><b><app-glyph [key]="'kind:' + r.kind" [size]="16" /> {{ r.title }}</b><span>{{ 'home.flow.signal' | t }}</span></span>
+                    <span class="node source"><app-glyph [key]="'kind:' + r.kind" [size]="28" /><b>{{ r.title }}</b><span>{{ 'home.flow.signal' | t }}</span></span>
                     <span class="wire"></span>
                     <div class="outs">
                       <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                        <b>{{ r.name }}</b><span><app-glyph [key]="'school:' + r.school" [size]="14" /> <em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
+                        <app-glyph [key]="'school:' + r.school" [size]="28" /><b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
                       </button>
                     </div>
                   </div>
@@ -329,7 +329,7 @@ function savedSplit(): number {
     .tier-head .count { font: 12px var(--font-mono); color: var(--faint); }
     .tier-head app-icon { margin-left: auto; }
     .fact { display: grid; gap: 1px; }
-    .row { animation: rise 0.3s var(--ease) both; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: transparent; border: 0; border-radius: var(--r-s); padding: 7px 8px 7px 6px; color: var(--text); cursor: pointer; font: inherit; transition: background 0.2s var(--ease); }
+    .row { animation: rise 0.3s var(--ease) both; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: transparent; border: 0; border-radius: var(--r-s); padding: 7px 8px 7px 6px; color: var(--text); cursor: pointer; font: inherit; transition: background 0.2s var(--ease); }
     .row:hover { background: var(--surface-raised); }
     .row.reading { margin-left: 18px; padding-top: 4px; padding-bottom: 4px; }
     .row.reading b { font-size: 12.5px; font-weight: 500; }
@@ -339,7 +339,7 @@ function savedSplit(): number {
     .row-main span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .fam { font-style: normal; font: 700 8.5px var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; margin-right: 4px; color: var(--accent); }
     .more { margin-left: 24px; justify-self: start; background: transparent; border: 0; color: var(--accent); font: 600 12px var(--font-ui); cursor: pointer; padding: 2px 6px; }
-    .once { color: var(--gold); }
+    .once, .node .once { color: var(--gold); margin-right: 4px; }
     .back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; background: transparent; border: 0; color: var(--accent); cursor: pointer; font: 600 13px var(--font-ui); padding: 4px 0 10px; }
     .sec-sel { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
     /* Facts → readings: two columns joined by wires. */
@@ -355,6 +355,8 @@ function savedSplit(): number {
     .flow-row.alone .outs { border-left: 0; }
     .node { display: grid; gap: 1px; text-align: left; min-width: 0; background: var(--surface-raised); border: 1px solid var(--line); border-left: 3px solid var(--c, var(--line-strong));
       border-radius: var(--r-s); padding: 6px 9px; color: var(--text); cursor: pointer; font: inherit; transition: border-color 0.2s var(--ease), background 0.2s var(--ease); }
+    .node:has(> app-glyph) { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-content: center; }
+    .node > app-glyph { grid-row: 1 / span 2; align-self: center; }
     .node:hover, .node.on { background: var(--isu-soft); }
     .node b { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
     .node span { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, ou
 import { Api, errorText } from '../core/api';
 import { I18n, TPipe } from '../core/i18n';
 import { DEvent, Narration, SignalView } from '../core/models';
-import { iconTexture } from '../core/sky-icons';
+import { bodyUrl } from '../core/sky-icons';
 import { Store } from '../core/store';
 import { Glyph } from './glyph';
 import { VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
@@ -32,11 +32,11 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
         <header>
           <div class="chips">
             <span class="chip" [style.color]="e.family === 'fact' ? 'var(--accent)' : school(e)">{{ (e.family === 'fact' ? 'family.fact' : 'family.reading') | t }}</span>
-            @if (e.school) { <span class="chip" [style.color]="school(e)"><app-glyph [key]="'school:' + e.school" [size]="14" /> {{ store.schoolName(e.school) }}</span> }
+            @if (e.school) { <span class="chip" [style.color]="school(e)"><app-glyph [key]="'school:' + e.school" [size]="18" /> {{ store.schoolName(e.school) }}</span> }
             @if (e.valenceLabel) { <span class="chip" [style.color]="valence(e)">{{ e.valenceLabel }}</span> }
             @if (e.frequency?.label) { <span class="chip rare" [class.once]="e.frequency?.once">{{ e.frequency?.label }}</span> }
           </div>
-          <h2><app-glyph [key]="'kind:' + e.kind" [size]="28" /> {{ e.title }}</h2>
+          <h2 class="title"><app-glyph [key]="'kind:' + e.kind" [size]="48" /> <span>{{ e.title }}</span></h2>
           @if (e.family === 'reading') { <p class="rule">{{ e.name }}</p> }
           <p class="when">{{ dates(e) }}@if (e.passesLabel) { · {{ e.passesLabel }} }</p>
           @if (e.detail) { <p class="detail">{{ e.detail }}</p> }
@@ -53,7 +53,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
             <h3>{{ (e.family === 'fact' ? 'detail.readings' : 'detail.fact') | t }}</h3>
             @for (r of related(); track r.id) {
               <button type="button" class="related" (click)="select.emit({ type: 'event', event: r })" [style.border-left-color]="r.family === 'fact' ? 'var(--accent)' : valence(r)">
-                <b><app-glyph [key]="r.school ? 'school:' + r.school : 'kind:' + r.kind" [size]="16" /> {{ r.family === 'fact' ? r.title : r.name }}</b>
+                <app-glyph [key]="r.school ? 'school:' + r.school : 'kind:' + r.kind" [size]="28" />
+                <b>{{ r.family === 'fact' ? r.title : r.name }}</b>
                 <span>{{ r.school ? store.schoolName(r.school) : ('family.fact' | t) }}@if (r.valenceLabel) { · {{ r.valenceLabel }} }</span>
               </button>
             }
@@ -128,7 +129,7 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
         @let k = skyPick()!;
         <header>
           <div class="chips"><span class="chip">{{ 'detail.kind.' + k.kind | t }}</span></div>
-          <h2 class="sky-title">
+          <h2 class="title">
             @if (skyIcon(); as src) { <img class="sky-icon" [src]="src" alt=""> }
             <span>{{ k.kind === 'planet' && k.id !== 'earth' ? glyphOf(k.id) + ' ' : '' }}{{ k.name }}</span>
           </h2>
@@ -141,7 +142,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
             <h3>{{ 'detail.signals' | t }}</h3>
             @for (s of skySignals(); track s.key) {
               <button type="button" class="related" [style.border-left-color]="kindColor(s.kind)" (click)="select.emit({ type: 'signal', signal: s })">
-                <b><app-glyph [key]="'kind:' + s.kind" [size]="16" /> {{ s.label }}</b><span><app-glyph [key]="'influence:' + s.source" [size]="13" /> {{ influenceName(s.source) }} · {{ s.detail }}</span>
+                <app-glyph [key]="'kind:' + s.kind" [size]="28" />
+                <b>{{ s.label }}</b><span><app-glyph [key]="'influence:' + s.source" [size]="16" /> {{ influenceName(s.source) }} · {{ s.detail }}</span>
               </button>
             }
           </section>
@@ -151,7 +153,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
             <h3>{{ 'detail.facts' | t }}</h3>
             @for (e of skyFacts(); track e.id) {
               <button type="button" class="related" [style.border-left-color]="'var(--accent)'" (click)="select.emit({ type: 'event', event: e })">
-                <b><app-glyph [key]="'kind:' + e.kind" [size]="16" /> {{ e.title }}</b><span>{{ e.frequency?.label ?? e.passesLabel ?? '' }}</span>
+                <app-glyph [key]="'kind:' + e.kind" [size]="28" />
+                <b>{{ e.title }}</b><span>{{ e.frequency?.label ?? e.passesLabel ?? '' }}</span>
               </button>
             }
           </section>
@@ -161,7 +164,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
             <h3>{{ 'detail.readingsBySchool' | t }}</h3>
             @for (e of skyReadings(); track e.id) {
               <button type="button" class="related" [style.border-left-color]="valence(e)" (click)="select.emit({ type: 'event', event: e })">
-                <b><app-glyph [key]="'school:' + e.school" [size]="16" /> {{ e.name }}</b><span>{{ store.schoolName(e.school) }} · {{ e.title }}</span>
+                <app-glyph [key]="'school:' + e.school" [size]="28" />
+                <b>{{ e.name }}</b><span>{{ store.schoolName(e.school) }} · {{ e.title }}</span>
               </button>
             }
           </section>
@@ -173,7 +177,7 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
         @let s = signalSel()!;
         <header>
           <div class="chips"><span class="chip" [style.color]="kindColor(s.kind)">{{ influenceName(s.source) }}</span></div>
-          <h2><app-glyph [key]="'kind:' + s.kind" [size]="28" /> {{ s.label }}</h2>
+          <h2 class="title"><app-glyph [key]="'kind:' + s.kind" [size]="48" /> <span>{{ s.label }}</span></h2>
           <p class="detail">{{ s.detail }}</p>
         </header>
         <section>
@@ -192,8 +196,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
     .chip.rare { color: var(--warn); }
     .chip.once { color: var(--danger); font-weight: 700; }
     h2 { margin: 0; font: 500 26px/1.15 var(--font-title); }
-    .sky-title { display: flex; align-items: center; gap: 8px; }
-    .sky-icon { width: 56px; height: 56px; flex: none; margin: -6px 0 -6px -8px; }
+    .title { display: flex; align-items: center; gap: 12px; }
+    .sky-icon { width: 60px; height: 60px; flex: none; }
     h3 { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
     .rule { margin: 0; color: var(--muted); }
     .when, .source { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
@@ -203,6 +207,8 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
     .journal { color: var(--accent); }
     section { display: grid; gap: 6px; }
     .related { display: grid; gap: 2px; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 3px solid; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; }
+    .related:has(> app-glyph) { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+    .related > app-glyph { grid-row: 1 / span 2; align-self: center; }
     .related span { font-size: 12px; color: var(--muted); }
     .nodes { display: flex; flex-wrap: wrap; gap: 6px; }
     .node { background: transparent; border: 1px solid var(--line-strong); color: var(--text); border-radius: 999px; padding: 3px 10px; cursor: pointer; font: inherit; }
@@ -243,7 +249,7 @@ export class DetailPanel {
     const k = this.skyPick();
     if (k?.kind !== 'planet') return null;
     const phase = this.store.moment()?.signals.find((s) => s.kind === 'lunar-phase')?.value ?? 180;
-    return (iconTexture(k.id, phase).image as HTMLCanvasElement).toDataURL();
+    return bodyUrl(k.id, phase);
   });
   /** The Earth is where the person stands: what concerns it is the environment, not a planet's name. */
   private readonly onEarth = computed(() => this.skyPick()?.id === 'earth');

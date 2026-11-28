@@ -45,6 +45,7 @@ export const KIND_VISUALS: Record<string, Visual> = {
   'planetary-hour': { lane: 'state', color: CAL, sky: 'clock' },
   'lunar-mansion': { lane: 'state', color: MOON, sky: 'moon-phase' },
   nakshatra: { lane: 'state', color: MOON, sky: 'moon-phase' },
+  'jing-cycle': { lane: 'state', color: LIFE, sky: 'none' },
   septennial: { lane: 'state', color: LIFE, sky: 'none' },
   profection: { lane: 'state', color: LIFE, sky: 'none' },
   dasha: { lane: 'state', color: LIFE, sky: 'none' },

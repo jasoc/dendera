@@ -1,6 +1,7 @@
 namespace Dendera.Core.Astro;
 
-public sealed record BirthData(DateTimeOffset BirthUtc, double Latitude, double Longitude);
+/// <param name="Sex">Sex at birth ("female", "male", "intersex"), null when unknown.</param>
+public sealed record BirthData(DateTimeOffset BirthUtc, double Latitude, double Longitude, string? Sex = null);
 
 /// <summary>A point placed in a chart: body or angle, with sign and house.</summary>
 public sealed record PlacedPoint(

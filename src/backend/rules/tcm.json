@@ -1,16 +1,17 @@
 {
   "id": "tcm",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "icon": "school-tcm",
   "lineage": "chinese-classics",
   "parents": [],
   "requires": [
     "tcm-calendar",
     "open-meteo",
-    "ephemeris"
+    "ephemeris",
+    "life-times"
   ],
   "references": [
-    "Huangdi Neijing Suwen (Canone interno dell'Imperatore Giallo, II–I sec. a.C.): capp. 2 (stagioni), 4 e 5 (cinque elementi e corrispondenze), 8 (funzioni degli organi), 23 (cinque Shen), 39 (le emozioni e il Qi)",
+    "Huangdi Neijing Suwen (Canone interno dell'Imperatore Giallo, II–I sec. a.C.): capp. 1 (cicli di sette e otto anni), 2 (stagioni), 4 e 5 (cinque elementi e corrispondenze), 8 (funzioni degli organi), 23 (cinque Shen), 39 (le emozioni e il Qi)",
     "Huangdi Neijing Lingshu: cap. 8 (Benshen, gli spiriti), cap. 10 (i meridiani)",
     "Nanjing (Classico delle difficoltà, I–II sec.): cicli Sheng e Ke",
     "Zhang Zhongjing, Shanghan Lun (~200 d.C.): le malattie da Freddo",
@@ -715,6 +716,171 @@
         "weight": 0.6
       },
       "source": "Huangdi Neijing Suwen, cap. 5"
+    },
+    {
+      "id": "essence-rises",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "rise"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "zf-kidney",
+          "jing",
+          "skeleton"
+        ],
+        "valence": "support",
+        "quality": "flow",
+        "weight": 0.4
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
+    },
+    {
+      "id": "yangming-declines",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "yangming"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "zf-stomach",
+          "zf-large-intestine",
+          "skin"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
+    },
+    {
+      "id": "kidney-declines",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "kidney"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "zf-kidney",
+          "jing",
+          "skeleton"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
+    },
+    {
+      "id": "yang-declines",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "yang"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "yang",
+          "head"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
+    },
+    {
+      "id": "liver-declines",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "liver"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "zf-liver",
+          "sinews"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
+    },
+    {
+      "id": "essence-declines",
+      "reads": {
+        "kind": "jing-cycle",
+        "tags": {
+          "stage": [
+            "essence"
+          ]
+        }
+      },
+      "event": {
+        "merge": "frames",
+        "subjects": [
+          "stage"
+        ]
+      },
+      "lands": {
+        "zones": [
+          "jing",
+          "zf-kidney"
+        ],
+        "valence": "tension",
+        "quality": "depletion",
+        "weight": 0.3
+      },
+      "source": "Huangdi Neijing Suwen, cap. 1"
     }
   ]
 }

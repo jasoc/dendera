@@ -113,6 +113,12 @@
         "why": "La vita a cicli di sette anni: un'idea antica (Solone) che Steiner ha messo al centro della sua antropologia.",
         "detail": "{septennial}° settennio, anno {year}"
       },
+      "jing-cycle": {
+        "name": "Cambia il ciclo del Jing",
+        "title": "Nuovo ciclo del Jing: {age} anni",
+        "why": "Per il Suwen la vita non scorre liscia, sale e scende a gradini: di sette anni nella donna, di otto nell'uomo. A ogni gradino il Rene, che custodisce l'essenza ricevuta alla nascita, cambia passo. Questi sono i giorni in cui cambi gradino.",
+        "detail": "{reached} cicli da {step} anni compiuti"
+      },
       "geomagnetic-storm": {
         "name": "Tempesta geomagnetica",
         "title": "Tempesta geomagnetica (Kp {value})",

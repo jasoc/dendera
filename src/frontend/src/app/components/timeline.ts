@@ -6,30 +6,44 @@ import { I18n, TPipe } from '../core/i18n';
 import { Icon } from './icon';
 import { DEvent, JournalDay, Timeline } from '../core/models';
 import { Store } from '../core/store';
-import { glyphImage } from '../core/glyphs';
+import { glyphUrl } from '../core/glyphs';
+import { drawSvg } from '../core/icon-paint';
 import { drawMoon, drawPlanet } from '../core/sky-icons';
 import { PLANET_COLORS, VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
 
 interface Hit { x: number; y: number; w: number; h: number; event: DEvent }
 interface LaneHit { y: number; h: number; key: string; more: boolean }
 
-const STORE = 'dendera.timeline.layout';
+/** Which rows the person closed or showed in full. The order is fixed, never saved. */
+const STORE = 'dendera.timeline.rows.v2';
 /** The glyph of each lane that is not a school or a curve. */
 const LANE_GLYPHS: Record<string, string> = {
-  sky: 'influence:ephemeris', retro: 'kind:retrograde', moon: 'kind:lunar-phase', earth: 'influence:open-meteo', calendar: 'influence:tcm-calendar', journal: 'kind:illness-day',
+  ephemeris: 'influence:ephemeris', slow: 'kind:sky-aspect', retro: 'kind:retrograde', moon: 'kind:lunar-phase', earth: 'influence:open-meteo', calendar: 'influence:tcm-calendar', journal: 'kind:illness-day',
 };
 
 /** Facts sorted into lanes a person can read: what moves slowly in the sky, the Moon and the light, the air, the calendars. */
 const FACT_LANES: { key: string; rules: string[] }[] = [
   { key: 'retro', rules: ['retrograde', 'retrograde-crowd', 'station'] },
-  { key: 'sky', rules: ['stations-cluster', 'eclipse', 'transit', 'sky-aspect', 'ingress', 'fixed-star'] },
+  { key: 'slow', rules: ['stations-cluster', 'eclipse', 'transit', 'sky-aspect', 'ingress', 'fixed-star'] },
   { key: 'moon', rules: ['full-moon', 'new-moon', 'perigee', 'dawn-dusk'] },
   { key: 'earth', rules: ['geomagnetic-storm', 'pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode', 'fast-solar-wind', 'solar-flare'] },
-  { key: 'calendar', rules: ['solar-term', 'hd-gate', 'profection-year', 'dasha-period', 'septennial'] },
+  { key: 'calendar', rules: ['solar-term', 'hd-gate', 'profection-year', 'dasha-period', 'septennial', 'jing-cycle'] },
 ];
 
 /** Curves shown by default (the others are in the observatory). */
 const CURVES = ['lunar-phase', 'geomagnetic', 'pressure-change', 'humidity', 'temperature'];
+
+/**
+ * The order of the chip rows, from the shortest to the tallest when shown in full: what counts is how many lines the
+ * overlapping events need, not how many events there are (measured on a year, 1990 and 2025–2027).
+ * Fixed on purpose: counting the loaded events would move the rows while panning. An unknown row goes before the heavy ones.
+ */
+const CHIP_ORDER = [
+  'fact:moon', 'school:chronobiology', 'school:biometeorology', 'school:human-design', // 2–3 lines
+  'fact:earth', 'school:tcm', 'fact:retro', 'fact:calendar', // 4–13
+];
+/** 50 lines or more (about 50, 55 and 150): last, and closed until the person opens them. */
+const HEAVY_ROWS = ['school:tantric-yoga', 'fact:slow', 'school:traditional-astrology'];
 
 const ROW = 30;
 const ROWS_COLLAPSED = 3;
@@ -38,10 +52,10 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
 /**
  * The timeline: everything over time, from hours to decades.
  *
- * Reading it: on top what lasts the whole window (background chips); then the sky as a graphical ephemeris; then the
- * facts in four lanes (slow sky, Moon and light, the air, calendars and times of life); then the readings of each
- * school; then a few raw curves and the journal. Each lane shows its three most telling rows and expands with a click
- * on its name. Moving the mouse magnifies time around the pointer like the macOS dock, so crowded events spread apart
+ * Reading it: first the rows with their own drawing (the sky as a graphical ephemeris, the lunar cycle, a few raw
+ * curves, the journal); then the rows of chips (facts and each school's readings), from the least crowded to the most,
+ * the most crowded closed by default. The order is fixed; a click on a row's name closes or opens it. Each chip row
+ * shows its three most telling lines and +N shows them all. Moving the mouse magnifies time around the pointer like the macOS dock, so crowded events spread apart
  * and their labels appear. The wheel scrolls through the lanes, alt or ctrl/⌘ + wheel (or pinch) zooms time, alt + shift + wheel zooms the ephemeris vertically, shift + wheel or a
  * drag pans; click an event to open it, click empty space to move the instant.
  */
@@ -185,11 +199,11 @@ export class TimelineView implements OnDestroy {
   private hits: Hit[] = [];
   private laneHits: LaneHit[] = [];
   private expanded = new Set<string>(['fact:retro']);
-  /** The user's layout: block order and collapsed blocks, remembered in this browser. */
-  private order: string[] = [];
-  private collapsed = new Set<string>();
-  private blockOrder: { id: string; y: number }[] = [];
-  private reorder: { key: string; y0: number; y: number; moved: boolean } | null = null;
+  /** Rows the person closed (true) or opened (false); the others follow the default. */
+  private closed = new Map<string, boolean>();
+  private rowIds: string[] = [];
+  /** The row header under the pointer when it was pressed. */
+  private press: string | null = null;
   private brush: { x0: number; x1: number } | null = null;
   private drag: { x: number; from: number; to: number; moved: boolean } | null = null;
   private pinch = new Map<number, number>();
@@ -221,8 +235,7 @@ export class TimelineView implements OnDestroy {
     try {
       const saved = JSON.parse(localStorage.getItem(STORE) ?? 'null');
       if (saved) {
-        this.order = saved.order ?? [];
-        this.collapsed = new Set(saved.collapsed ?? []);
+        this.closed = new Map(Object.entries(saved.closed ?? {}));
         this.expanded = new Set(saved.expanded ?? ['fact:retro']);
       }
     } catch {
@@ -270,15 +283,14 @@ export class TimelineView implements OnDestroy {
   }
 
   protected collapseAll(close: boolean): void {
-    this.collapsed = close ? new Set(this.blockOrder.map((b) => b.id)) : new Set();
-    if (!close) for (const b of this.blockOrder) if (b.id.startsWith('fact:') || b.id.startsWith('school:')) this.expanded.add(b.id);
+    for (const id of this.rowIds) this.closed.set(id, close);
+    if (!close) for (const id of this.rowIds) if (id.startsWith('fact:') || id.startsWith('school:')) this.expanded.add(id);
     this.saveLayout();
     this.draw();
   }
 
   protected resetLayout(): void {
-    this.order = [];
-    this.collapsed = new Set();
+    this.closed.clear();
     this.expanded = new Set(['fact:retro']);
     this.skyScale = 1;
     this.saveLayout();
@@ -287,19 +299,25 @@ export class TimelineView implements OnDestroy {
 
   private saveLayout(): void {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ order: this.order, collapsed: [...this.collapsed], expanded: [...this.expanded] }));
+      localStorage.setItem(STORE, JSON.stringify({ closed: Object.fromEntries(this.closed), expanded: [...this.expanded] }));
     } catch {
       /* ignore */
     }
   }
 
-  /** Drops a block where the pointer is: before the first block whose header is below it. */
-  private moveBlock(key: string, y: number): void {
-    const ids = this.blockOrder.map((b) => b.id).filter((id) => id !== key);
-    const at = this.blockOrder.filter((b) => b.id !== key && b.y + 11 < y).length;
-    ids.splice(at, 0, key);
-    this.order = ids;
+  private isClosed(id: string): boolean {
+    return this.closed.get(id) ?? HEAVY_ROWS.includes(id);
+  }
+
+  /** A click on a header: a closed row opens; on an open one +N shows every line, the rest closes it. */
+  private clickHeader(key: string, x: number): void {
+    const head = this.laneHits.find((l) => l.key === key);
+    if (!this.isClosed(key) && head?.more && x > this.left - 32) {
+      if (this.expanded.has(key)) this.expanded.delete(key);
+      else this.expanded.add(key);
+    } else this.closed.set(key, !this.isClosed(key));
     this.saveLayout();
+    this.draw();
   }
 
   protected dbl(e: MouseEvent): void {
@@ -350,12 +368,13 @@ export class TimelineView implements OnDestroy {
       this.pinchStart = { dist: Math.abs(a - b), from: this.view.from, to: this.view.to };
       this.drag = null;
       this.brush = null;
+      this.press = null;
       return;
     }
     const { x, y } = this.local(e);
     const head = this.laneHits.find((l) => x < this.left && y >= l.y && y <= l.y + l.h);
     if (head) {
-      this.reorder = { key: head.key, y0: y, y, moved: false };
+      this.press = head.key;
       return;
     }
     // Mouse: left drag pans, right drag draws a span of time to zoom into. Touch: drag pans.
@@ -378,12 +397,7 @@ export class TimelineView implements OnDestroy {
       return;
     }
     const { x, y } = this.local(e);
-    if (this.reorder) {
-      this.reorder.y = y;
-      if (Math.abs(y - this.reorder.y0) > 4) this.reorder.moved = true;
-      this.draw();
-      return;
-    }
+    if (this.press) return;
     if (this.brush) {
       this.brush.x1 = Math.max(this.left, Math.min(this.left + this.plotWidth(), x));
       this.tip.set(null);
@@ -416,18 +430,10 @@ export class TimelineView implements OnDestroy {
       return;
     }
     const { x, y } = this.local(e);
-    const r = this.reorder;
-    this.reorder = null;
-    if (r) {
-      if (r.moved) this.moveBlock(r.key, y);
-      else {
-        const head = this.laneHits.find((l) => l.key === r.key);
-        const set = head?.more && x > this.left - 46 ? this.expanded : this.collapsed;
-        if (set.has(r.key)) set.delete(r.key);
-        else set.add(r.key);
-        this.saveLayout();
-      }
-      this.draw();
+    const pressed = this.press;
+    this.press = null;
+    if (pressed) {
+      if (this.laneHits.some((l) => l.key === pressed && y >= l.y && y <= l.y + l.h)) this.clickHeader(pressed, x);
       return;
     }
     const b = this.brush;
@@ -607,10 +613,12 @@ export class TimelineView implements OnDestroy {
     });
   }
 
+  /** Always the same function: many icons waiting for the same image ask for one repaint. */
+  private readonly repaint = () => this.draw();
+
   /** One of Dendera's glyphs on the canvas; the first time it loads, the timeline repaints. */
-  private glyphAt(g: CanvasRenderingContext2D, key: string, x: number, y: number, size: number, color?: string): void {
-    const img = glyphImage(key, color, () => this.render());
-    if (img.complete && img.naturalWidth) g.drawImage(img, x, y, size, size);
+  private glyphAt(g: CanvasRenderingContext2D, key: string, x: number, y: number, size: number): void {
+    drawSvg(g, glyphUrl(key), x, y, size, this.repaint);
   }
 
   private render(): void {
@@ -641,7 +649,7 @@ export class TimelineView implements OnDestroy {
     const schoolLanes = [...bySchool.entries()].map(([school, list]) => ({ key: `school:${school}`, name: this.store.schoolName(school), school: school as string | undefined, events: list }));
     const curves = CURVES.map((k) => (data?.tracks ?? []).filter((t) => t.kind === k)).filter((l) => l.length);
 
-    // Layout: blocks in the user's order, each with a header (collapse, expand rows, drag to reorder).
+    // Layout: blocks in their fixed order, each with a header (close or open, show every line).
     const header = 22;
     const skyH = Math.round((width < 600 ? 380 : 560) * this.skyScale);
     const curveH = (k: string) => (k === 'lunar-phase' ? 84 : 56);
@@ -650,30 +658,32 @@ export class TimelineView implements OnDestroy {
       const show = this.expanded.has(lane.key) ? rows : rows.slice(0, ROWS_COLLAPSED);
       return { key: lane.key, name: lane.name, y: 0, rows: show, total: rows.length, school: lane.school };
     });
+    const chipRank = (id: string) => {
+      const heavy = HEAVY_ROWS.indexOf(id);
+      if (heavy >= 0) return CHIP_ORDER.length + 1 + heavy;
+      const i = CHIP_ORDER.indexOf(id);
+      return i < 0 ? CHIP_ORDER.length : i;
+    };
+    // First the rows with their own drawing (ephemeris, lunar cycle, curves, journal), then the chips.
     const blocks: { id: string; name: string; color: string; extra: string; h: number }[] = [
-      { id: 'sky', name: this.i18n.t('timeline.lane.ephemeris'), color: '#d4b066', extra: '', h: skyH + 8 },
-      ...lanesAll.map((l) => ({
-        id: l.key, name: l.name, color: l.school ? schoolColor(l.school) : '#a49c8b',
-        extra: l.total > ROWS_COLLAPSED ? (this.expanded.has(l.key) ? '▴' : `+${l.total - ROWS_COLLAPSED}`) : '',
-        h: l.rows.length * ROW + 8,
-      })),
+      { id: 'ephemeris', name: this.i18n.t('timeline.lane.ephemeris'), color: '#d4b066', extra: '', h: skyH + 8 },
       ...curves.map((l) => ({ id: `curve:${l[0].kind}`, name: l[0].label, color: '#a49c8b', extra: '', h: curveH(l[0].kind) - 8 })),
       { id: 'journal', name: this.i18n.t('timeline.lane.journal'), color: '#a49c8b', extra: '', h: 22 },
+      ...[...lanesAll].sort((a, b) => chipRank(a.key) - chipRank(b.key)).map((l) => ({
+        id: l.key, name: l.name, color: l.school ? schoolColor(l.school) : '#a49c8b',
+        extra: !this.isClosed(l.key) && l.total > ROWS_COLLAPSED ? (this.expanded.has(l.key) ? '▴' : `+${l.total - ROWS_COLLAPSED}`) : '',
+        h: l.rows.length * ROW + 8,
+      })),
     ];
-    const rank = (id: string) => {
-      const i = this.order.indexOf(id);
-      return i < 0 ? 1000 + blocks.findIndex((b) => b.id === id) : i;
-    };
-    const ordered = [...blocks].sort((a, b) => rank(a.id) - rank(b.id));
+    this.rowIds = blocks.map((b) => b.id);
     const pos = new Map<string, number>();
     let y = 6;
-    for (const b of ordered) {
+    for (const b of blocks) {
       pos.set(b.id, y + header);
-      y += header + (this.collapsed.has(b.id) ? 0 : b.h);
+      y += header + (this.isClosed(b.id) ? 0 : b.h);
     }
     y = Math.max(y + 48, this.scroll().nativeElement.clientHeight);
-    this.blockOrder = ordered.map((b) => ({ id: b.id, y: pos.get(b.id)! - header }));
-    const sky = { y: pos.get('sky')!, h: skyH };
+    const sky = { y: pos.get('ephemeris')!, h: skyH };
     this.skyBottom = sky.y + sky.h;
     const layout = lanesAll.map((l) => ({ ...l, y: pos.get(l.key)! - header }));
     const journalY = pos.get('journal')!;
@@ -723,7 +733,7 @@ export class TimelineView implements OnDestroy {
     };
 
     // --- the sky as a graphical ephemeris
-    if (!this.collapsed.has('sky')) {
+    if (!this.isClosed('ephemeris')) {
     const M = this.fold();
     const Y = (lon: number) => sky.y + sky.h - ((((lon % M) + M) % M) / M) * sky.h;
     g.strokeStyle = 'rgba(242,232,210,0.08)';
@@ -913,7 +923,7 @@ export class TimelineView implements OnDestroy {
 
     // --- event lanes
     for (const lane of layout) {
-      if (this.collapsed.has(lane.key)) continue;
+      if (this.isClosed(lane.key)) continue;
       lane.rows.forEach((row, r) => {
         const yy = lane.y + header + r * ROW;
         for (const e of row) this.bar(g, e, yy, lane.school ? VALENCE_COLORS[e.valence ?? 'neutral'] : visualOf(e.kind).color, right);
@@ -922,7 +932,7 @@ export class TimelineView implements OnDestroy {
 
     // --- curves
     curves.forEach((list, i) => {
-      if (this.collapsed.has(`curve:${list[0].kind}`)) return;
+      if (this.isClosed(`curve:${list[0].kind}`)) return;
       const top = pos.get(`curve:${list[0].kind}`)! - 6;
       const h = curveH(list[0].kind) - 14;
       const cov = data?.coverage.find((c) => c.influence === list[0].source);
@@ -979,7 +989,7 @@ export class TimelineView implements OnDestroy {
     });
 
     // --- journal
-    for (const d of this.collapsed.has('journal') ? [] : this.journal()) {
+    for (const d of this.isClosed('journal') ? [] : this.journal()) {
       const t0 = new Date(d.date + 'T00:00:00').getTime();
       const x0 = this.X(t0);
       const x1 = this.X(t0 + 86400000);
@@ -1027,8 +1037,8 @@ export class TimelineView implements OnDestroy {
       g.lineWidth = 1;
     }
 
-    // Block headers: ▾/▸ collapses, +N shows every row, drag the name to move the block.
-    for (const b of ordered) {
+    // Block headers: ▾/▸ closes or opens, +N shows every line.
+    for (const b of blocks) {
       const hy = pos.get(b.id)! - header;
       g.strokeStyle = 'rgba(242,232,210,0.07)';
       g.beginPath();
@@ -1038,20 +1048,13 @@ export class TimelineView implements OnDestroy {
       g.font = '600 10px Inter, sans-serif';
       g.textBaseline = 'middle';
       g.fillStyle = b.color;
-      g.fillText(this.collapsed.has(b.id) ? '▸' : '▾', 4, hy + 12);
-      const mark = b.id.startsWith('school:') ? b.id : b.id.startsWith('curve:') ? `kind:${b.id.slice(6)}` : LANE_GLYPHS[b.id];
-      if (mark) this.glyphAt(g, mark, 15, hy + 4, 16);
-      g.fillText(this.ellipsis(g, b.name.toUpperCase(), this.left - (b.extra ? 66 : 40) - (mark ? 18 : 0)), mark ? 34 : 16, hy + 12);
+      g.fillText(this.isClosed(b.id) ? '▸' : '▾', 4, hy + 12);
+      const mark = b.id.startsWith('school:') ? b.id : b.id.startsWith('curve:') ? `kind:${b.id.slice(6)}` : LANE_GLYPHS[b.id.replace('fact:', '')];
+      if (mark) this.glyphAt(g, mark, 14, hy + 2, 20);
+      g.fillText(this.ellipsis(g, b.name.toUpperCase(), this.left - (b.extra ? 52 : 22) - (mark ? 22 : 0)), mark ? 38 : 16, hy + 12);
       g.fillStyle = faint;
-      if (b.extra) g.fillText(b.extra, this.left - 46, hy + 12);
-      g.fillText('⋮⋮', this.left - 18, hy + 12);
+      if (b.extra) g.fillText(b.extra, this.left - 28, hy + 12);
       this.laneHits.push({ y: hy, h: header, key: b.id, more: !!b.extra });
-    }
-    if (this.reorder?.moved) {
-      const drop = this.blockOrder.filter((b) => b.id !== this.reorder!.key && b.y + 11 < this.reorder!.y);
-      const ly = drop.length ? (this.blockOrder.find((b) => b.y > drop[drop.length - 1].y && b.id !== this.reorder!.key)?.y ?? y - 10) : 6;
-      g.fillStyle = gold;
-      g.fillRect(0, ly - 1, width, 2);
     }
     if (this.brush) {
       const a = Math.min(this.brush.x0, this.brush.x1);
@@ -1212,8 +1215,14 @@ export class TimelineView implements OnDestroy {
       g.fillText(icon, tx, yy + ROW / 2 + 1);
       tx += 18;
     } else if (w > 30) {
-      this.glyphAt(g, `kind:${e.kind}`, tx - 2, yy + ROW / 2 - 7, 14, '#fffaf0');
-      tx += 17;
+      // a dark bed, so the icon stands out on a bar of its own colour
+      g.fillStyle = 'rgba(7,8,12,0.6)';
+      g.beginPath();
+      g.arc(tx + 7, yy + ROW / 2, 11, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#fffaf0';
+      this.glyphAt(g, `kind:${e.kind}`, tx - 2, yy + ROW / 2 - 9, 18);
+      tx += 23;
     }
     g.font = `${hov || sel ? 600 : 500} 12.5px Inter, sans-serif`;
     if (w - (tx - x0) > 40) g.fillText(this.ellipsis(g, name, w - (tx - x0) - 8), tx, yy + ROW / 2 + 0.5);
@@ -1222,11 +1231,11 @@ export class TimelineView implements OnDestroy {
   }
 
   private planet(g: CanvasRenderingContext2D, x: number, y: number, body: string, r: number): void {
-    drawPlanet(g, x, y, body, r);
+    drawPlanet(g, x, y, body, r, this.repaint);
   }
 
   private moon(g: CanvasRenderingContext2D, x: number, y: number, r: number, phase: number): void {
-    drawMoon(g, x, y, r, phase);
+    drawMoon(g, x, y, r, phase, this.repaint);
   }
 
   /** Greedy packing into rows (earliest first) with room for labels; the most telling rows first. */

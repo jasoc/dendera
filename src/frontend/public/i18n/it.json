@@ -8,6 +8,7 @@
     "observatory": "Osservatorio",
     "schools": "Scuole",
     "journal": "Diario",
+    "debug": "Debug",
     "profile": "Profilo"
   },
   "locale": {
@@ -116,7 +117,7 @@
       "decade": "Decennio"
     },
     "lane": {
-      "sky": "Cielo lento",
+      "slow": "Cielo lento",
       "facts": "Fatti",
       "journal": "Diario",
       "ephemeris": "Effemeride",
@@ -144,7 +145,7 @@
       "4": "La fascia dorata è il segno del tuo Sole. La linea verticale è l'istante scelto: clicca altrove per spostarlo.",
       "5": "Le linee piatte (Urano, Nettuno, Plutone) sono i pianeti lenti: un loro transito dura mesi e capita di rado.",
       "6": "Trascina col tasto sinistro per spostarti nel tempo; col destro disegni un periodo e ci zoomi sopra. Doppio clic: vista di partenza. Alt + rotella zooma, Alt + Shift + rotella allarga l'effemeride.",
-      "7": "Ogni riga si chiude con ▾, si espande con +N e si sposta trascinando il suo nome. «Ripristina» torna all'ordine di partenza."
+      "7": "In alto le righe disegnate (effemeride, Luna, curve, diario), sotto gli eventi, dalle righe meno affollate alle più piene: queste partono chiuse. Un clic sul nome chiude o apre una riga, +N la mostra tutta. «Ripristina» torna alla vista di partenza."
     },
     "retrograde": "retrogrado",
     "reset": "Ripristina",
@@ -223,7 +224,15 @@
     "history": "Giorni scritti",
     "empty": "Il diario è vuoto: comincia da oggi."
   },
+  "figure": {
+    "vesalius": "Figura: da Vesalio, Epitome (ed. Fontanus, Amsterdam 1642), Wellcome Collection, CC BY 4.0 (creativecommons.org/licenses/by/4.0), ritagliata e colorata."
+  },
   "profile": {
+    "sex": "Sesso biologico (alla nascita)",
+    "sexUnset": "Scegli…",
+    "sexes": { "female": "Femminile", "male": "Maschile", "intersex": "Intersessuale (dalla nascita)" },
+    "sexHint": "Sceglie la figura nel 3D e i cicli del Jing. Per intersessuale: figura femminile, nessun ciclo (il Suwen non ne dà uno).",
+    "sexMissing": "Serve per continuare: sceglie la figura nel 3D e i cicli della medicina cinese.",
     "kicker": "Chi sei",
     "title": "Profilo",
     "new": "Nuovo profilo",

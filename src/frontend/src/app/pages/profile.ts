@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
+import { Sex, figureFor } from '../core/figures';
 import { I18n, LOCALES, Locale, TPipe } from '../core/i18n';
 import { NarratorSettings, Place, Profile, ProfileInput, RetentionState } from '../core/models';
 import { Store } from '../core/store';
@@ -56,6 +57,14 @@ import { Store } from '../core/store';
             </select>
           </label>
         </div>
+        <label>{{ 'profile.sex' | t }}
+          <select [ngModel]="form().sex ?? ''" (ngModelChange)="set({ sex: $event || null })">
+            <option value="" disabled hidden>{{ 'profile.sexUnset' | t }}</option>
+            @for (s of sexes; track s) { <option [value]="s">{{ 'profile.sexes.' + s | t }}</option> }
+          </select>
+        </label>
+        <p class="meta">{{ (form().sex ? 'profile.sexHint' : 'profile.sexMissing') | t }}</p>
+        @if (credit(); as c) { <p class="meta">{{ c | t }}</p> }
         <fieldset>
           <legend>{{ 'profile.schools' | t }}</legend>
           @for (s of store.catalog()?.schools ?? []; track s.id) {
@@ -63,7 +72,7 @@ import { Store } from '../core/store';
           }
         </fieldset>
         <div class="actions">
-          <button type="button" class="d-btn primary" (click)="save()">{{ 'common.save' | t }}</button>
+          <button type="button" class="d-btn primary" [disabled]="!form().sex" (click)="save()">{{ 'common.save' | t }}</button>
           @if (form().id) { <button type="button" class="d-btn danger" (click)="remove()">{{ 'profile.delete' | t }}</button> }
           @if (message()) { <span class="ok">{{ message() }}</span> }
           @if (error()) { <span class="error">{{ error() }}</span> }
@@ -191,6 +200,8 @@ export class ProfilePage {
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
   protected readonly locales = LOCALES;
+  protected readonly sexes: Sex[] = ['female', 'male', 'intersex'];
+  protected readonly credit = computed(() => figureFor(this.form().sex)?.credit);
   protected readonly form = signal<ProfileInput & { id?: number }>(this.empty());
   protected readonly birthQuery = signal('');
   protected readonly currentQuery = signal('');
@@ -334,7 +345,7 @@ export class ProfilePage {
     return {
       name: '', birthLocal: '1990-01-01T12:00', birthUtcOffsetMinutes: 60, birthTimeKnown: true, birthPlace: '', birthLatitude: 41.9,
       birthLongitude: 12.5, birthTimeZone: 'Europe/Rome', currentPlace: '', currentLatitude: 41.9, currentLongitude: 12.5,
-      currentTimeZone: 'Europe/Rome', houseSystem: 'Placidus', schools: (this.store.catalog()?.schools ?? []).map((s) => s.id), language: 'it',
+      currentTimeZone: 'Europe/Rome', houseSystem: 'Placidus', schools: (this.store.catalog()?.schools ?? []).map((s) => s.id), language: 'it', sex: null,
     };
   }
 }

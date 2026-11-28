@@ -69,6 +69,9 @@
     { "id": "septennial", "reads": { "kind": "septennial" },
       "event": { "merge": "frames", "subjects": ["septennial"] },
       "source": "Settenni della vita (Solone; Steiner)" },
+    { "id": "jing-cycle", "reads": { "kind": "jing-cycle", "tags": { "turn": ["yes"] } },
+      "event": { "merge": "frames", "subjects": ["reached"] },
+      "source": "Huangdi Neijing Suwen, cap. 1" },
 
     // ---------- the Earth's environment ----------
     { "id": "geomagnetic-storm", "reads": { "kind": "geomagnetic", "minIntensity": 0.2 },

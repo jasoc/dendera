@@ -56,6 +56,38 @@ public class TraditionalTimeTests
         Assert.NotNull(LifeTimes.DashaAt(natal, natal.Birth.BirthUtc.AddYears(100)));
     }
 
+    [Theory]
+    [InlineData("female", 6.9, "child", 7)]
+    [InlineData("female", 20, "rise", 7)]
+    [InlineData("female", 30, "full", 7)]
+    [InlineData("female", 36, "yangming", 7)]
+    [InlineData("female", 48.9, "yangming", 7)]
+    [InlineData("female", 50, "essence", 7)]
+    [InlineData("male", 31.9, "rise", 8)]
+    [InlineData("male", 41, "kidney", 8)]
+    [InlineData("male", 50, "yang", 8)]
+    [InlineData("male", 57, "liver", 8)]
+    [InlineData("male", 65, "essence", 8)]
+    public void Jing_cycles_count_sevens_for_women_and_eights_for_men(string sex, double age, string stage, int step)
+    {
+        var birth = new BirthData(new DateTimeOffset(2001, 5, 6, 10, 0, 0, TimeSpan.Zero), 37.5, 15.07, sex);
+        var c = LifeTimes.JingCycleAt(birth, birth.BirthUtc.AddDays(age * LifeTimes.YearDays))!;
+        Assert.Equal((stage, step), (c.Stage, c.Step));
+    }
+
+    [Fact]
+    public void Jing_cycle_turns_for_sixty_days_and_has_no_count_without_one_in_the_text()
+    {
+        var birth = new BirthData(new DateTimeOffset(2001, 5, 6, 10, 0, 0, TimeSpan.Zero), 37.5, 15.07, "female");
+        DateTimeOffset Day(double d) => birth.BirthUtc.AddDays(7 * LifeTimes.YearDays + d);
+        Assert.True(LifeTimes.JingCycleAt(birth, Day(59))!.Turn);
+        Assert.False(LifeTimes.JingCycleAt(birth, Day(61))!.Turn);
+        Assert.False(LifeTimes.JingCycleAt(birth, birth.BirthUtc.AddDays(1))!.Turn);
+        Assert.Null(LifeTimes.JingCycleAt(birth with { Sex = "intersex" }, Day(1)));
+        Assert.Null(LifeTimes.JingCycleAt(birth with { Sex = null }, Day(1)));
+        Assert.Null(LifeTimes.JingCycleAt(birth, birth.BirthUtc.AddDays(-1)));
+    }
+
     [Fact]
     public void Profection_moves_one_sign_a_year_from_the_ascendant()
     {

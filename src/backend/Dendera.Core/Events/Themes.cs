@@ -13,7 +13,7 @@ public sealed record Theme(string Id, IReadOnlyList<Event> Members, DateTimeOffs
 public static class Themes
 {
     /// <summary>Background facts that last years and would glue everything together.</summary>
-    private static readonly HashSet<string> Background = ["ingress", "dasha-period", "profection-year", "septennial", "hd-gate", "solar-term"];
+    private static readonly HashSet<string> Background = ["ingress", "dasha-period", "profection-year", "septennial", "jing-cycle", "hd-gate", "solar-term"];
 
     public static IReadOnlyList<Theme> Build(IEnumerable<(Event Event, int Tier, double Score)> ranked, int max = 4)
     {

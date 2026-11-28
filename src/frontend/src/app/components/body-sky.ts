@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import * as THREE from 'three';
+import { FigureSpec, WOMAN, figureFor, onFigure } from '../core/figures';
 import { I18n, TPipe } from '../core/i18n';
 import { DEvent, Moment, Relation } from '../core/models';
 import { discRadius, iconTexture, starTexture } from '../core/sky-icons';
@@ -108,7 +109,7 @@ interface Ribbon { body: string; node: string; color: THREE.Color; width: number
       @for (o of overlayDefs; track o.key) {
         <button type="button" [class.on]="overlayList().includes(o.key)" [attr.aria-pressed]="overlayList().includes(o.key)" [attr.aria-label]="'sky.overlay.' + o.key | t"
           (click)="toggleOverlay(o.key)">
-          <app-glyph [key]="'overlay:' + o.key" [size]="22" /><span>{{ 'sky.overlay.' + o.key | t }}</span>
+          <app-glyph [key]="'overlay:' + o.key" [size]="28" /><span>{{ 'sky.overlay.' + o.key | t }}</span>
         </button>
       }
     </div>
@@ -177,6 +178,10 @@ export class BodySky implements OnDestroy {
   /** The flat person: it turns to face the camera. Holds the constellation, the nodes, the HD centres, the relations. */
   private figure = new THREE.Group();
   /** The painted figure: always shown, it fades as the person becomes the Earth. */
+  /** Where the nodes stand until the profile tells which picture to show. */
+  private spec = WOMAN;
+  private shown: FigureSpec | null = null;
+  private anchors = anchorsOn(this.spec);
   private outline = new THREE.Group();
   private groups: Record<SkyOverlay, THREE.Group[]>;
   private horizon = new THREE.Group();
@@ -220,6 +225,10 @@ export class BodySky implements OnDestroy {
   private time = 0;
 
   constructor() {
+    effect(() => {
+      const f = figureFor(this.store.profile()?.sex);
+      untracked(() => this.switchFigure(f));
+    });
     this.groups = {
       horizon: [this.horizon], ecliptic: [this.ecliptic], stars: [this.stars], constellations: [this.constellations], equator: [this.equator],
       hd: [this.hdRing, this.hdCentres], influences: [this.ribbonGroup], nodes: [this.nodes, this.relationsGroup],
@@ -306,7 +315,7 @@ export class BodySky implements OnDestroy {
     this.horizon.add(this.ground());
     fetch('sky/sky.json').then((r) => r.json()).then((d) => { this.skyData = d; this.drawConstellations(); }).catch(() => undefined);
     const star = starTexture();
-    for (const [id, pos] of Object.entries(ANCHORS)) {
+    for (const [id, pos] of Object.entries(this.anchors)) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: star, color: '#bfefff', transparent: true, opacity: 0.3, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
       s.renderOrder = 5;
       s.position.set(pos[0], pos[1], 0.03);
@@ -750,7 +759,7 @@ export class BodySky implements OnDestroy {
       }
     });
     const defined = new Set(m.humanDesign.definedCenters);
-    const c = (id: string) => new THREE.Vector3(...onFigure(HD_CENTERS[id][0], HD_CENTERS[id][1]), 0.02);
+    const c = (id: string) => new THREE.Vector3(...onFigure(this.spec, HD_CENTERS[id][0], HD_CENTERS[id][1]), 0.02);
     for (const [a, b] of HD_LINKS) this.line([c(a), c(b)], '#7fe3ea', 0.3, this.hdCentres);
     for (const id of Object.keys(HD_CENTERS)) {
       const on = defined.has(id);
@@ -926,7 +935,7 @@ export class BodySky implements OnDestroy {
     const pairs: { body: string; node: string; weight: number; strong: boolean }[] = [];
     // The influences of the moment are always there; the selection's own are added first, stronger.
     const add = (e: DEvent, zones: number, weight: number, strong: boolean) => {
-      for (const b of bodiesOf(e)) for (const z of e.zones.filter((z) => ANCHORS[z]).slice(0, zones)) {
+      for (const b of bodiesOf(e)) for (const z of e.zones.filter((z) => this.anchors[z]).slice(0, zones)) {
         if (!pairs.some((p) => p.body === b && p.node === z)) pairs.push({ body: b, node: z, weight, strong });
       }
     };
@@ -1022,10 +1031,10 @@ export class BodySky implements OnDestroy {
       if (r.from === node) links.push({ to: r.to, color: schoolColor(r.school) });
       if (r.to === node) links.push({ to: r.from, color: schoolColor(r.school) });
     }
-    const a = ANCHORS[node];
+    const a = this.anchors[node];
     if (!a) return;
     for (const l of links) {
-      const b = ANCHORS[l.to];
+      const b = this.anchors[l.to];
       if (!b) continue;
       const from = new THREE.Vector3(a[0], a[1], 0.04);
       const to = new THREE.Vector3(b[0], b[1], 0.04);
@@ -1084,21 +1093,26 @@ export class BodySky implements OnDestroy {
 
   // ---------- primitives ----------
 
-  /**
-   * The person is Leonardo's Vitruvian Man (c. 1490; photo by Luc Viatour, public domain, Wikimedia Commons): the body
-   * alone, cut along its outline (no circle, square or notes) and filled with colour, Leonardo's ink on top, lit from
-   * the upper left like the planet icons (`public/figure.webp`, 1965×1957 px; `FIGURE` places it). The body nodes are
-   * points of light on it.
-   */
+  /** The person: a flat picture (`core/figures.ts` says which and where it stands); the body nodes are points of light on it. */
   private drawFigure(): void {
+    const f = this.shown;
+    for (const old of [...this.outline.children]) {
+      this.outline.remove(old);
+      const mesh = old as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+      mesh.geometry.dispose();
+      mesh.material.map?.dispose();
+      mesh.material.dispose();
+    }
+    if (!f) return;
     const material = new THREE.MeshBasicMaterial({ color: '#d9d4c8', transparent: true, opacity: 0, depthWrite: false });
-    const w = FIGURE.width / FIGURE.ppm;
-    const h = FIGURE.height / FIGURE.ppm;
+    const w = f.width / f.ppm;
+    const h = f.height / f.ppm;
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
-    plane.position.set(w / 2 - FIGURE.axis / FIGURE.ppm, FIGURE.ground / FIGURE.ppm - h / 2, 0);
+    plane.position.set(w / 2 - f.axis / f.ppm, f.ground / f.ppm - h / 2, 0);
     plane.renderOrder = 1;
     this.outline.add(plane);
-    new THREE.TextureLoader().load('figure.webp', (tex) => {
+    new THREE.TextureLoader().load(f.file, (tex) => {
+      if (this.shown !== f) { tex.dispose(); return; }
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = 4;
       material.map = tex;
@@ -1107,6 +1121,18 @@ export class BodySky implements OnDestroy {
       material.needsUpdate = true;
       this.refade(this.outline);
     });
+  }
+
+  /** Another profile, or its sex was set: the picture changes and the nodes move onto it. */
+  private switchFigure(f: FigureSpec | null): void {
+    if (f === this.shown) return;
+    this.shown = f;
+    this.spec = f ?? WOMAN;
+    this.anchors = anchorsOn(this.spec);
+    if (!this.renderer) return;
+    this.drawFigure();
+    for (const [id, s] of this.nodeSprites) s.position.set(this.anchors[id][0], this.anchors[id][1], 0.03);
+    this.rebuild(this.moment(), this.selectedEvent(), this.selectedNode());
   }
 
   /** The universe's own light: a very faint tint, a soft band along the Milky Way and two wide clouds. */
@@ -1237,24 +1263,8 @@ export class BodySky implements OnDestroy {
   }
 }
 
-/** The picture's size, its scale (px per metre), and the pixel column and row that are x = 0 and y = 0. */
-const FIGURE = { width: 1965, height: 1957, ppm: 876, axis: 982, ground: 1922 };
-/** Heights on an upright 1.8 m body → the same landmark on the standing figure of the drawing. */
-const HEIGHTS: [number, number][] = [[0, 0], [0.48, 0.45], [0.86, 0.92], [0.98, 1.04], [1.12, 1.14], [1.26, 1.33], [1.3, 1.43], [1.47, 1.53], [1.56, 1.61], [1.65, 1.68], [1.8, 1.8], [2, 2]];
-
-function along(table: [number, number][], at: number): number {
-  const i = Math.max(1, table.findIndex(([x]) => x >= at));
-  const [a, b] = [table[i - 1], table[i]];
-  return a[1] + (b[1] - a[1]) * THREE.MathUtils.clamp((at - a[0]) / (b[0] - a[0]), 0, 1);
-}
-
-/** A place on an upright symmetric body → that place on the drawing. */
-function onFigure(x: number, y: number): [number, number] {
-  return [x, along(HEIGHTS, y)];
-}
-
 /**
- * 3D anchors of the body nodes on an upright body (the figure faces +z; the person's right is −x); `ANCHORS` moves
+ * 3D anchors of the body nodes on an upright body (the figure faces +z; the person's right is −x); `anchorsOn` moves
  * them onto the painted figure. Inner layers sit near their seat, a little out so they can be told apart.
  */
 const UPRIGHT: Record<string, [number, number, number]> = {
@@ -1287,5 +1297,7 @@ const UPRIGHT: Record<string, [number, number, number]> = {
 };
 
 /** The anchors as drawn. The life domains are a ring around the person, not places on the body: they stay put. */
-const ANCHORS: Record<string, [number, number, number]> = Object.fromEntries(Object.entries(UPRIGHT).map(([id, [x, y, z]]) =>
-  [id, (id.startsWith('domain-') ? [x, y, z] : [...onFigure(x, y), z]) as [number, number, number]]));
+function anchorsOn(f: FigureSpec): Record<string, [number, number, number]> {
+  return Object.fromEntries(Object.entries(UPRIGHT).map(([id, [x, y, z]]) =>
+    [id, (id.startsWith('domain-') ? [x, y, z] : [...onFigure(f, x, y, id), z]) as [number, number, number]]));
+}

@@ -119,7 +119,7 @@ Rules of engagement:
 - **Chinese medicine (TCM)**: the twelve zang-fu and their meridians, the five phases and their
   seasons (from the 24 solar terms), the 24-hour organ clock, the six climatic excesses, the seven
   emotions, the five Shen, the vital substances, the Sheng and Ke cycles. It writes into its own
-  nodes (`zf-*`, Shen, substances); the five-element table is in `rules/tcm.json` ("tables").
+  nodes (`zf-*`, Shen, substances); the Jing cycles of Suwen 1 (7 years female, 8 male, none for intersex: `jing-cycle`); the five-element table is in `rules/tcm.json` ("tables").
 - **Tantric yoga**: seven chakras (Ṣaṭ-cakra-nirūpaṇa), the nadis Ida (lunar), Pingala (solar),
   Sushumna (opens at sandhya, dawn and dusk), Svara yoga (Shiva Swarodaya) for day/night and the
   lunar fortnight; planets in the chakras after Frawley (a modern synthesis, said so in the file).
@@ -253,7 +253,18 @@ dendera/
   `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`, `.card` inside components…): a global
   `.bar { height: 3px }` once squashed the timeline toolbar; prefix component classes or keep them scoped.
   Every school, influence, signal kind and 3D overlay has its own icon in **Dendera's pack** (`core/glyphs.ts`,
-  `<app-glyph key="school:tcm">`), in the manner of the planet icons: add one for every new kind, influence or school.
+  `<app-glyph key="school:tcm">`): add one for every new kind, influence or school. **Icons are SVG, one source** (2026-11-28):
+  `core/icon-paint.ts` holds the materials (five tones each) and the pieces (plate, pipe, bezel, screw, ball). **Enamel**:
+  light from the upper left, a glossy reflection, a soft light and shade that stop before the middle, a clear dark edge in the material's greyed
+  shade, a faint back light below (cyan on warm, violet on cold). The mechanical look is a hint (a few notches, joints,
+  screws), never gears everywhere; no halos; one main material plus one or two accents; readable at 14 px. The **planets**
+  (`core/sky-icons.ts`) are the opposite: fully round by gradient (broad light, shade fading slowly into the flat colour,
+  darker limb) with one sign in their own hue on true spherical geometry; no white, no halo. `<app-glyph>`, canvas
+  (`drawSvg`, which paints large, scales down and repaints once loaded) and 3D textures all come from the same SVG.
+  The look is a profile of `core/icon-tune.ts` (twelve, plainest to richest, with eight sliders): the app uses **Smalto**
+  (glossy enamel, chosen by Paride 2026-11-28). The debug page `/debug/icone`
+  (`pages/debug-icons.ts`, in the menu and in the bundle only in development) shows every icon, tries profiles, sliders and
+  single values on that page only (nothing is kept) and exports the choice; the app always shows the default.
   Only the interface's chrome (arrows, close, fold) uses **Material Symbols** (rounded) by symbol name. `src/index.html` loads only the used glyphs
   (`icon_names=`, sorted list): add every new name there too (`FrontendContractTests` checks it).
 - **Event hierarchy** (`Dendera.Core/Events/Hierarchy.cs`): every event gets a deterministic tier (1 Epoca, 2 Stagione,
@@ -264,10 +275,11 @@ dendera/
 - **Oggi**: the 3D full screen (left of the panel); on the right one panel with three sections (Glance cards, Events
   by tier with each fact carrying its readings, Timeline), each foldable and expandable to full screen (Esc).
   The 3D (`body-sky.ts`, 2026-11-28) is **flat iconography in an orientable space**: no realistic models. The person
-  is **Leonardo's Vitruvian Man** (public domain; the body alone, cut out and filled with colour: `public/figure.webp`),
-  upright and still on screen; the nodes are its stars, which
+  is a picture chosen by biological sex (`core/figures.ts`: one config per picture, file + numbers): man and woman after
+  **Vesalius' Epitome** (1642 ed., Wellcome, CC BY 4.0; intersex = the woman); the sex is required
+  (a profile without it is sent to its page, never guessed); the credit is in the profile page. Upright and still on screen; the nodes are its stars, which
   converge into the Earth when zooming out (everything around the body is gone before the Earth appears); the Sun, the Moon and the planets
-  are the **same icons as the timeline** (`core/sky-icons.ts`, shared canvas drawing), always visible, at their real
+  are the **same icons as the timeline** (`core/sky-icons.ts`, shared SVG), always visible, at their real
   azimuth/altitude on a compact celestial sphere. **No modes**: overlays that can be switched off (nodes, influences,
   horizon, ecliptic, stars, constellations from `public/sky/sky.json` d3-celestial BSD-3, equator, Human Design);
   with all off only the body and the bodies remain. Zooming out morphs the sky into a **compact solar system** in one
