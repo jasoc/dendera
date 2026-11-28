@@ -313,6 +313,14 @@ public sealed class NarratorScheduler(IServiceProvider services, TimeProvider cl
                             try { await glances.GlanceAsync(p, today.AddDays(d), p.Language, force: false, stoppingToken); }
                             catch (NarratorException ex) { log.LogInformation("Narrator skipped: {Reason}", ex.Message); break; }
                         }
+                        // The cards of the strongest long stories, once each.
+                        var themeService = scope.ServiceProvider.GetRequiredService<ThemeService>();
+                        try
+                        {
+                            foreach (var t in (await themeService.ThemesAsync(p, clock.GetUtcNow(), p.Language, stoppingToken)).Take(ThemeService.AutoCards))
+                                if (t.Narration is null) await themeService.WriteAsync(p, t, p.Language, false, stoppingToken);
+                        }
+                        catch (NarratorException ex) { log.LogInformation("Narrator skipped: {Reason}", ex.Message); }
                         // The week (this one, and the next from Sunday): cached, so this calls the model once per week.
                         var monday = GlanceService.MondayOf(today.DayOfWeek == DayOfWeek.Sunday ? today.AddDays(1) : today);
                         try { await glances.WeekAsync(p, monday, p.Language, force: false, stoppingToken); }
@@ -333,7 +341,7 @@ public sealed class NarratorScheduler(IServiceProvider services, TimeProvider cl
 /// <summary>Builds the glance of a day: the day's events through the narrator.</summary>
 public sealed class GlanceService(
     DenderaDb db, ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies, ContentStore content,
-    NarratorService narrator)
+    NarratorService narrator, ThemeService themes)
 {
     public async Task<(object Payload, IReadOnlySet<string> Ids, ProfileContext Ctx, DateTimeOffset At)> PayloadAsync(
         Profile p, DateOnly date, string lang, CancellationToken ct)
@@ -344,7 +352,10 @@ public sealed class GlanceService(
         var to = from.AddDays(1);
         var result = await timeline.ComputeAsync(ctx, from, to, TimeSpan.FromHours(1), ct);
         var views = new ViewBuilder(content.For(lang), content.Book, await frequencies.GetAsync(ctx));
-        var picked = NarratorService.Pick(result.Events.Select(views.Event));
+        // The long stories have their own cards: the day's glance leaves them out.
+        var told = (await themes.ThemesAsync(p, from.AddHours(12), lang, ct)).SelectMany(t => t.Members).Select(m => m.RuleKey + "|" + m.Subjects.GetValueOrDefault("natalPoint") + "|" + m.Subjects.GetValueOrDefault("transitBody") + m.Subjects.GetValueOrDefault("body")).ToHashSet();
+        var picked = NarratorService.Pick(result.Events.Select(views.Event)
+            .Where(e => e.Tier >= Hierarchy.Days && !told.Contains(e.RuleKey + "|" + e.Subjects.GetValueOrDefault("natalPoint") + "|" + e.Subjects.GetValueOrDefault("transitBody") + e.Subjects.GetValueOrDefault("body"))));
         var journal = (await db.Journal.Where(j => j.ProfileId == p.Id && j.Date <= date && j.Date > date.AddDays(-7))
                 .OrderBy(j => j.Date).ToListAsync(ct))
             .Select(j => (object)new { j.Date, j.Energy, j.Mood, j.Sleep, j.Focus, j.Stress, j.Gut, j.Head, j.Body, j.Notes }).ToList();
@@ -382,4 +393,56 @@ public static class Json
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
     };
+}
+
+/// <summary>A theme with what the UI and the narrator need: members as views, a plain title, its card if written.</summary>
+public sealed record ThemeView(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, double Score,
+    IReadOnlyList<EventView> Members, NarrationView? Narration);
+
+/// <summary>The long stories around an instant (deterministic <see cref="Themes"/>) and their narrator cards.</summary>
+public sealed class ThemeService(
+    ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies, ContentStore content, NarratorService narrator,
+    ViewCache cache)
+{
+    /// <summary>Cards the scheduler writes by itself: the strongest themes.</summary>
+    public const int AutoCards = 3;
+
+    public async Task<IReadOnlyList<ThemeView>> ThemesAsync(Profile p, DateTimeOffset at, string lang, CancellationToken ct)
+    {
+        // The themes of a day are kept for 12 hours; their cards are read fresh every time.
+        var ctx0 = factory.Create(p);
+        var list = await cache.GetOrAddAsync($"themes:{p.Id}:{ctx0.ScanKey}:{p.Schools}:{lang}:{at:yyyyMMdd}", TimeSpan.FromHours(12),
+            () => ComputeAsync(p, at, lang, ct), ct);
+        var result = new List<ThemeView>();
+        foreach (var t in list) result.Add(t with { Narration = await narrator.CachedAsync(p.Id, "theme", t.Id, Locales.Resolve(lang), null, ct) });
+        return result;
+    }
+
+    private async Task<List<ThemeView>> ComputeAsync(Profile p, DateTimeOffset at, string lang, CancellationToken ct)
+    {
+        var ctx = factory.Create(p);
+        var result = await timeline.ComputeAsync(ctx, at.AddDays(-120), at.AddDays(240), TimeSpan.FromHours(12), ct);
+        var views = new ViewBuilder(content.For(lang), content.Book, await frequencies.GetAsync(ctx));
+        var byId = result.Events.ToDictionary(e => e.Id, views.Event);
+        var themes = Themes.Build(result.Events.Select(e => (e, byId[e.Id].Tier, byId[e.Id].Score)), 6)
+            .Where(t => t.Start <= at.AddDays(60) && t.End >= at.AddDays(-7))
+            .ToList();
+        var list = new List<ThemeView>();
+        foreach (var t in themes)
+        {
+            var members = t.Members.Select(e => byId[e.Id]).ToList();
+            list.Add(new ThemeView(t.Id, string.Join(" · ", members.Take(2).Select(m => m.Title)), t.Start, t.End, t.Score, members, null));
+        }
+        return list;
+    }
+
+    /// <summary>Writes a theme's card (once; again only when forced): the span and the members are the whole payload.</summary>
+    public async Task<NarrationView> WriteAsync(Profile p, ThemeView t, string lang, bool force, CancellationToken ct)
+    {
+        if (!force && t.Narration is { } done) return done;
+        var ctx = factory.Create(p);
+        var span = $"{t.Start:yyyy-MM-dd} → {t.End:yyyy-MM-dd}";
+        var payload = NarratorService.Payload(span, t.Members.Take(10).ToList(), ctx, t.Start, []);
+        return await narrator.NarrateAsync(p.Id, "theme", t.Id, Locales.Resolve(lang), payload, t.Members.Select(m => m.Id).ToHashSet(), true, ct);
+    }
 }

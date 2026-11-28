@@ -122,31 +122,41 @@ public static class ApiEndpoints
             var views = new ViewBuilder(content.For(lang ?? p.Language), content.Book, frequencies.Get(ctx));
             var active = result.Events.Where(e => e.ActiveAt(when)).ToList();
             var sky = ChartCalculator.PlaceSky(eph.Positions(when), ctx.Natal.Cusps)
-                .Select(b => new SkyBodyView(b.Id, views.Name(b.Id), b.Longitude, b.Speed, b.Sign, b.Position, b.House, b.Retrograde))
+                .Select(b => new SkyBodyView(b.Id, views.Name(b.Id), b.Longitude, b.Speed, b.Sign, b.Position, b.House, b.Retrograde, b.Latitude))
                 .ToList();
             var hd = HumanDesign.Compute(eph, p.BirthUtc);
             var ramc = Zodiac.Norm(eph.SiderealTimeHours(when) * 15.0 + p.CurrentLongitude);
-            var angles = new AnglesView(Houses.Ascendant(ramc, eph.Obliquity(when), p.CurrentLatitude), Houses.Midheaven(ramc, eph.Obliquity(when)));
+            var angles = new AnglesView(Houses.Ascendant(ramc, eph.Obliquity(when), p.CurrentLatitude), Houses.Midheaven(ramc, eph.Obliquity(when)),
+                ramc, p.CurrentLatitude, p.CurrentLongitude, eph.Obliquity(when));
             var coverage = await timeline.CoverageAsync(when, when, clock.GetUtcNow(), ct);
             return Results.Ok(new MomentView(when, sky, views.Natal(ctx.Natal), ctx.Natal.Cusps.ToArray(),
                 result.ActiveAt(when).Select(views.Signal).OrderBy(s => s.Source).ThenBy(s => s.Key).ToList(),
                 active.Select(views.Event).ToList(), ViewBuilder.Lights(active), coverage.Select(views.Coverage).ToList(),
-                new HdView(hd.DefinedCenters.ToList(), hd.Gates.OrderBy(g => g).ToList()), frequencies.Get(ctx).Size > 0, angles));
+                new HdView(hd.DefinedCenters.ToList(), hd.Gates.OrderBy(g => g).ToList()), frequencies.Get(ctx).Size > 0, angles, eph.Helio(when)));
         });
 
         // The timeline: curves and events (facts and readings) over a window, with coverage. Any date the sources cover.
         profiles.MapGet("/{id:int}/timeline", async (int id, DateTimeOffset from, DateTimeOffset to, string? schools, string? lang,
             DenderaDb db, OwnerScope owner, ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies,
-            ContentStore content, CancellationToken ct) =>
+            ContentStore content, ViewCache cache, TimeProvider clock, CancellationToken ct) =>
         {
             var l = content.For(lang);
             if (to <= from) return Results.BadRequest(new { error = l.T("error.rangeInverted") });
             if ((to - from).TotalDays > MaxTimelineDays) return Results.BadRequest(new { error = l.T("error.rangeTooLong", ("days", MaxTimelineDays)) });
             if (await Find(db, owner, id) is not { } p) return Results.NotFound();
             var ctx = factory.Create(p, ProfileContextFactory.ParseOverride(schools));
+            // A whole calendar year is kept in SQLite: past years for a month, the current one for a few hours.
+            var wholeYear = from.UtcDateTime is { Month: 1, Day: 1 } && to == from.AddYears(1);
+            var key = $"tl:{p.Id}:{ctx.ScanKey}:{p.Schools}:{schools}:{lang ?? p.Language}:{from:yyyyMMddHH}";
+            if (wholeYear && await cache.GetAsync(key, ct) is { } hit) return Results.Content(hit, "application/json");
             var result = await timeline.ComputeAsync(ctx, from, to, null, ct);
-            var views = new ViewBuilder(content.For(lang ?? p.Language), content.Book, frequencies.Get(ctx));
-            return Results.Ok(views.Timeline(result, ctx.Natal));
+            var views = new ViewBuilder(content.For(lang ?? p.Language), content.Book, await frequencies.GetAsync(ctx));
+            var view = views.Timeline(result, ctx.Natal);
+            if (!wholeYear) return Results.Ok(view);
+            var json = System.Text.Json.JsonSerializer.Serialize(view, Json.Options);
+            var past = to < clock.GetUtcNow().AddDays(-ArchivedProvider.LiveDays);
+            await cache.SetAsync(key, json, past ? TimeSpan.FromDays(30) : TimeSpan.FromHours(6), ct);
+            return Results.Content(json, "application/json");
         });
 
         // ---------- journal ----------
@@ -209,6 +219,26 @@ public static class ApiEndpoints
         });
 
         // ---------- narrator ----------
+        // Retention: how long signals, narrations, readings and cached views are kept; and what is stored now.
+        api.MapGet("/settings/retention", async (DenderaDb db, CancellationToken ct) => Results.Ok(new
+        {
+            settings = await RetentionService.ReadAsync(db, ct),
+            stored = new
+            {
+                samples = await db.Samples.CountAsync(ct), sampleDays = await db.SampleDays.CountAsync(ct),
+                narrations = await db.Narrations.CountAsync(ct), readings = await db.Readings.CountAsync(ct), views = await db.Views.CountAsync(ct),
+            },
+        }));
+        api.MapPut("/settings/retention", async (RetentionSettings input, DenderaDb db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var clean = new RetentionSettings(Math.Max(0, input.SignalsDays), Math.Max(0, input.NarrationsDays), Math.Max(0, input.ReadingsDays), Math.Max(0, input.CacheDays));
+            await RetentionService.WriteAsync(db, clean, ct);
+            var removed = await RetentionService.CleanAsync(db, clock.GetUtcNow(), ct);
+            return Results.Ok(new { settings = clean, removed });
+        });
+        // Empties the computed views (timelines, themes, frequency tables): they are rebuilt on demand.
+        api.MapDelete("/settings/cache", async (DenderaDb db, CancellationToken ct) => Results.Ok(new { removed = await db.Views.ExecuteDeleteAsync(ct) }));
+
         api.MapGet("/settings/narrator", async (NarratorService narrator, CancellationToken ct) =>
             Results.Ok(await narrator.SettingsAsync(ct)));
 
@@ -243,6 +273,23 @@ public static class ApiEndpoints
                 })
                 .ToList();
             return Results.Ok(list);
+        });
+
+        // The long stories around an instant, with their cards if written.
+        profiles.MapGet("/{id:int}/themes", async (int id, DateTimeOffset? at, string? lang, DenderaDb db, OwnerScope owner,
+            ThemeService themes, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            return Results.Ok(await themes.ThemesAsync(p, at ?? clock.GetUtcNow(), lang ?? p.Language, ct));
+        });
+        profiles.MapPost("/{id:int}/themes/{themeId}", async (int id, string themeId, DateTimeOffset? at, string? lang, bool? force,
+            DenderaDb db, OwnerScope owner, ThemeService themes, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            var t = (await themes.ThemesAsync(p, at ?? clock.GetUtcNow(), lang ?? p.Language, ct)).FirstOrDefault(x => x.Id == themeId);
+            if (t is null) return Results.NotFound();
+            try { return Results.Ok(await themes.WriteAsync(p, t, lang ?? p.Language, force ?? false, ct)); }
+            catch (NarratorException ex) { return Results.BadRequest(new { error = ex.Message }); }
         });
 
         // The week's summary (cached; POST writes it).

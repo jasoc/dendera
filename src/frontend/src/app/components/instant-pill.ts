@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { TPipe } from '../core/i18n';
 import { Store } from '../core/store';
+import { MatButtonModule } from '@angular/material/button';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { I18n, TPipe } from '../core/i18n';
 import { Icon } from './icon';
 
 /**
@@ -9,18 +12,20 @@ import { Icon } from './icon';
  */
 @Component({
   selector: 'app-instant',
-  imports: [TPipe, Icon],
+  imports: [TPipe, Icon, MatButtonModule, MatDatepickerModule, MatTooltipModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="pill glass">
-      <button type="button" class="step" (click)="shift(-1)" [attr.aria-label]="'home.prevDay' | t"><app-icon name="chevron_left" [size]="18" /></button>
-      <input type="date" [value]="dateValue()" (change)="setDate($any($event.target).value)" [attr.aria-label]="'home.instant' | t" />
+      <button matIconButton (click)="shift(-1)" [attr.aria-label]="'home.prevDay' | t" [matTooltip]="'home.prevDay' | t"><app-icon name="chevron_left" [size]="18" /></button>
+      <input class="dp-anchor" [matDatepicker]="dp" [value]="store.instant()" (dateChange)="pickDate($event.value)" tabindex="-1" aria-hidden="true" />
+      <button matButton class="date" (click)="dp.open()" [attr.aria-label]="'home.instant' | t">{{ dateLabel() }}</button>
+      <mat-datepicker #dp />
       <input type="time" [value]="timeValue()" (change)="setTime($any($event.target).value)" [attr.aria-label]="'home.instantTime' | t" />
-      <button type="button" class="step" (click)="shift(1)" [attr.aria-label]="'home.nextDay' | t"><app-icon name="chevron_right" [size]="18" /></button>
-      <button type="button" class="step" [class.playing]="playing()" (click)="toggle()" [attr.aria-label]="'home.play' | t"><app-icon [name]="playing() ? 'pause' : 'play_arrow'" [size]="18" /></button>
+      <button matIconButton (click)="shift(1)" [attr.aria-label]="'home.nextDay' | t" [matTooltip]="'home.nextDay' | t"><app-icon name="chevron_right" [size]="18" /></button>
+      <button matIconButton [class.playing]="playing()" (click)="toggle()" [attr.aria-label]="'home.play' | t" [matTooltip]="'home.play' | t"><app-icon [name]="playing() ? 'pause' : 'play_arrow'" [size]="18" /></button>
       <button type="button" class="speed" (click)="stepDays.set(stepDays() === 1 ? 7 : stepDays() === 7 ? 30 : 1)">{{ 'home.playStep' | t: { n: stepDays() } }}</button>
       <span class="sep"></span>
-      <button type="button" class="now" [class.on]="!store.at()" (click)="store.at.set(null)">{{ 'home.now' | t }}</button>
+      <button [matButton]="store.at() ? 'text' : 'tonal'" class="now" (click)="store.at.set(null)">{{ 'home.now' | t }}</button>
       @if (store.momentLoading()) { <span class="spin" aria-hidden="true"></span> }
     </div>
     @if (uncovered().length) {
@@ -29,6 +34,8 @@ import { Icon } from './icon';
   `,
   styles: `
     :host { display: inline-grid; gap: 6px; justify-items: start; }
+    .dp-anchor { width: 0; height: 0; padding: 0; border: 0; opacity: 0; position: absolute; }
+    .date { font-family: var(--font-mono); }
     .pill { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; box-shadow: none; }
     input { background: transparent; border: 0; padding: 6px 6px; font: 500 13px var(--font-mono); color: var(--text); width: auto; }
     input[type='time'] { width: 92px; }
@@ -46,6 +53,15 @@ import { Icon } from './icon';
 })
 export class InstantPill implements OnDestroy {
   protected readonly store = inject(Store);
+  private readonly i18n = inject(I18n);
+  protected readonly dateLabel = computed(() => this.i18n.date(this.store.instant(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }));
+
+  protected pickDate(d: Date | null): void {
+    if (!d) return;
+    const t = new Date(this.store.instant());
+    t.setFullYear(d.getFullYear(), d.getMonth(), d.getDate());
+    this.store.at.set(t);
+  }
   /** Playback: the instant moves forward by itself, a step every ~0.7 s once the previous moment has arrived. */
   protected readonly playing = signal(false);
   protected readonly stepDays = signal(1);

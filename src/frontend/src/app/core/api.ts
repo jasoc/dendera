@@ -15,6 +15,9 @@ import {
   Timeline,
   TrackRecord,
   Upcoming,
+  Retention,
+  RetentionState,
+  ThemeView,
 } from './models';
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -58,10 +61,16 @@ export class Api {
   deleteJournal = (id: number, date: string) => this.send<void>('DELETE', `/profiles/${id}/journal/${date}`);
   trackRecord = (id: number) => this.get<TrackRecord>(`/profiles/${id}/track-record`);
 
+  retention = () => this.get<RetentionState>('/settings/retention');
+  saveRetention = (r: Retention) => this.send<{ settings: Retention; removed: number }>('PUT', '/settings/retention', r);
+  clearCache = () => this.send<{ removed: number }>('DELETE', '/settings/cache', null);
   narratorSettings = () => this.get<NarratorSettings>('/settings/narrator');
   narratorModels = (endpoint?: string) => this.get<{ id: string; name: string }[]>('/settings/narrator/models', { endpoint });
   saveNarratorSettings = (s: Partial<NarratorSettings> & { apiKey?: string; clearKey?: boolean }) =>
     this.send<NarratorSettings>('PUT', '/settings/narrator', s);
+  themes = (id: number, at: string) => this.get<ThemeView[]>(`/profiles/${id}/themes`, { at });
+  writeTheme = (id: number, themeId: string, at: string, force = false) =>
+    this.send<Narration>('POST', `/profiles/${id}/themes/${themeId}`, null, { at, force });
   upcoming = (id: number) => this.get<Upcoming[]>(`/profiles/${id}/upcoming`, {});
   week = (id: number) => this.get<GlanceState>(`/profiles/${id}/week`, {});
   writeWeek = (id: number, force = false) => this.send<Narration>('POST', `/profiles/${id}/week`, null, { force });

@@ -1,39 +1,52 @@
-// Dendera — design system.
-// An ancient temple seen through a modern instrument: night stone and black marble, gold leaf, lapis lazuli,
-// carnelian and malachite (the pigments of the Dendera ceiling), on calm translucent surfaces with fine hairlines.
-// Type: Cormorant Garamond (titles, carved-inscription feel), Inter (interface), IBM Plex Mono (numbers).
+// Dendera — design system (2026-11-28, "Isu").
+// An ancient civilisation that looks advanced to us: obsidian and dark stone, a cold luminous cyan (the glyphs that
+// light up) and a little gold. The UI is flat and quiet, Material You (M3) in spirit and through Angular Material where
+// it is used; all the atmosphere (light, depth, glow) belongs to the full-screen 3D behind it.
+// Type: Space Grotesk (reading and interface: geometric, with character), Unbounded (titles and labels: wide, carved,
+// the "glyph" voice), JetBrains Mono (numbers).
 // Every colour is a token; components use the tokens, never literals.
+@use '@angular/material' as mat;
+
+html {
+  @include mat.theme((
+    color: (theme-type: dark, primary: mat.$cyan-palette, tertiary: mat.$orange-palette),
+    typography: (plain-family: 'Space Grotesk', brand-family: 'Unbounded'),
+    density: -1,
+  ));
+}
 
 :root {
   color-scheme: dark;
 
-  // Stone and marble
-  --bg: #0a0b0f;
-  --bg-2: #111318;
-  --surface: rgba(22, 23, 29, 0.72);
-  --surface-strong: rgba(18, 19, 24, 0.9);
-  --surface-solid: #16171d;
-  --surface-raised: rgba(255, 248, 232, 0.04);
-  --line: rgba(242, 232, 210, 0.09);
-  --line-strong: rgba(242, 232, 210, 0.18);
+  // Obsidian, in M3 tonal surface steps
+  --bg: #06080b;
+  --bg-2: #0c1014;
+  --surface: rgba(14, 18, 22, 0.86);
+  --surface-strong: #10151a;
+  --surface-solid: #131920;
+  --surface-raised: rgba(160, 230, 240, 0.05);
+  --line: rgba(170, 225, 235, 0.08);
+  --line-strong: rgba(170, 225, 235, 0.16);
 
   // Ink
-  --text: #f1ebdf;
-  --muted: #a49c8b;
-  --faint: #6f695e;
+  --text: #e4ecee;
+  --muted: #8d9ba1;
+  --faint: #5b676c;
 
-  // Pigments
-  --gold: #d4b066;
-  --gold-soft: rgba(212, 176, 102, 0.14);
-  --lapis: #6688d8;
+  // Glyph light and pigments
+  --isu: #7fe3ea;
+  --isu-soft: rgba(127, 227, 234, 0.12);
+  --gold: #d9b56c;
+  --gold-soft: rgba(217, 181, 108, 0.14);
+  --lapis: #6c8fe0;
   --turquoise: #56b3a8;
-  --carnelian: #d0643f;
-  --malachite: #5aa883;
-  --ochre: #d99a4e;
+  --carnelian: #e0704c;
+  --malachite: #5fb48a;
+  --ochre: #dfa055;
 
   // Roles
-  --accent: var(--gold);
-  --accent-ink: #1b1508;
+  --accent: var(--isu);
+  --accent-ink: #062126;
   --warn: var(--ochre);
   --danger: var(--carnelian);
   --ok: var(--malachite);
@@ -44,41 +57,29 @@
   --hud-glass: var(--surface);
   --hud-glass-strong: var(--surface-strong);
   --violet: var(--lapis);
+  --marble: linear-gradient(transparent, transparent);
 
   // Type
-  --font-title: 'Cormorant Garamond', 'Cormorant', Georgia, serif;
-  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --font-ui: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-title: 'Unbounded', 'Space Grotesk', sans-serif;
+  --font-display: 'Unbounded', 'Space Grotesk', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-symbols: 'Segoe UI Symbol', 'Noto Sans Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif;
 
-  // Shape and depth
-  --r-l: 22px;
-  --r-m: 14px;
-  --r-s: 10px;
-  --blur: blur(26px) saturate(140%);
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 248, 232, 0.04) inset;
-  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-
-  // Black marble: faint diagonal veins over the surfaces
-  --marble:
-    linear-gradient(118deg, transparent 0 38%, rgba(242, 232, 210, 0.035) 41%, transparent 46% 100%),
-    linear-gradient(162deg, transparent 0 62%, rgba(242, 232, 210, 0.025) 64%, transparent 69% 100%),
-    linear-gradient(74deg, transparent 0 18%, rgba(212, 176, 102, 0.03) 20%, transparent 24% 100%);
+  // Shape and depth: M3 shapes, almost no shadow
+  --r-l: 24px;
+  --r-m: 16px;
+  --r-s: 12px;
+  --blur: none;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; color: var(--text); font-family: var(--font-ui); font-size: 14px; -webkit-font-smoothing: antialiased; }
-body {
-  min-height: 100dvh;
-  background:
-    radial-gradient(1100px 620px at 50% -12%, rgba(102, 136, 216, 0.13), transparent 62%),
-    radial-gradient(900px 600px at 105% 105%, rgba(212, 176, 102, 0.07), transparent 60%),
-    var(--marble),
-    var(--bg);
-  background-attachment: fixed;
-}
+body { min-height: 100dvh; background: var(--bg); }
 a { color: var(--accent); }
-::selection { background: var(--gold-soft); }
+::selection { background: var(--isu-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 
@@ -88,49 +89,42 @@ a { color: var(--accent); }
   font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; -webkit-font-smoothing: antialiased;
 }
 
-// ---------- surfaces ----------
-.glass {
-  background: var(--marble), var(--surface);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
-  border: 1px solid var(--line);
-  border-radius: var(--r-l);
-  box-shadow: var(--shadow);
-}
+// ---------- surfaces: flat M3 containers ----------
+.glass { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
 
 // ---------- type ----------
-.d-title { margin: 0; font: 500 clamp(30px, 4vw, 44px) / 1.05 var(--font-title); letter-spacing: 0.01em; text-wrap: balance; }
-.d-kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); }
-.d-label { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
-.d-lede { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 66ch; }
+.d-title { margin: 0; font: 600 clamp(26px, 3.4vw, 36px) / 1.15 var(--font-title); letter-spacing: -0.01em; text-wrap: balance; }
+.d-kicker { margin: 0; font: 600 9.5px var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
+.d-label { margin: 0; font: 500 9px var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.d-lede { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 66ch; }
 .d-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 
-// ---------- controls ----------
+// ---------- controls: M3 buttons, segmented buttons, chips ----------
 .d-btn {
-  display: inline-flex; align-items: center; gap: 6px; font: 500 13px var(--font-ui); color: var(--text);
-  background: var(--surface-raised); border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 14px;
-  cursor: pointer; transition: border-color 0.2s var(--ease), background 0.2s var(--ease); text-decoration: none;
+  display: inline-flex; align-items: center; gap: 6px; font: 600 13px var(--font-ui); color: var(--accent);
+  background: transparent; border: 1px solid var(--line-strong); border-radius: 999px; padding: 7px 16px; min-height: 34px;
+  cursor: pointer; transition: background 0.2s var(--ease); text-decoration: none;
 }
-.d-btn:hover { border-color: var(--accent); }
-.d-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
-.d-btn.primary:hover { filter: brightness(1.06); }
-.d-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); background: transparent; }
-.d-btn:disabled { opacity: 0.55; cursor: progress; }
+.d-btn:hover { background: var(--isu-soft); }
+.d-btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.d-btn.primary:hover { filter: brightness(1.08); }
+.d-btn.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.d-btn:disabled { opacity: 0.5; cursor: progress; }
 
-// Segmented control (Apple-style)
-.d-seg { display: inline-flex; padding: 3px; gap: 2px; background: rgba(255, 248, 232, 0.05); border: 1px solid var(--line); border-radius: 999px; }
+.d-seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: 999px; overflow: hidden; }
 .d-seg button {
-  font: 500 12px var(--font-ui); color: var(--muted); background: transparent; border: 0; border-radius: 999px;
-  padding: 5px 12px; cursor: pointer; transition: background 0.2s var(--ease), color 0.2s var(--ease); white-space: nowrap;
+  font: 600 12px var(--font-ui); color: var(--text); background: transparent; border: 0; border-left: 1px solid var(--line-strong);
+  padding: 6px 13px; cursor: pointer; transition: background 0.2s var(--ease); white-space: nowrap;
 }
-.d-seg button:hover { color: var(--text); }
-.d-seg button.on { background: rgba(242, 232, 210, 0.12); color: var(--text); }
+.d-seg button:first-child { border-left: 0; }
+.d-seg button:hover { background: var(--surface-raised); }
+.d-seg button.on { background: var(--isu-soft); color: var(--accent); }
 
-.d-chip { display: inline-flex; align-items: center; gap: 6px; font: 500 11px var(--font-ui); letter-spacing: 0.04em; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 2px 9px; }
+.d-chip { display: inline-flex; align-items: center; gap: 6px; font: 600 11px var(--font-ui); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 8px; padding: 2px 9px; }
 
 input, textarea, select {
-  background: rgba(255, 248, 232, 0.04); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r-s);
+  background: var(--surface-raised); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--r-s);
   padding: 9px 11px; font: 14px var(--font-ui); color-scheme: dark; transition: border-color 0.2s var(--ease);
 }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
@@ -140,11 +134,11 @@ label { color: var(--muted); }
 .topbar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 16px;
   padding: 10px max(18px, env(safe-area-inset-right)) 10px max(18px, env(safe-area-inset-left));
-  background: rgba(10, 11, 15, 0.7); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur);
+  background: rgba(6, 8, 11, 0.82);
   border-bottom: 1px solid var(--line);
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
-.brand span { font: 500 22px var(--font-title); letter-spacing: 0.06em; }
+.brand span { font: 700 15px var(--font-display); letter-spacing: 0.32em; text-transform: uppercase; }
 .logo { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.2; }
 .logo .sun { fill: var(--accent); stroke: none; }
 nav.main-nav { margin: 0 auto; }
@@ -153,7 +147,7 @@ nav.main-nav a {
   padding: 6px 13px; border-radius: 999px; transition: color 0.2s var(--ease), background 0.2s var(--ease);
 }
 nav.main-nav a:hover { color: var(--text); }
-nav.main-nav a.active { color: var(--text); background: rgba(242, 232, 210, 0.1); }
+nav.main-nav a.active { color: var(--accent); background: var(--isu-soft); }
 .who { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); text-decoration: none; font: 500 13px var(--font-ui); }
 .who.active, .who:hover { color: var(--accent); }
 

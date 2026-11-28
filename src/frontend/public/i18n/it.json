@@ -75,7 +75,33 @@
     },
     "upcoming": "In arrivo",
     "week": "La settimana",
-    "weekAsk": "Scrivi la settimana con l'AI"
+    "weekAsk": "Scrivi la settimana con l'AI",
+    "sec": {
+      "glance": "Glance",
+      "events": "Eventi",
+      "time": "Tempo",
+      "selection": "Selezione"
+    },
+    "card": {
+      "day": "Oggi",
+      "theme": "Storia lunga"
+    },
+    "collapse": "Riduci",
+    "tier": {
+      "1": "Epoca",
+      "2": "Stagione",
+      "3": "Giorni",
+      "4": "Dettagli"
+    },
+    "moreReadings": "altre {n} letture",
+    "allCards": "Tutte le schede",
+    "flow": {
+      "facts": "Fatti",
+      "readings": "Letture che ne derivano",
+      "signal": "dai segnali"
+    },
+    "only": "Apri solo questo",
+    "selectHint": "Clicca qualcosa nel 3D (una parte del corpo, un pianeta, una stella, un centro) o un evento: qui vedi i suoi segnali, i fatti e le letture che lo toccano."
   },
   "timeline": {
     "fold": "Scala dell'effemeride",
@@ -122,7 +148,8 @@
     "retrograde": "retrogrado",
     "reset": "Ripristina",
     "collapseAll": "Chiudi tutto",
-    "expandAll": "Apri tutto"
+    "expandAll": "Apri tutto",
+    "more": "Altre azioni"
   },
   "detail": {
     "why": "Perché",
@@ -140,7 +167,18 @@
     "relations": "Relazioni",
     "onNode": "Cosa ci arriva adesso",
     "nothingOnNode": "Nessuna lettura su questo nodo in questa finestra.",
-    "intensity": "Intensità"
+    "intensity": "Intensità",
+    "kind": {
+      "node": "Corpo",
+      "planet": "Pianeta",
+      "star": "Stella",
+      "hd": "Centro Human Design"
+    },
+    "house": "casa {n}",
+    "signals": "Segnali",
+    "facts": "Fatti che lo coinvolgono",
+    "readingsBySchool": "Letture delle scuole",
+    "nothingOnSky": "Adesso nessun segnale o evento lo coinvolge."
   },
   "observatory": {
     "kicker": "Fatti, nessuna interpretazione",
@@ -247,5 +285,37 @@
     "9": "Capricorno",
     "10": "Acquario",
     "11": "Pesci"
+  },
+  "sky": {
+    "overlays": "Livelli del cielo",
+    "view": {
+      "body": "Corpo",
+      "south": "Sud",
+      "zenith": "Zenit",
+      "sky": "Cielo",
+      "solar": "Sistema solare"
+    },
+    "overlay": {
+      "nodes": "Nodi del corpo",
+      "influences": "Influenze",
+      "horizon": "Orizzonte",
+      "ecliptic": "Eclittica e segni",
+      "stars": "Stelle",
+      "constellations": "Costellazioni",
+      "equator": "Equatore celeste",
+      "hd": "Human Design"
+    }
+  },
+  "retention": {
+    "title": "Dati e conservazione",
+    "lede": "Quanto tempo Dendera tiene i dati nel database (giorni; 0 = per sempre). I segnali passati scaricati una volta restano qui e non si scaricano più; le viste calcolate (timeline, storie, frequenze) si ricalcolano da sole quando scadono.",
+    "signalsDays": "Segnali registrati (meteo, Kp, Schumann…)",
+    "narrationsDays": "Testi dell'AI (glance, schede, eventi)",
+    "readingsDays": "Previsioni registrate (per il diario)",
+    "cacheDays": "Viste calcolate (timeline, storie, frequenze)",
+    "stored": "Nel database: {samples} campioni su {days} giorni-fonte, {narrations} testi, {readings} previsioni, {views} viste.",
+    "clearCache": "Svuota le viste calcolate",
+    "saved": "Salvato: {n} righe rimosse.",
+    "cleared": "Viste svuotate: {n}."
   }
 }

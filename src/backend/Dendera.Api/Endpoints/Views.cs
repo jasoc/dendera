@@ -39,7 +39,7 @@ public sealed record TimelineView(
 
 public sealed record NatalPointView(string Id, string Name, double Longitude, string Position, int House, bool Retrograde);
 
-public sealed record SkyBodyView(string Id, string Name, double Longitude, double Speed, string Sign, string Position, int? House, bool Retrograde);
+public sealed record SkyBodyView(string Id, string Name, double Longitude, double Speed, string Sign, string Position, int? House, bool Retrograde, double Latitude = 0);
 
 public sealed record NodeLightView(string Node, double Light, string Valence, IReadOnlyList<string> Events);
 
@@ -48,10 +48,11 @@ public sealed record HdView(IReadOnlyList<string> DefinedCenters, IReadOnlyList<
 public sealed record MomentView(
     DateTimeOffset At, IReadOnlyList<SkyBodyView> Sky, IReadOnlyList<NatalPointView> Natal, double[] NatalCusps,
     IReadOnlyList<SignalView> Signals, IReadOnlyList<EventView> Events, IReadOnlyList<NodeLightView> Lights,
-    IReadOnlyList<CoverageView> Coverage, HdView HumanDesign, bool FrequenciesReady, AnglesView Angles);
+    IReadOnlyList<CoverageView> Coverage, HdView HumanDesign, bool FrequenciesReady, AnglesView Angles, IReadOnlyList<HelioPosition>? Helio = null);
 
-/// <summary>The sky's angles now, at the person's current place: where the horizon and the meridian are.</summary>
-public sealed record AnglesView(double Asc, double Mc);
+/// <summary>The sky's frame now at the person's current place: the angles, and what turns any sky position into
+/// azimuth and altitude (local sidereal time in degrees, latitude, obliquity).</summary>
+public sealed record AnglesView(double Asc, double Mc, double Lst = 0, double Latitude = 0, double Longitude = 0, double Obliquity = 23.44);
 
 /// <summary>Turns core objects into localized views. One per request (a locale and the frequency table).</summary>
 public sealed class ViewBuilder(Localizer l, RuleBook book, FrequencyTable frequencies)

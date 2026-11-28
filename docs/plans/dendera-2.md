@@ -260,7 +260,20 @@ language-neutral; a climate table (the last 10 years of Open-Meteo and GFZ at th
 storm events a frequency; per-pass tags in the engine (each retrograde keeps its own sign); the Docker image builds and
 answers.
 
+Done after (2026-11-28, second round): deterministic event hierarchy (tiers and scores) and themes (long stories per
+slow planet, one narrator card each, cached by theme id; the daily glance no longer repeats them); the Oggi page as
+full-screen 3D + one right panel with three foldable/full-screen sections; the "Isu" design system on the M3 theme
+(Manrope, Syncopate, JetBrains Mono, flat surfaces); the 3D rebuilt as the real sky sphere around a standing person
+(alt/az from the moment's frame, stars and constellations, ecliptic and equator, Sun/Moon lighting, bloom, hover,
+zoom on overlaps, preset views).
+
 Open points (decided to do later):
+- **3D**: natal points in the sphere view; planet names on the icons in the solar view; centring the solar view on a
+  clicked planet.
+- **Themes**: the AI could also merge themes into one card (e.g. Pluto + Uranus together); today one card per slow
+  planet, chosen deterministically (top 3 by score).
+- **M3 components**: the Angular Material theme is in place; the date picker and the segmented buttons are still the
+  app's own controls styled as M3, not `mat-datepicker`/`mat-button-toggle`.
 - **Evening journal reminder** as a real push notification, and a "Chi ti descrive meglio" page (schools ranked on the
   person's journal, in plain sentences).
 - **Real Web Push** (VAPID, a service-worker push handler, subscriptions in the DB): today notifications only fire while

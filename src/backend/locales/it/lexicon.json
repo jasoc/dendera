@@ -1,5 +1,11 @@
 {
   "lexicon": {
+    "solar": "di Sole",
+    "lunar": "di Luna",
+    "total": "totale",
+    "partial": "parziale",
+    "annular": "anulare",
+    "penumbral": "di penombra",
     "quiet": "quieto",
     "unsettled": "instabile",
     "active": "attivo",

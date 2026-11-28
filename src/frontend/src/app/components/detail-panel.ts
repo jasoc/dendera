@@ -3,9 +3,11 @@ import { Api, errorText } from '../core/api';
 import { I18n, TPipe } from '../core/i18n';
 import { DEvent, Narration, SignalView } from '../core/models';
 import { Store } from '../core/store';
-import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
+import { VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
+import { SkyPick } from './body-sky';
 
-export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: string } | { type: 'signal'; signal: SignalView } | null;
+export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: string } | { type: 'signal'; signal: SignalView }
+  | { type: 'sky'; pick: SkyPick } | null;
 
 /**
  * What a selection is, in words: an event (the fact, the readings of each school with their why, how often it happens,
@@ -115,6 +117,48 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
         </section>
       }
 
+      @case ('sky') {
+        @let k = skyPick()!;
+        <header>
+          <div class="chips"><span class="chip">{{ 'detail.kind.' + k.kind | t }}</span></div>
+          <h2>{{ k.kind === 'planet' ? glyphOf(k.id) + ' ' : '' }}{{ k.name }}</h2>
+          @if (skyBody(); as b) {
+            <p class="when">{{ b.position }}@if (b.house) { · {{ 'detail.house' | t: { n: b.house } }} }@if (b.retrograde) { · ℞ }</p>
+          }
+        </header>
+        @if (skySignals().length) {
+          <section>
+            <h3>{{ 'detail.signals' | t }}</h3>
+            @for (s of skySignals(); track s.key) {
+              <button type="button" class="related" [style.border-left-color]="kindColor(s.kind)" (click)="select.emit({ type: 'signal', signal: s })">
+                <b>{{ s.label }}</b><span>{{ influenceName(s.source) }} · {{ s.detail }}</span>
+              </button>
+            }
+          </section>
+        }
+        @if (skyFacts().length) {
+          <section>
+            <h3>{{ 'detail.facts' | t }}</h3>
+            @for (e of skyFacts(); track e.id) {
+              <button type="button" class="related" [style.border-left-color]="'var(--accent)'" (click)="select.emit({ type: 'event', event: e })">
+                <b>{{ e.title }}</b><span>{{ e.frequency?.label ?? e.passesLabel ?? '' }}</span>
+              </button>
+            }
+          </section>
+        }
+        @if (skyReadings().length) {
+          <section>
+            <h3>{{ 'detail.readingsBySchool' | t }}</h3>
+            @for (e of skyReadings(); track e.id) {
+              <button type="button" class="related" [style.border-left-color]="valence(e)" (click)="select.emit({ type: 'event', event: e })">
+                <b>{{ e.name }}</b><span>{{ store.schoolName(e.school) }} · {{ e.title }}</span>
+              </button>
+            }
+          </section>
+        }
+        @if (!skySignals().length && !skyFacts().length && !skyReadings().length) { <p class="muted">{{ 'detail.nothingOnSky' | t }}</p> }
+      }
+
       @case ('signal') {
         @let s = signalSel()!;
         <header>
@@ -172,6 +216,22 @@ export class DetailPanel {
   protected readonly event = computed(() => { const s = this.sel(); return s?.type === 'event' ? s.event : null; });
   protected readonly node = computed(() => { const s = this.sel(); return s?.type === 'node' ? this.store.node(s.id) ?? null : null; });
   protected readonly signalSel = computed(() => { const s = this.sel(); return s?.type === 'signal' ? s.signal : null; });
+  protected readonly skyPick = computed(() => { const s = this.sel(); return s?.type === 'sky' ? s.pick : null; });
+  /** What the picked thing touches now: its position, the signals about it, the facts and readings that involve it. */
+  private readonly skyMatch = computed(() => {
+    const k = this.skyPick();
+    if (!k) return () => false;
+    const keys = new Set([k.id, k.name]);
+    return (tags: Record<string, string>, zones: string[] = []) =>
+      zones.includes(k.id) || Object.values(tags).some((v) => v.split(',').some((x) => keys.has(x)));
+  });
+  protected readonly skyBody = computed(() => { const k = this.skyPick(); return k?.kind === 'planet' ? this.store.moment()?.sky.find((b) => b.id === k.id) ?? null : null; });
+  protected readonly skySignals = computed(() => (this.store.moment()?.signals ?? []).filter((s) => this.skyMatch()(s.tags)).slice(0, 12));
+  protected readonly skyFacts = computed(() => this.events().filter((e) => e.family === 'fact' && this.skyMatch()(e.subjects, e.zones)).sort((a, b) => b.score - a.score).slice(0, 14));
+  protected readonly skyReadings = computed(() => this.events().filter((e) => e.family === 'reading' && this.skyMatch()(e.subjects, e.zones)).sort((a, b) => b.weight - a.weight).slice(0, 14));
+  protected glyphOf(id: string): string {
+    return glyph(id);
+  }
   protected readonly narration = signal<Narration | null>(null);
   protected readonly aiBusy = signal(false);
   protected readonly aiError = signal<string | null>(null);

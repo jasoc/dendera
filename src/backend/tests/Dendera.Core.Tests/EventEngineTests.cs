@@ -128,6 +128,16 @@ public class SkyEventTests
     private static DateTimeOffset D(int y, int m, int d) => new(y, m, d, 12, 0, 0, TimeSpan.Zero);
 
     [Fact]
+    public async Task Hierarchy_puts_the_stations_cluster_on_top_and_a_full_moon_among_the_days()
+    {
+        var events = await Sky(D(2026, 11, 20), D(2027, 1, 10), TimeSpan.FromHours(6), null);
+        var cluster = events.Single(e => e.Rule == "stations-cluster");
+        Assert.Equal(Hierarchy.Epoch, Hierarchy.Rank(cluster, new EventFrequency(1, 90, null)).Tier);
+        var full = events.First(e => e.Rule == "full-moon");
+        Assert.Equal(Hierarchy.Days, Hierarchy.Rank(full, new EventFrequency(0, 90, 29.53)).Tier);
+    }
+
+    [Fact]
     public async Task Each_retrograde_pass_keeps_its_own_sign()
     {
         // Two passes of the same subject are far apart in time: each keeps the tags of its own stretch.

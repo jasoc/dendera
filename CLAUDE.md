@@ -196,6 +196,13 @@ dendera/
   around today, on demand otherwise; event descriptions on demand. It only cites computed events.
 - **i18n**: backend bundles (`locales/<lang>`, `rules/*.<lang>.json`) through `Localizer`, `?lang=` on every call;
   frontend `public/i18n/<lang>.json` through `I18n`/`t`. Same ICU subset both sides. Only `it` exists.
+- **Persistence** (2026-11-28): feeds with an archive (Open-Meteo weather and air, GFZ Kp) are wrapped in
+  `ArchivedProvider`: a day older than 3 days is fetched once and kept in SQLite (`Samples` with a `Place`, `SampleDays`
+  marks), recent days and the forecast come live; Schumann and NOAA keep `PersistentProvider`. Heavy results are kept
+  as JSON in `Views` (`ViewCache`): whole-year timelines (past years 30 days, current one 6 h), the day's themes (12 h),
+  the frequency tables (life: years; climate: a month), keyed by profile fingerprint, schools and rules. Retention
+  (`RetentionService`, settings in the profile page, `/api/settings/retention`): signals, AI texts, recorded readings
+  and computed views, in days (0 = forever), cleaned every 6 hours; `DELETE /api/settings/cache` empties the views.
 - **Accounts later**: `Profile.OwnerId` (null on a self-hosted instance) and `OwnerScope` in the endpoints are the seam.
 
 ## Key technical choices
@@ -235,16 +242,33 @@ dendera/
   `Dendera.Core` — pass the data in. Inject time (`TimeProvider`), seed randomness.
 - Frontend: standalone components, signals for all async state (the app is zoneless —
   plain field mutation after an `await` will not re-render).
-- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-28): an ancient temple through a modern instrument,
-  Apple-clean. Night stone and black marble (faint veins, `--marble`), gold leaf `--gold` (accent), lapis `--lapis`,
-  carnelian `--carnelian`, malachite `--malachite`, turquoise; ivory text. Translucent surfaces (`.glass`, blur),
-  hairlines `--line`, large radii, segmented controls (`.d-seg`), buttons `.d-btn` (`.primary`, `.danger`), labels
-  `.d-kicker` / `.d-label`, titles `.d-title`. Type: **Cormorant Garamond** (titles), **Inter** (interface),
-  **IBM Plex Mono** (numbers). Colours only through tokens; valence and school colours live in `core/visuals.ts`.
-  No Angular Material components. **Never add generic global classes** (`.bar`, `.dot`, `.card` inside components…):
-  a global `.bar { height: 3px }` once squashed the timeline toolbar; prefix component classes or keep them scoped.
+- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-28, "Isu"): an ancient civilisation that looks
+  advanced to us. Obsidian surfaces in flat M3 tonal steps, a cold luminous cyan `--isu` (accent) and a little gold;
+  **Material You (M3)**: the Angular Material M3 theme (`mat.theme`) is set up, and the shared controls follow it
+  (`.d-btn` M3 buttons, `.d-seg` segmented buttons, `.d-chip`, `.glass` = flat container). No blur, no glows, almost no
+  shadow in the UI: **all the atmosphere belongs to the full-screen 3D** (its lighting, bloom, glyph lines). Type:
+  **Space Grotesk** (reading, interface), **Unbounded** (`--font-title`/`--font-display`: titles and wide labels,
+  `.d-kicker`, `.d-label`), **JetBrains Mono** (numbers). Angular Material components where they fit (buttons,
+  button toggles, chips, menu, datepicker, tooltip). Colours only through tokens; valence and school colours live in
+  `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`, `.card` inside components…): a global
+  `.bar { height: 3px }` once squashed the timeline toolbar; prefix component classes or keep them scoped.
   Icons are **Material Symbols** (rounded) by symbol name. `src/index.html` loads only the used glyphs
   (`icon_names=`, sorted list): add every new name there too (`FrontendContractTests` checks it).
+- **Event hierarchy** (`Dendera.Core/Events/Hierarchy.cs`): every event gets a deterministic tier (1 Epoca, 2 Stagione,
+  3 Giorni, 4 Dettagli) and a score (rarity, personal, duration, exactness, weight). **Themes** (`Events/Themes.cs`):
+  epoch/season facts sharing a moving body over overlapping spans form a long story (one per slow planet at work),
+  with a stable id; the narrator writes one card per theme (cached by id, `prompts/it/theme.md`), and the daily glance
+  leaves theme members out. The AI never ranks: it only writes.
+- **Oggi**: the 3D full screen (left of the panel); on the right one panel with three sections (Glance cards, Events
+  by tier with each fact carrying its readings, Timeline), each foldable and expandable to full screen (Esc).
+  The 3D (`body-sky.ts`, 2026-11-28) is **flat iconography in an orientable space**: no realistic models. The person
+  is a flat silhouette that always faces the camera, with the nodes as small lights; the Sun, the Moon and the planets
+  are the **same icons as the timeline** (`core/sky-icons.ts`, shared canvas drawing), always visible, at their real
+  azimuth/altitude on a compact celestial sphere. **No modes**: overlays that can be switched off (nodes, influences,
+  horizon, ecliptic, stars, constellations from `public/sky/sky.json` d3-celestial BSD-3, equator, Human Design);
+  with all off only the body and the bodies remain. Zooming out morphs the sky into a **compact solar system** in one
+  continuous motion (true heliocentric directions, distance by rank, the person = the Earth). Influences are soft
+  animated ribbons from a planet to the nodes it touches. Hover names things, a click on overlapping things zooms in.
 - UI vocabulary: **Fatti** (observatory events, no school) and **Letture** (what a school makes of them, with its
   valence); **Segnali** are the raw curves. Every visual comes from `core/visuals.ts`.
 - Never `git commit` / `git push`: we commit ourselves. No AI attribution anywhere.

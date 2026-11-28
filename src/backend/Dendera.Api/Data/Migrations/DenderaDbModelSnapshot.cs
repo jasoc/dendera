@@ -33,6 +33,27 @@ namespace Dendera.Api.Data.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("Dendera.Api.Data.CachedView", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Json")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("Views");
+                });
+
             modelBuilder.Entity("Dendera.Api.Data.JournalDay", b =>
                 {
                     b.Property<int>("Id")
@@ -274,6 +295,27 @@ namespace Dendera.Api.Data.Migrations
                     b.ToTable("Readings");
                 });
 
+            modelBuilder.Entity("Dendera.Api.Data.SampleDay", b =>
+                {
+                    b.Property<string>("Source")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Place")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Source", "Place", "Day");
+
+                    b.ToTable("SampleDays");
+                });
+
             modelBuilder.Entity("Dendera.Api.Data.StoredSample", b =>
                 {
                     b.Property<long>("Id")
@@ -306,6 +348,10 @@ namespace Dendera.Api.Data.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Place")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -327,7 +373,7 @@ namespace Dendera.Api.Data.Migrations
 
                     b.HasIndex("Source", "At");
 
-                    b.HasIndex("Source", "Key", "At")
+                    b.HasIndex("Source", "Place", "Key", "At")
                         .IsUnique();
 
                     b.ToTable("Samples");

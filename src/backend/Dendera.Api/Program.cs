@@ -40,6 +40,7 @@ services.AddScoped<SignalHub>();
 services.AddScoped<TimelineService>();
 services.AddScoped<NarratorService>();
 services.AddScoped<GlanceService>();
+services.AddScoped<ThemeService>();
 services.AddHostedService<NarratorScheduler>();
 // A failing background job (narrator, sample collector) must never take the API down.
 services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
@@ -96,9 +97,16 @@ services.AddHttpClient(OpenMeteoAirQualityProvider.Client, c =>
     c.BaseAddress = new Uri("https://air-quality-api.open-meteo.com/");
     c.Timeout = TimeSpan.FromSeconds(20);
 });
-services.AddTransient<ISignalProvider>(sp => sp.GetRequiredService<GfzKpProvider>());
-services.AddTransient<ISignalProvider, OpenMeteoWeatherProvider>();
-services.AddTransient<ISignalProvider, OpenMeteoAirQualityProvider>();
+// Feeds with an archive: store-first (a past day is fetched once and kept in SQLite, within the retention).
+services.AddTransient<OpenMeteoWeatherProvider>();
+services.AddTransient<OpenMeteoAirQualityProvider>();
+ISignalProvider Archived<T>(IServiceProvider sp) where T : ISignalProvider => new ArchivedProvider(sp.GetRequiredService<T>(),
+    sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<ArchivedProvider>>());
+services.AddTransient(Archived<GfzKpProvider>);
+services.AddTransient(Archived<OpenMeteoWeatherProvider>);
+services.AddTransient(Archived<OpenMeteoAirQualityProvider>);
+services.AddSingleton<ViewCache>();
+services.AddHostedService<RetentionService>();
 // Feeds with a 24-hour memory: wrapped so every sample is kept in SQLite (history), collected hourly in background.
 services.AddTransient<ISignalProvider>(sp => new PersistentProvider(sp.GetRequiredService<SchumannProvider>(),
     sp.GetRequiredService<IServiceScopeFactory>(), sp.GetRequiredService<ILogger<PersistentProvider>>()));

@@ -10,6 +10,8 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
     public DbSet<ReadingSnapshot> Readings => Set<ReadingSnapshot>();
     public DbSet<Narration> Narrations => Set<Narration>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
+    public DbSet<SampleDay> SampleDays => Set<SampleDay>();
+    public DbSet<CachedView> Views => Set<CachedView>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -49,6 +51,18 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.Property(n => n.Model).HasMaxLength(200);
         });
 
+        b.Entity<SampleDay>(e =>
+        {
+            e.HasKey(x => new { x.Source, x.Place, x.Day });
+            e.Property(x => x.Source).HasMaxLength(40);
+            e.Property(x => x.Place).HasMaxLength(30);
+        });
+        b.Entity<CachedView>(e =>
+        {
+            e.HasKey(x => x.Key);
+            e.Property(x => x.Key).HasMaxLength(300);
+        });
+
         b.Entity<AppSetting>(e =>
         {
             e.HasKey(x => x.Key);
@@ -65,7 +79,7 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
 
         b.Entity<StoredSample>(e =>
         {
-            e.HasIndex(s => new { s.Source, s.Key, s.At }).IsUnique();
+            e.HasIndex(s => new { s.Source, s.Place, s.Key, s.At }).IsUnique();
             e.HasIndex(s => new { s.Source, s.At });
             e.Property(s => s.Source).HasMaxLength(50);
             e.Property(s => s.Key).HasMaxLength(100);
@@ -144,6 +158,8 @@ public sealed class StoredSample
 {
     public long Id { get; set; }
     public string Source { get; set; } = "";
+    /// <summary>"lat,lon" (2 decimals) for local feeds, empty for global ones.</summary>
+    public string Place { get; set; } = "";
     public string Key { get; set; } = "";
     public string Kind { get; set; } = "";
     /// <summary>UTC instant, stored as Unix seconds so SQLite orders and filters it correctly.</summary>
@@ -201,4 +217,22 @@ public sealed class AppSetting
 {
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
+}
+
+/// <summary>A day of an archived feed already stored (it is final: never fetched again).</summary>
+public sealed class SampleDay
+{
+    public string Source { get; set; } = "";
+    public string Place { get; set; } = "";
+    public DateOnly Day { get; set; }
+    public DateTimeOffset FetchedAt { get; set; }
+}
+
+/// <summary>A heavy result kept as JSON (a year of timeline, themes, frequency tables) until it expires.</summary>
+public sealed class CachedView
+{
+    public string Key { get; set; } = "";
+    public string Json { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset ExpiresAt { get; set; }
 }

@@ -128,6 +128,7 @@ export interface SkyBody {
   position: string;
   house: number | null;
   retrograde: boolean;
+  latitude?: number;
 }
 
 export interface NodeLight {
@@ -153,7 +154,8 @@ export interface Moment {
   coverage: CoverageView[];
   humanDesign: HdView;
   frequenciesReady: boolean;
-  angles: { asc: number; mc: number };
+  angles: { asc: number; mc: number; lst: number; latitude: number; longitude: number; obliquity: number };
+  helio?: { body: string; x: number; y: number; z: number }[];
 }
 
 export interface Timeline {
@@ -328,6 +330,29 @@ export interface Upcoming {
   event: DEvent;
   at: string;
   inDays: string;
+}
+
+/** A long story (deterministic theme) and its narrator card if written. */
+export interface ThemeView {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  score: number;
+  members: DEvent[];
+  narration: Narration | null;
+}
+
+/** How long each kind of data is kept (days, 0 = forever). */
+export interface Retention {
+  signalsDays: number;
+  narrationsDays: number;
+  readingsDays: number;
+  cacheDays: number;
+}
+export interface RetentionState {
+  settings: Retention;
+  stored: { samples: number; sampleDays: number; narrations: number; readings: number; views: number };
 }
 
 export interface GlanceState {

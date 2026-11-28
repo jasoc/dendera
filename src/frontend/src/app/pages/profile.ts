@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal, untracked }
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { I18n, LOCALES, Locale, TPipe } from '../core/i18n';
-import { NarratorSettings, Place, Profile, ProfileInput } from '../core/models';
+import { NarratorSettings, Place, Profile, ProfileInput, RetentionState } from '../core/models';
 import { Store } from '../core/store';
 
 /** Profiles (birth data, where you live, schools, language) and the instance settings: the AI narrator. */
@@ -99,6 +99,24 @@ import { Store } from '../core/store';
         <p class="muted">{{ 'profile.notifyLede' | t }}</p>
         <button type="button" class="d-btn" (click)="toggleNotify()">{{ (notify() ? 'profile.notifyOff' : 'profile.notifyOn') | t }}</button>
       </section>
+
+      <section class="card">
+        <h2>{{ 'retention.title' | t }}</h2>
+        <p class="muted">{{ 'retention.lede' | t }}</p>
+        @if (retention(); as r) {
+          @for (k of retentionKeys; track k) {
+            <label>{{ 'retention.' + k | t }}
+              <input type="number" min="0" [ngModel]="$any(r.settings)[k]" (ngModelChange)="setRetention(k, $event)" />
+            </label>
+          }
+          <p class="muted">{{ 'retention.stored' | t: { samples: r.stored.samples, days: r.stored.sampleDays, narrations: r.stored.narrations, readings: r.stored.readings, views: r.stored.views } }}</p>
+          <div class="row-actions">
+            <button type="button" class="d-btn primary" (click)="saveRetention()">{{ 'common.save' | t }}</button>
+            <button type="button" class="d-btn" (click)="clearCache()">{{ 'retention.clearCache' | t }}</button>
+            @if (retentionMsg()) { <span class="muted">{{ retentionMsg() }}</span> }
+          </div>
+        }
+      </section>
     </div>
   `,
   styles: `
@@ -128,6 +146,32 @@ import { Store } from '../core/store';
   `,
 })
 export class ProfilePage {
+  protected readonly retention = signal<RetentionState | null>(null);
+  protected readonly retentionMsg = signal<string | null>(null);
+  protected readonly retentionKeys = ['signalsDays', 'narrationsDays', 'readingsDays', 'cacheDays'] as const;
+
+  protected setRetention(k: string, v: number): void {
+    this.retention.update((r) => (r ? { ...r, settings: { ...r.settings, [k]: Math.max(0, Number(v) || 0) } } : r));
+  }
+
+  protected async saveRetention(): Promise<void> {
+    const r = this.retention();
+    if (!r) return;
+    const res = await this.apiRetention.saveRetention(r.settings);
+    this.retentionMsg.set(this.i18nRetention.t('retention.saved', { n: res.removed }));
+    this.retention.set(await this.apiRetention.retention());
+  }
+
+  protected async clearCache(): Promise<void> {
+    const res = await this.apiRetention.clearCache();
+    this.retentionMsg.set(this.i18nRetention.t('retention.cleared', { n: res.removed }));
+    this.retention.set(await this.apiRetention.retention());
+  }
+
+  private readonly apiRetention = inject(Api);
+  private readonly i18nRetention = inject(I18n);
+  private readonly _retentionInit = this.apiRetention.retention().then((r) => this.retention.set(r)).catch(() => undefined);
+
   /** Browser notifications for "In arrivo" (only while the app is open: no push server yet). */
   protected readonly notify = signal(readNotify());
 

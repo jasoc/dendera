@@ -1,7 +1,12 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatMenuModule } from '@angular/material/menu';
 import { I18n, TPipe } from '../core/i18n';
+import { Icon } from './icon';
 import { DEvent, JournalDay, Timeline } from '../core/models';
 import { Store } from '../core/store';
+import { drawMoon, drawPlanet } from '../core/sky-icons';
 import { PLANET_COLORS, VALENCE_COLORS, glyph, schoolColor, visualOf } from '../core/visuals';
 
 interface Hit { x: number; y: number; w: number; h: number; event: DEvent }
@@ -37,30 +42,31 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
  */
 @Component({
   selector: 'app-timeline',
-  imports: [TPipe],
+  imports: [TPipe, Icon, MatButtonModule, MatButtonToggleModule, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="tl-toolbar">
       <span class="d-label">{{ 'timeline.title' | t }}</span>
-      <div class="d-seg" role="group" [attr.aria-label]="'timeline.zoomLabel' | t">
+      <mat-button-toggle-group hideSingleSelectionIndicator [attr.aria-label]="'timeline.zoomLabel' | t">
         @for (z of zooms; track z.days) {
-          <button type="button" [class.on]="zoomOn(z.days)" (click)="zoomTo(z.days)">{{ z.key | t }}</button>
+          <mat-button-toggle [checked]="zoomOn(z.days)" (change)="zoomTo(z.days)">{{ z.key | t }}</mat-button-toggle>
         }
-      </div>
-      <div class="d-seg" role="group" [attr.aria-label]="'timeline.fold' | t">
-        @for (f of folds; track f) {
-          <button type="button" [class.on]="fold() === f" (click)="fold.set(f)">{{ f }}°</button>
-        }
-      </div>
-      <div class="d-seg" role="group">
-        <button type="button" (click)="pan(-0.5)" [attr.aria-label]="'timeline.back' | t">‹</button>
-        <button type="button" (click)="goToday()">{{ 'timeline.today' | t }}</button>
-        <button type="button" (click)="pan(0.5)" [attr.aria-label]="'timeline.forward' | t">›</button>
-      </div>
-      <button type="button" class="d-btn tl-guide-btn" (click)="collapseAll(true)">{{ 'timeline.collapseAll' | t }}</button>
-      <button type="button" class="d-btn tl-guide-btn" (click)="collapseAll(false)">{{ 'timeline.expandAll' | t }}</button>
-      <button type="button" class="d-btn tl-guide-btn" (click)="resetLayout()">{{ 'timeline.reset' | t }}</button>
-      <button type="button" class="d-btn tl-guide-btn" [class.on]="guide()" (click)="guide.set(!guide())">? {{ 'timeline.guide' | t }}</button>
+      </mat-button-toggle-group>
+      <mat-button-toggle-group hideSingleSelectionIndicator [value]="fold()" (change)="fold.set($event.value)" [attr.aria-label]="'timeline.fold' | t">
+        @for (f of folds; track f) { <mat-button-toggle [value]="f">{{ f }}°</mat-button-toggle> }
+      </mat-button-toggle-group>
+      <span class="tl-nav">
+        <button matIconButton (click)="pan(-0.5)" [attr.aria-label]="'timeline.back' | t"><app-icon name="chevron_left" [size]="18" /></button>
+        <button matButton="tonal" (click)="goToday()">{{ 'timeline.today' | t }}</button>
+        <button matIconButton (click)="pan(0.5)" [attr.aria-label]="'timeline.forward' | t"><app-icon name="chevron_right" [size]="18" /></button>
+      </span>
+      <button matIconButton [matMenuTriggerFor]="more" [attr.aria-label]="'timeline.more' | t"><app-icon name="more_vert" [size]="18" /></button>
+      <mat-menu #more="matMenu">
+        <button mat-menu-item (click)="guide.set(!guide())">{{ 'timeline.guide' | t }}</button>
+        <button mat-menu-item (click)="collapseAll(true)">{{ 'timeline.collapseAll' | t }}</button>
+        <button mat-menu-item (click)="collapseAll(false)">{{ 'timeline.expandAll' | t }}</button>
+        <button mat-menu-item (click)="resetLayout()">{{ 'timeline.reset' | t }}</button>
+      </mat-menu>
       <span class="range">{{ rangeLabel() }}</span>
       @if (loadingYears().length) { <span class="loading">{{ 'common.loading' | t }}</span> }
       <ng-content />
@@ -94,7 +100,9 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
   `,
   styles: `
     :host { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-    .tl-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    .tl-nav { display: inline-flex; align-items: center; }
+    mat-button-toggle-group { --mat-standard-button-toggle-height: 30px; font-size: 12px; }
+    .tl-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
     .range { font: 12px var(--font-mono); color: var(--muted); }
     .loading { font: 12px var(--font-mono); color: var(--warn); }
     .tl-body { flex: 1; min-height: 0; display: flex; }
@@ -1190,109 +1198,12 @@ export class TimelineView implements OnDestroy {
     this.hits.push({ x: x0, y: yy, w, h: ROW, event: e });
   }
 
-  /** A planet on its ephemeris line, flat like the Moon: a disc of its colour, rings and bands as plain strokes. */
   private planet(g: CanvasRenderingContext2D, x: number, y: number, body: string, r: number): void {
-    const c = PLANET_COLORS[body] ?? '#ffffff';
-    const size: Record<string, number> = { sun: 1, mercury: 0.6, venus: 0.8, mars: 0.7, jupiter: 1.05, saturn: 0.85, uranus: 0.75, neptune: 0.75, pluto: 0.5 };
-    const rr = r * (size[body] ?? 0.8);
-    const ink = '#0f1015';
-    g.save();
-    g.lineCap = 'round';
-    const disc = () => {
-      g.save();
-      g.shadowColor = 'rgba(0,0,0,0.6)';
-      g.shadowBlur = 6;
-      g.shadowOffsetY = 1.5;
-      g.fillStyle = c;
-      g.beginPath();
-      g.arc(x, y, rr, 0, Math.PI * 2);
-      g.fill();
-      g.restore();
-      // a soft light from the upper left and a terminator shade on the lower right: depth, still flat colours
-      const light = g.createRadialGradient(x - rr * 0.45, y - rr * 0.45, 0, x - rr * 0.2, y - rr * 0.2, rr * 1.3);
-      light.addColorStop(0, 'rgba(255,255,255,0.45)');
-      light.addColorStop(0.45, 'rgba(255,255,255,0)');
-      light.addColorStop(0.8, 'rgba(10,11,15,0.15)');
-      light.addColorStop(1, 'rgba(10,11,15,0.5)');
-      g.fillStyle = light;
-      g.beginPath();
-      g.arc(x, y, rr, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = ink;
-      g.lineWidth = 1.2;
-      g.stroke();
-    };
-    const ring = (rx: number, ry: number, from: number, to: number) => {
-      g.strokeStyle = ink;
-      g.lineWidth = 3.4;
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, 0, from, to);
-      g.stroke();
-      g.strokeStyle = c;
-      g.lineWidth = 1.6;
-      g.beginPath();
-      g.ellipse(x, y, rx, ry, 0, from, to);
-      g.stroke();
-      g.strokeStyle = 'rgba(15,16,21,0.45)';
-      g.stroke();
-    };
-    if (body === 'sun') {
-      g.strokeStyle = c;
-      g.lineWidth = 1.6;
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4;
-        g.beginPath();
-        g.moveTo(x + Math.cos(a) * (rr + 3), y + Math.sin(a) * (rr + 3));
-        g.lineTo(x + Math.cos(a) * (rr + 6), y + Math.sin(a) * (rr + 6));
-        g.stroke();
-      }
-    }
-    if (body === 'saturn') ring(rr * 1.9, rr * 0.55, Math.PI, Math.PI * 2);
-    if (body === 'uranus') ring(rr * 0.5, rr * 1.7, Math.PI / 2, Math.PI * 1.5);
-    disc();
-    g.save();
-    g.beginPath();
-    g.arc(x, y, rr - 0.8, 0, Math.PI * 2);
-    g.clip();
-    g.fillStyle = 'rgba(15,16,21,0.28)';
-    if (body === 'jupiter') {
-      g.fillRect(x - rr, y - rr * 0.45, rr * 2, rr * 0.25);
-      g.fillRect(x - rr, y + rr * 0.15, rr * 2, rr * 0.3);
-    }
-    if (body === 'neptune') g.fillRect(x - rr, y + rr * 0.1, rr * 2, rr * 0.25);
-    if (body === 'mars') {
-      g.fillStyle = 'rgba(255,255,255,0.85)';
-      g.fillRect(x - rr, y - rr, rr * 2, rr * 0.4);
-    }
-    if (body === 'mercury' || body === 'pluto') {
-      // the shaded half, like a phase
-      g.fillStyle = 'rgba(15,16,21,0.35)';
-      g.fillRect(x, y - rr, rr, rr * 2);
-    }
-    g.restore();
-    if (body === 'saturn') ring(rr * 1.9, rr * 0.55, 0, Math.PI);
-    if (body === 'uranus') ring(rr * 0.5, rr * 1.7, -Math.PI / 2, Math.PI / 2);
-    g.restore();
+    drawPlanet(g, x, y, body, r);
   }
 
-  /** The Moon as it looks at a phase angle (0 new, 180 full; waxing lit on the right). */
   private moon(g: CanvasRenderingContext2D, x: number, y: number, r: number, phase: number): void {
-    const p = ((phase % 360) + 360) % 360;
-    g.fillStyle = '#23242b';
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fill();
-    const k = Math.cos((p * Math.PI) / 180); // 1 new, -1 full: the terminator's horizontal radius
-    const waxing = p < 180;
-    g.fillStyle = '#efe6cf';
-    g.beginPath();
-    g.arc(x, y, r, -Math.PI / 2, Math.PI / 2, !waxing);
-    g.ellipse(x, y, Math.abs(k) * r, r, 0, Math.PI / 2, -Math.PI / 2, (k > 0) === waxing);
-    g.fill();
-    g.strokeStyle = 'rgba(239,230,207,0.35)';
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.stroke();
+    drawMoon(g, x, y, r, phase);
   }
 
   /** Greedy packing into rows (earliest first) with room for labels; the most telling rows first. */

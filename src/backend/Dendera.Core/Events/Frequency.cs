@@ -26,6 +26,8 @@ public sealed class FrequencyTable(IReadOnlyDictionary<string, int> counts, doub
 
     public double Years { get; } = years;
     public int Size => counts.Count + (_climate?.Size ?? 0);
+    /// <summary>The raw counts (to persist the table).</summary>
+    public IReadOnlyDictionary<string, int> Counts => counts;
 
     public static string KeyOf(string ruleKey, string subjectKey) => $"{ruleKey}#{subjectKey}";
 

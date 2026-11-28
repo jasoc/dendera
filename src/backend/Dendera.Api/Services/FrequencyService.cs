@@ -10,7 +10,7 @@ namespace Dendera.Api.Services;
 /// times of life) with the event engine, once per profile, in the background, and keeps the counts in memory. Until
 /// the scan is done events simply have no frequency.
 /// </summary>
-public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, ILogger<FrequencyService> log)
+public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, ViewCache cache, ILogger<FrequencyService> log)
 {
     public const int LifeYears = 90;
     public static readonly TimeSpan ScanStep = TimeSpan.FromDays(2);
@@ -49,7 +49,7 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, ILo
     }
 
     /// <summary>The last <see cref="ClimateYears"/> of weather and Kp at the person's place, in 90-day chunks (archives).</summary>
-    private async Task<FrequencyTable> ClimateAsync(ProfileContext ctx)
+    private async Task<FrequencyTable> ClimateNowAsync(ProfileContext ctx)
     {
         var sw = Stopwatch.StartNew();
         try
@@ -80,7 +80,29 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, ILo
         }
     }
 
-    private async Task<FrequencyTable> ScanAsync(ProfileContext ctx)
+    private static string RulesHash(ProfileContext ctx) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
+        System.Text.Encoding.UTF8.GetBytes(string.Join(',', ctx.Rules.Select(r => r.Key)))))[..12];
+
+    private sealed record Stored(Dictionary<string, int> Counts, double Years);
+
+    /// <summary>A table from SQLite if it was computed before (life: years; climate: a month), else computed and stored.</summary>
+    private async Task<FrequencyTable> PersistedAsync(string key, TimeSpan life, Func<Task<FrequencyTable>> compute)
+    {
+        if (await cache.GetAsync(key, CancellationToken.None) is { } json && System.Text.Json.JsonSerializer.Deserialize<Stored>(json, Json.Options) is { } st)
+            return new FrequencyTable(st.Counts, st.Years);
+        var table = await compute();
+        if (table.Size > 0)
+            await cache.SetAsync(key, System.Text.Json.JsonSerializer.Serialize(new Stored(table.Counts.ToDictionary(), table.Years), Json.Options), life, CancellationToken.None);
+        return table;
+    }
+
+    private Task<FrequencyTable> ScanAsync(ProfileContext ctx) =>
+        PersistedAsync($"freq:life:{ctx.ScanKey}:{RulesHash(ctx)}", TimeSpan.FromDays(3650), () => ScanNowAsync(ctx));
+
+    private Task<FrequencyTable> ClimateAsync(ProfileContext ctx) =>
+        PersistedAsync($"freq:climate:{ctx.ScanKey}:{RulesHash(ctx)}:{DateTime.UtcNow:yyyyMM}", TimeSpan.FromDays(40), () => ClimateNowAsync(ctx));
+
+    private async Task<FrequencyTable> ScanNowAsync(ProfileContext ctx)
     {
         var sw = Stopwatch.StartNew();
         try

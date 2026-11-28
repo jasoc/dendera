@@ -10,6 +10,8 @@ public sealed record BodyPosition(string Body, double Longitude, double Latitude
     public double DegreeInSign => Zodiac.DegreeInSign(Longitude);
 }
 
+public sealed record HelioPosition(string Body, double X, double Y, double Z);
+
 public sealed record EclipseEvent(string Type, string Kind, DateTimeOffset Peak);
 
 /// <summary>Pure astronomical calculations. Implementations must be deterministic and side-effect free.</summary>
@@ -25,6 +27,8 @@ public interface IEphemeris
     double MoonPhase(DateTimeOffset at);
     double MoonDistanceKm(DateTimeOffset at);
     IReadOnlyList<EclipseEvent> Eclipses(DateTimeOffset from, DateTimeOffset to);
+    /// <summary>Heliocentric ecliptic positions (AU) of Earth and the planets, for the solar-system view.</summary>
+    IReadOnlyList<HelioPosition> Helio(DateTimeOffset at) => [];
 }
 
 /// <summary>Ephemeris backed by Astronomy Engine (MIT, ~1 arcminute accuracy, no data files).</summary>
@@ -96,6 +100,19 @@ public sealed class AstronomyEngineEphemeris : IEphemeris
         var ect = Astronomy.RotateVector(Astronomy.Rotation_EQJ_ECT(time), eqj);
         var s = Astronomy.SphereFromVector(ect);
         return (Zodiac.Norm(s.lon), s.lat, s.dist);
+    }
+
+    public IReadOnlyList<HelioPosition> Helio(DateTimeOffset at)
+    {
+        var time = Time(at);
+        var rot = Astronomy.Rotation_EQJ_ECL();
+        (string id, Body b)[] bodies = [("earth", Body.Earth), (Bodies.Mercury, Body.Mercury), (Bodies.Venus, Body.Venus), (Bodies.Mars, Body.Mars),
+            (Bodies.Jupiter, Body.Jupiter), (Bodies.Saturn, Body.Saturn), (Bodies.Uranus, Body.Uranus), (Bodies.Neptune, Body.Neptune), (Bodies.Pluto, Body.Pluto)];
+        return bodies.Select(x =>
+        {
+            var v = Astronomy.RotateVector(rot, Astronomy.HelioVector(x.b, time));
+            return new HelioPosition(x.id, v.x, v.y, v.z);
+        }).ToList();
     }
 
     /// <summary>Mean lunar ascending node (Meeus, ch. 47).</summary>
