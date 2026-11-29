@@ -9,6 +9,11 @@ import { ink } from '../core/theme';
 import { Store } from '../core/store';
 import { VALENCE_COLORS } from '../core/visuals';
 import { Glyph } from './glyph';
+import { AspectsLayer } from './sky/aspects';
+import { AtmosphereLayer } from './sky/atmosphere';
+import { ResonanceLayer } from './sky/resonance';
+import { TrailsLayer } from './sky/trails';
+import { ZodiacLayer } from './sky/zodiac';
 import { anchorsOn } from './sky/anchors';
 import { nebula, universe } from './sky/backdrop';
 import { ClockLayer } from './sky/clock';
@@ -25,11 +30,11 @@ import { RelationsLayer } from './sky/relations';
 import { RibbonsLayer } from './sky/ribbons';
 import { SolarLayer } from './sky/solar';
 import { StarsLayer } from './sky/stars';
-import { WeatherLayer, activeOverlays } from './sky/weather';
+import { WeatherLayer } from './sky/weather';
 
 export type { SkyPick } from './sky/layer';
 
-const OVERLAY_KEY = 'dendera.sky.overlays.v2';
+const OVERLAY_KEY = 'dendera.sky.overlays.v3';
 
 /** Moves `at` toward `to` along the circle around `centre`: direction and distance each ease, no cutting across. */
 function arc(at: THREE.Vector3, to: THREE.Vector3, centre: THREE.Vector3, k: number): void {
@@ -44,6 +49,15 @@ const MORPH_TO = 13;
 /** Closer than this the view is on the body (the opening view is 4.2). */
 const CLOSE_UP = 3.3;
 const IDLE_MS = 7000;
+/** The opening view: the whole solar system. */
+const SOLAR = { pitch: 0.8, dist: 20 };
+
+/** The depth of a disc without its picture: the picture keeps its soft edge, and what passes in front of it is still drawn over it. */
+function depthOf(map: THREE.Texture): THREE.Sprite {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, colorWrite: false, depthWrite: true, depthFunc: THREE.AlwaysDepth, alphaTest: 0.5, sizeAttenuation: false }));
+  s.renderOrder = 2;
+  return s;
+}
 
 
 /**
@@ -67,13 +81,13 @@ const IDLE_MS = 7000;
   template: `
     <canvas #canvas (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="up($event)" (pointerleave)="hoverOut()" (wheel)="wheel($event)"
       [class.pointer]="!!hover()"></canvas>
-    <div class="labels">
+    <div class="labels" [hidden]="!!mini()">
       @for (l of labels(); track l.id) {
         <span [style.--lf.px]="labelSize()" class="label" [class.hot]="l.id === hover()?.id" [style.left.px]="l.x" [style.top.px]="l.y" [style.color]="l.color">{{ l.text }}</span>
       }
       @if (hover(); as h) { <span class="tip" [style.left.px]="h.x" [style.top.px]="h.y">{{ h.name }}</span> }
     </div>
-    @if (!phone()) {
+    @if (!phone() && !mini()) {
     <div class="sky-overlays" role="group" [attr.aria-label]="'sky.overlays' | t">
       @for (o of overlayDefs; track o.key) {
         <button type="button" [class.on]="overlayList().includes(o.key)" [attr.aria-pressed]="overlayList().includes(o.key)" [attr.aria-label]="'sky.overlay.' + o.key | t"
@@ -89,7 +103,7 @@ const IDLE_MS = 7000;
       </mat-button-toggle-group>
     </div>
     }
-    @if (legends().length) { <ul class="sky-legend">@for (l of legends(); track l) { <li>{{ l }}</li> }</ul> }
+    @if (legends().length && !mini()) { <ul class="sky-legend">@for (l of legends(); track l) { <li>{{ l }}</li> }</ul> }
     @if (noGl()) { <p class="nogl">WebGL non disponibile su questo dispositivo.</p> }
   `,
   styles: `
@@ -102,7 +116,7 @@ const IDLE_MS = 7000;
     .label.hot { opacity: 1; }
     .tip { position: absolute; transform: translate(14px, -130%); background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 8px;
       padding: 4px 9px; font: 600 12.5px var(--font-ui); color: var(--text); white-space: nowrap; }
-    .sky-overlays { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; justify-items: start; gap: 4px; }
+    .sky-overlays { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); display: grid; grid-template-rows: repeat(9, auto); grid-auto-flow: column; justify-items: start; gap: 4px; }
     .sky-overlays button { display: flex; align-items: center; height: 38px; padding: 0 7px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
       color: var(--text); cursor: pointer; font: 600 12.5px var(--font-ui); transition: border-color 0.2s var(--ease), background 0.2s var(--ease); }
     .sky-overlays button:not(.on) app-glyph { opacity: 0.35; filter: grayscale(1); }
@@ -124,6 +138,12 @@ export class BodySky implements OnDestroy {
   readonly layers = input<string[] | null>(null);
   /** Hidden: nothing is drawn. */
   readonly paused = input(false);
+  /** Where the centre of the scene falls across the width (the rest lies behind the panels). */
+  readonly focus = input(0.5);
+  /** Small and silent: a turning solar system, or the body in a narrow column. */
+  readonly mini = input<'solar' | 'body' | null>(null);
+  private fx = 0.5;
+  private size = { w: 0, h: 0 };
   /** An overlay asked for by a link (the observatory's "see it in the 3D"). */
   readonly show = input<string | null>(null);
   /** A phone: the buttons live in the page's sheet, and the screen's edges belong to the system's back gesture. */
@@ -143,10 +163,9 @@ export class BodySky implements OnDestroy {
   protected readonly noGl = signal(false);
   protected readonly labelSize = signal(11);
   readonly overlayDefs = OVERLAYS;
-  /** What the person switched by hand; the rest follows the defaults (some only when something is going on). */
+  /** What the person switched by hand; the rest is on. */
   private readonly choices = signal(this.loadChoices());
-  private readonly going = computed(() => activeOverlays(this.moment()));
-  readonly overlayList = computed<SkyOverlay[]>(() => OVERLAYS.filter((o) => o.key === this.show() || (this.choices()[o.key] ?? (o.auto ? this.going().has(o.key) : o.on))).map((o) => o.key));
+  readonly overlayList = computed<SkyOverlay[]>(() => OVERLAYS.filter((o) => o.key === this.show() || (this.choices()[o.key] ?? true)).map((o) => o.key));
   protected readonly legends = signal<string[]>([]);
   readonly solarView = signal(false);
 
@@ -164,7 +183,7 @@ export class BodySky implements OnDestroy {
   private readonly constellations = new ConstellationsLayer();
   private readonly solarRings = new SolarLayer();
   private readonly layersList: SkyLayer[] = [new HorizonLayer(), new EquatorLayer(), new EclipticLayer(), new StarsLayer(), this.constellations, new HdRingLayer(), new HdCentresLayer(),
-    new RibbonsLayer(), new RelationsLayer(), new MagneticLayer(), new LightLayer(), new WeatherLayer(), new ClockLayer(), this.solarRings];
+    new RibbonsLayer(), new RelationsLayer(), new MagneticLayer(), new LightLayer(), new WeatherLayer(), new ClockLayer(), new AtmosphereLayer(), new TrailsLayer(), new AspectsLayer(), new ZodiacLayer(), new ResonanceLayer(), this.solarRings];
   private nodes = new THREE.Group();
   private bodies = new Map<string, SkyBody>();
   /** Where the Sun sits in the scene for the solar view (the Earth = the person at CENTER). */
@@ -178,12 +197,12 @@ export class BodySky implements OnDestroy {
   private raf = 0;
   private observer?: ResizeObserver;
   /** Orbit camera around a target: yaw (0 = camera south of the person, looking north at the face), pitch, distance. */
-  private orbit = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
+  private orbit = { yaw: 0.5, pitch: SOLAR.pitch, dist: SOLAR.dist, target: CENTER.clone() };
   /** True when the target is a place on the figure: it then follows the figure, which stays still on screen. */
   private pinned = true;
   /** When the view was last touched. */
   private touched = performance.now();
-  private goal = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
+  private goal = { yaw: 0.5, pitch: SOLAR.pitch, dist: SOLAR.dist, target: CENTER.clone() };
   private pointers = new Map<number, { x: number; y: number }>();
   private pinch = 0;
   private moved = false;
@@ -198,6 +217,18 @@ export class BodySky implements OnDestroy {
     });
     for (const o of OVERLAYS) this.fade.set(o.key, this.overlayList().includes(o.key) ? 1 : 0);
     afterNextRender(() => this.init());
+    let before: 'solar' | 'body' | null = null;
+    effect(() => {
+      const mini = this.mini();
+      untracked(() => {
+        if (mini === 'solar') {
+          this.pin(true);
+          this.goal = { yaw: this.goal.yaw, pitch: 0.36, dist: 13.4, target: CENTER.clone() };
+        } else if (mini === 'body') this.view('sky');
+        else if (before) this.view('solar');
+        before = mini;
+      });
+    });
     effect(() => {
       const m = this.moment();
       const ev = this.selectedEvent();
@@ -273,6 +304,7 @@ export class BodySky implements OnDestroy {
     // Same order as the planets: they are sorted by distance, so the nearer one covers the other.
     this.earth.renderOrder = 2;
     this.earth.userData['id'] = 'earth';
+    this.earth.add(depthOf(iconTexture('earth')));
     this.scene.add(this.earth);
     this.drawFigure();
     this.figure.add(this.outline, this.nodes, ...this.layersList.filter((l) => l.onFigure).map((l) => l.group));
@@ -311,7 +343,7 @@ export class BodySky implements OnDestroy {
 
   private frameStep(dt: number, snap: boolean): void {
     // Left alone for a while, the solar system turns slowly by itself.
-    if (!snap && this.morph > 0.9 && !this.pointers.size && performance.now() - this.touched > IDLE_MS) this.goal.yaw += dt * 0.045;
+    if (!snap && this.morph > 0.9 && !this.pointers.size && (this.mini() === 'solar' || performance.now() - this.touched > IDLE_MS)) this.goal.yaw += dt * 0.045;
     // Ease the camera toward its goal (smooth zoom and view changes).
     const k = snap ? 1 : 1 - Math.pow(0.0015, dt);
     this.orbit.yaw += (this.goal.yaw - this.orbit.yaw) * k;
@@ -328,6 +360,8 @@ export class BodySky implements OnDestroy {
       this.near = near;
       this.closeUp.emit(near);
     }
+    this.fx += (this.focus() - this.fx) * k;
+    if (this.size.w) this.camera.setViewOffset(this.size.w, this.size.h, this.size.w * (0.5 - this.fx), 0, this.size.w, this.size.h);
     const o = this.orbit;
     // The camera's orientation depends only on yaw and pitch. A target on the figure turns with it around CENTER, so
     // what is zoomed on stays put on screen while the sky turns behind.
@@ -351,7 +385,7 @@ export class BodySky implements OnDestroy {
       const next = cur + Math.max(-step, Math.min(step, want - cur));
       this.fade.set(ov.key, next);
       // Everything around the body (sky overlays, the HD mandala) is gone before the Earth shows among the planets.
-      const f = next * (ov.sky || ov.key === 'hd' ? clear : 1);
+      const f = next * (ov.sky || ov.key === 'hd' ? clear : ov.key === 'zodiac' ? THREE.MathUtils.smoothstep(e, 0.6, 1) : 1);
       if (ov.key === 'nodes') this.applyFade(this.nodes, f);
       for (const l of this.layersList) if (l.key === ov.key) this.applyFade(l.group, f);
     }
@@ -403,19 +437,20 @@ export class BodySky implements OnDestroy {
     }
     // The sky's colour follows the Sun by day, deep space in the solar view.
     const bg = (this.scene.background as THREE.Color);
-    bg.copy(new THREE.Color(ink('bg')).lerp(new THREE.Color(ink('surface-raised')), (this.dayLight ?? 0) * 0.75 * (1 - e)));
+    bg.copy(new THREE.Color(ink('bg')).lerp(new THREE.Color(ink('sky-day')), (this.dayLight ?? 0) * 0.75 * (1 - e)));
     const ls = Math.round(Math.max(10, Math.min(18, 11 * (4.2 / Math.max(0.5, o.dist)) ** 0.6)));
     if (ls !== this.labelSize()) this.labelSize.set(ls);
   }
 
   private dayLight = 0;
-  private earth = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('earth'), transparent: true, opacity: 0, depthWrite: true, depthFunc: THREE.AlwaysDepth, alphaTest: 0.02, sizeAttenuation: false }));
+  private earth = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTexture('earth'), transparent: true, opacity: 0, depthWrite: false, depthFunc: THREE.AlwaysDepth, sizeAttenuation: false }));
 
   private resize(): void {
     const el = this.canvas().nativeElement.parentElement!;
     const w = el.clientWidth;
     const h = el.clientHeight;
     if (!w || !h) return; // the page is not on screen
+    this.size = { w, h };
     this.renderer?.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h);
     // On a narrow screen the camera backs off a little so the solar system fits.
@@ -529,7 +564,7 @@ export class BodySky implements OnDestroy {
   view(v: 'sky' | 'solar'): void {
     this.touched = performance.now();
     this.pin(true);
-    if (v === 'solar') this.goal = { yaw: this.goal.yaw, pitch: 0.85, dist: 16, target: CENTER.clone() };
+    if (v === 'solar') this.goal = { yaw: this.goal.yaw, pitch: SOLAR.pitch, dist: SOLAR.dist, target: CENTER.clone() };
     else this.goal = { yaw: 0, pitch: 0.12, dist: 4.2, target: CENTER.clone() };
   }
 
@@ -610,8 +645,9 @@ export class BodySky implements OnDestroy {
       const tex = iconTexture(b.id, phase);
       if (!body) {
         // Drawn before the ribbons and writing depth: an influence passing in front of a planet is drawn over it.
-        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: true, depthFunc: THREE.AlwaysDepth, alphaTest: 0.2, sizeAttenuation: false }));
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthFunc: THREE.AlwaysDepth, sizeAttenuation: false }));
         sprite.renderOrder = 2;
+        sprite.add(depthOf(tex));
         sprite.userData['id'] = b.id;
         this.scene.add(sprite);
         body = { sprite, sky, solar, skyAt: sky.clone(), solarAt: solar.clone(), below: false, size, dim: false };
@@ -619,6 +655,7 @@ export class BodySky implements OnDestroy {
         this.bodies.set(b.id, body);
       }
       (body.sprite.material as THREE.SpriteMaterial).map = tex;
+      ((body.sprite.children[0] as THREE.Sprite).material as THREE.SpriteMaterial).map = tex;
       body.sky = sky;
       body.solar = solar;
       body.below = h.alt < 0;

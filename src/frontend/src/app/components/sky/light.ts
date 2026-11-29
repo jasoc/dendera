@@ -1,13 +1,16 @@
 import * as THREE from 'three';
+import { discRadius } from '../../core/sky-icons';
 import { ink } from '../../core/theme';
 import { SR } from './geometry';
+import { onScreen, radiusOf, shine } from './fx';
 import { GroupLayer, SkyContext } from './layer';
 import { line } from './primitives';
 
 /** The day's light: the Sun's arc from rising to setting, the twilight band, and in the solar view the Earth's night side. */
 export class LightLayer extends GroupLayer {
   key = 'light' as const;
-  private night?: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  private night?: ReturnType<typeof shine>;
+  private readonly to = new THREE.Vector3();
 
   protected draw(c: SkyContext): void {
     const sun = c.moment?.sky.find((b) => b.id === 'sun');
@@ -33,8 +36,18 @@ export class LightLayer extends GroupLayer {
     flush();
     // Twilight: where the Sun's path runs between 0 and −18° under the horizon.
     for (const alt of [-6, -12, -18]) line(Array.from({ length: 129 }, (_, i) => c.sky.dir((i / 128) * 360, alt)), ink('gold'), 0.22 + alt * 0.009, this.group);
-    this.night = new THREE.Mesh(new THREE.CircleGeometry(1, 32, 0, Math.PI), new THREE.MeshBasicMaterial({ color: ink('bg'), transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
-    this.night.renderOrder = 4;
+    // The night side: a soft shadow on the disc itself, with the thin gold of dusk along its edge.
+    this.night = shine(`
+      uniform vec2 sun;
+      void main() {
+        float r = length(vP);
+        float d = dot(vP, sun);
+        float inside = smoothstep(1.0, 0.97, r);
+        float dark = smoothstep(0.18, -0.4, d);
+        float dusk = exp(-abs(d + 0.02) * 9.0);
+        gl_FragColor = vec4(mix(vec3(0.0, 0.0, 0.02), vec3(0.95, 0.45, 0.15), dusk * 0.6), inside * max(dark * 0.72, dusk * 0.22) * alpha);
+      }`, { sun: { value: new THREE.Vector2(1, 0) } });
+    this.night.material.blending = THREE.NormalBlending;
     this.group.add(this.night);
   }
 
@@ -44,14 +57,12 @@ export class LightLayer extends GroupLayer {
     const clear = 1 - THREE.MathUtils.smoothstep(c.morph, 0.05, 0.4);
     for (const ch of this.group.children) if (ch !== this.night) ch.visible = clear > 0.02;
     this.night.visible = far > 0.01;
-    this.night.material.opacity = 0.65 * far;
+    this.night.material.uniforms['alpha'].value = far;
     this.night.position.copy(c.earth.position);
     this.night.quaternion.copy(c.camera.quaternion);
-    // The half away from the Sun, as it looks from here.
-    const a = c.earth.position.clone().project(c.camera);
-    const b = c.solarOrigin.clone().project(c.camera);
-    this.night.rotateZ(Math.atan2(b.y - a.y, (b.x - a.x) * c.camera.aspect) + Math.PI / 2);
-    this.night.scale.setScalar(c.earth.scale.x * 0.42 * c.earth.position.distanceTo(c.camera.position));
+    this.night.scale.setScalar(radiusOf(c.earth, discRadius('earth'), c.camera));
+    onScreen(this.to.subVectors(c.solarOrigin, c.earth.position), c.camera, this.to);
+    (this.night.material.uniforms['sun'].value as THREE.Vector2).set(this.to.x, this.to.y).normalize();
   }
 
   legend(c: SkyContext): string | null {

@@ -1,0 +1,135 @@
+/* For reference only: the app never loads it, /debug/tema can start from it. */
+/*
+ * Dendera. Wisdom over the universe.
+ * The universe: pitch black, with red, amber, violet and a little green. It is the 3D behind every page. No blue there.
+ * Wisdom: slabs in three levels of grey, floating apart; white words, flat gold engraving, bright blue for what is live.
+ */
+:root {
+  /* The canvas and the 3D read these: six-digit colours only. */
+  --bg: #000000;
+  --bg-2: #0e0f11;
+  --sky-day: #1d0c08;
+  --surface-solid: #161719;
+  --surface-raised: #222326;
+  --text: #f5f5f5;
+  --muted: #c3c4c9;
+  --faint: #9b9da4;
+  --white: #ffffff;
+  --accent: #5b9bff;
+  --accent-ink: #00091c;
+  --primary: #d9b45b;
+  --primary-ink: #000000;
+  --gold: #d9b45b;
+  --warn: #f0a04b;
+  --danger: #ff5a5f;
+  --ok: #5fd0a0;
+  /* The richer notes, for small touches only. */
+  --azure: #2f7bff;
+  --ember: #e8483f;
+  --teal: #2fb7a6;
+  --violet: #8f6bff;
+  --edge: #ffffff;
+  --edge-alpha: 13%;
+  --alpha: 100%;
+  --r-l: 20px;
+  --r-m: 16px;
+  --r-s: 12px;
+  --surface-top: #313338; /* the third grey: what is on top */
+  /* The seal: rings of the sunken city, lines of light, a pyramid within. */
+  --seal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 34'%3E%3Cg fill='none' stroke='%23d9b45b' stroke-width='1.3'%3E%3Ccircle cx='240' cy='17' r='13'/%3E%3Ccircle cx='240' cy='17' r='8.5' stroke-dasharray='19 7.7'/%3E%3Cpath d='M240 9l7 12h-14z'/%3E%3Cpath d='M227 17H206L196 7H150M206 17L196 27H172M150 7L142 15H96M172 27H128L122 21H60M96 15L90 9H22M60 21H0'/%3E%3Cpath d='M253 17H274L284 7H330M274 17L284 27H308M330 7L338 15H384M308 27H352L358 21H420M384 15L390 9H458M420 21H480'/%3E%3C/g%3E%3Cg fill='%23d9b45b'%3E%3Ccircle cx='240' cy='17' r='1.8'/%3E%3Cpath d='M150 4l3 3-3 3-3-3zM330 4l3 3-3 3-3-3zM22 6l3 3-3 3-3-3zM458 6l3 3-3 3-3-3zM128 24l3 3-3 3-3-3zM352 24l3 3-3 3-3-3z'/%3E%3C/g%3E%3C/svg%3E");
+  --seal-line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 20'%3E%3Cg fill='none' stroke='%23d9b45b' stroke-width='1.2'%3E%3Ccircle cx='10' cy='10' r='8'/%3E%3Ccircle cx='10' cy='10' r='4.5' stroke-dasharray='10 4'/%3E%3Cpath d='M18 10H60L68 3H130M60 10L68 17H104M130 3L138 10H210M104 17H170L176 13H300'/%3E%3C/g%3E%3Cpath d='M210 7l3 3-3 3-3-3z' fill='%23d9b45b'/%3E%3C/svg%3E");
+  --winged-disc: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 40'%3E%3Cg fill='none' stroke='%23d9b45b' stroke-width='1.2' stroke-linecap='round'%3E%3Ccircle cx='120' cy='18' r='9'/%3E%3Ccircle cx='120' cy='18' r='3' fill='%23d9b45b' stroke='none'/%3E%3Cpath d='M108 18Q60 2 8 12M108 20Q64 12 24 22M109 23Q72 22 44 31M110 26Q84 28 66 37M132 18Q180 2 232 12M132 20Q176 12 216 22M131 23Q168 22 196 31M130 26Q156 28 174 37'/%3E%3C/g%3E%3C/svg%3E");
+  --stars: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cg fill='none' stroke='%23d8b565' stroke-width='1' stroke-linecap='round'%3E%3Cpath d='M33 33V20M33 33L45.4 29M33 33L40.6 43.5M33 33L25.4 43.5M33 33L20.6 29'/%3E%3Cpath d='M99 99V86M99 99L111.4 95M99 99L106.6 109.5M99 99L91.4 109.5M99 99L86.6 95'/%3E%3Ccircle cx='33' cy='33' r='1.6' fill='%23d8b565'/%3E%3Ccircle cx='99' cy='99' r='1.6' fill='%23d8b565'/%3E%3C/g%3E%3C/svg%3E");
+  --surface: color-mix(in srgb, var(--surface-solid) var(--alpha), transparent);
+  --line: color-mix(in srgb, var(--edge) var(--edge-alpha), transparent);
+  --line-strong: color-mix(in srgb, var(--edge) calc(var(--edge-alpha) * 2), transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --primary-soft: color-mix(in srgb, var(--primary) 15%, transparent);
+  --gold-soft: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+
+/* The universe where the 3D is not drawn yet. */
+html { background: var(--bg); }
+body { background: radial-gradient(56vmax 38vmax at 0% 100%, #4a0a10, transparent 62%), radial-gradient(46vmax 30vmax at 100% 0%, #2c0a30, transparent 62%), #000; background-attachment: fixed; }
+
+/* ---- Slabs: grey, floating ---- (":root:root" only outranks the components' own styles) */
+:root:root :is(.sec:not(.bare), .ip-panel, .sheet, .app-sheet, .mat-mdc-menu-panel, .tl-background, .tl-tip, .tabs, .ip-pill, .schools-btn, .fab, main.sheet-page) { background-color: var(--surface-solid); border: 0; box-shadow: none; }
+:root:root .sec.bare { background: none; border: 0; }
+/* In Oggi, Dal diario and Eventi the cards themselves are the slabs. */
+:root:root :is(.gb-day, .gb-self, .gb-level, .gb-story, .sg-text, .sg, .ev-bar, .ev-now, .ev-group, .ev-matrix) { background-color: var(--surface-solid); border: 0; border-radius: var(--r-m); }
+:root:root app-glance-board { gap: 10px; }
+:root:root :is(app-events, app-suggestions) { gap: 8px; }
+:root:root :is(.ev-now, .ev-group) { padding: 6px 14px; }
+:root:root .ev-bar { padding: 10px 14px; }
+:root:root .sg { padding: 14px 18px; }
+:root:root :is(.gb-level, .gb-story, .gb-self, .sg):hover { background-color: var(--surface-raised); }
+
+/* ---- Engraving: the decans, the winged disc, the stars of the ceiling ---- */
+/* A seal at the head of what matters: the day, the great tab, the open slab. */
+:root:root :is(.gb-day, .sec:not(.bare), main.sheet-page) { background-image: var(--seal), linear-gradient(90deg, transparent, color-mix(in srgb, var(--gold) 45%, transparent) 20% 80%, transparent);
+  background-size: min(480px, 86%) auto, 100% 1px; background-position: center 8px, top; background-repeat: no-repeat; }
+:root:root .gb-day { padding: 56px 24px 24px; }
+:root:root .sec:not(.bare) > .sec-body:not(.tl) { margin-top: 48px; padding-top: 4px; }
+:root:root .sec:not(.bare):has(> .tl) { background-image: none; }
+:root:root main.sheet-page .page { padding-top: 60px; }
+:root:root .d-etched { padding-bottom: 28px; }
+:root:root .d-etched::after { height: 20px; background: var(--seal-line) left bottom / 300px 20px no-repeat; opacity: 1; }
+/* Gold corners on the cards that speak. */
+:root:root .sg-text {
+  --g: linear-gradient(var(--gold), var(--gold)); --l: 16px; border-radius: 4px;
+  background-image: var(--g), var(--g), var(--g), var(--g), var(--g), var(--g), var(--g), var(--g); background-repeat: no-repeat;
+  background-size: var(--l) 1px, 1px var(--l), var(--l) 1px, 1px var(--l), var(--l) 1px, 1px var(--l), var(--l) 1px, 1px var(--l);
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+}
+/* Who the person is: the ceiling of the temple. */
+:root:root .gb-self { min-height: 148px; padding-top: 62px; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 4px; background-color: #0f1012;
+  background-image: var(--winged-disc), linear-gradient(rgb(15 16 18 / 0.5), rgb(15 16 18 / 0.88)), var(--stars); background-position: center 14px, 0 0, 0 0; background-size: min(260px, 72%) auto, auto, auto; background-repeat: no-repeat, no-repeat, repeat; }
+:root:root .gb-self:hover { background-color: #17181a; }
+/* Each level has its own note. */
+:root:root .gb-level { border-left: 3px solid var(--azure); }
+:root:root .gb-level:nth-child(2) { border-left-color: var(--teal); }
+:root:root .gb-level:nth-child(3) { border-left-color: var(--ember); }
+:root:root .gb-level:nth-child(4) { border-left-color: var(--violet); }
+:root:root .gb-story { border-left: 3px solid var(--gold); }
+
+/* Inside a slab nothing is boxed again, only a step of grey. */
+:root:root main.sheet-page :is(.card, .influence, .rule, .jr-text, .entry) { background: none; border: 0; border-top: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
+:root:root main.sheet-page :is(.ob-card, .ob-section, .grid .card) { background: var(--surface-raised); border: 0; border-radius: var(--r-m); padding: 18px; }
+:root:root :is(.ob-card, .ob-section, .grid .card):hover { background: var(--surface-top); }
+
+/* White, gold, bright blue. */
+:root:root .d-btn { border: 0; background: var(--surface-top); color: var(--white); min-height: 40px; }
+:root:root .d-btn:hover { background: #3d3f45; }
+:root:root .d-btn.primary { background: var(--gold); color: #000; }
+:root:root .d-chip { border: 0; background: var(--surface-raised); color: var(--text); }
+:root:root :is(.tabs button.on, .ev-lenses .on, .dp-tabs .on, .d-seg button.on) { background: var(--surface-top); color: var(--white); box-shadow: inset 0 -3px 0 var(--azure); }
+:root:root .main-nav { display: flex; gap: 6px; }
+:root:root .main-nav a { padding: 9px 18px; font-size: 14px; background: var(--surface-solid); }
+:root:root .main-nav a.active { background: var(--gold); color: #000; }
+:root:root .brand span { color: var(--gold); }
+:root:root app-glance-text h4 { color: var(--gold); }
+:root:root .sky-overlays button { background: var(--surface-solid); border-color: transparent; }
+:root:root .sky-overlays button.on { border-color: var(--azure); }
+:root:root :is(input, textarea, select) { background: var(--bg-2); border-color: transparent; }
+:root:root :is(input, textarea, select):focus { border-color: var(--azure); }
+:root:root :is(.phone-top, .phone-bar) { background: var(--bg-2); }
+:root:root .phone-bar .active { color: var(--accent); }
+:root:root .topbar { border: 0; background: none; }
+/* A slow light crosses the cards, each at its own time. */
+:root:root :is(.gb-day, .gb-self, .gb-level, .gb-story, .sg-text) { position: relative; overflow: hidden; isolation: isolate; }
+:root:root :is(.gb-day, .gb-self, .gb-level, .gb-story, .sg-text)::after { content: ''; position: absolute; z-index: -1; top: -60%; left: 0; width: 55%; height: 220%; pointer-events: none;
+  background: radial-gradient(closest-side, rgb(255 222 150 / 0.15), rgb(91 155 255 / 0.06) 60%, transparent); transform: translateX(-120%); animation: card-glare 26s ease-in-out infinite alternate; }
+:root:root .gb-level::after { animation-duration: 34s; animation-delay: -9s; }
+:root:root .gb-story::after { animation-duration: 41s; animation-delay: -20s; }
+:root:root .gb-self::after { animation-duration: 30s; animation-delay: -14s; }
+@keyframes card-glare { to { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { :root:root :is(.gb-day, .gb-self, .gb-level, .gb-story, .sg-text)::after { display: none; } }
+
+/* Titles breathe light: gold, then blue, slowly. */
+:root:root :is(.d-title, .gb-day h3, .gb-self b, .lp-title, .ob-title h1, .brand span) { animation: title-glare 9s ease-in-out infinite alternate; }
+@keyframes title-glare {
+  0% { text-shadow: 0 0 10px rgb(217 180 91 / 0), 0 0 30px rgb(217 180 91 / 0.12); }
+  50% { text-shadow: -6px 0 18px rgb(217 180 91 / 0.42), 8px 0 34px rgb(217 180 91 / 0.22); }
+  100% { text-shadow: 6px 0 18px rgb(91 155 255 / 0.4), -8px 0 34px rgb(91 155 255 / 0.2); }
+}

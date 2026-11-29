@@ -104,7 +104,7 @@ public sealed class JournalReader(DenderaDb db, LlmClient llm, ContentStore cont
             var user = LlmClient.Prompt(p.Language, "journal").Replace("{date}", text.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Replace("{vocabulary}", JsonSerializer.Serialize(vocabulary.Select(v => new { v.Code, v.Name, v.Scale }), Json.Options))
                 .Replace("{text}", text.Text);
-            var (answer, _) = await llm.AskAsync("", user, p.Language, ct);
+            var (answer, _) = await llm.AskAsync($"journal {text.Date:yyyy-MM-dd}", "", user, p.Language, ct);
             var (read, other) = Parse(answer, text.Text, vocabulary.ToDictionary(v => v.Code, v => v.Scale));
             await db.Entry(text).ReloadAsync(ct);
             if (text.Text != before) return; // rewritten meanwhile: the new text is in the queue

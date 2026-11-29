@@ -10,7 +10,6 @@
     "journal": "Diario",
     "debug": "Debug",
     "profile": "Profilo",
-    "debugTheme": "Tema",
     "crumbs": "Dove sei",
     "more": "Altro",
     "controls": "Controlli",
@@ -27,7 +26,8 @@
       "diario": "Diario",
       "profilo": "Profilo",
       "debug": "Debug"
-    }
+    },
+    "openSky": "Apri il cielo"
   },
   "locale": {
     "it": "Italiano"
@@ -307,12 +307,11 @@
   },
   "narrator": {
     "title": "Narratore AI",
-    "lede": "Un modello linguistico scrive il glance del giorno e descrive gli eventi. Usa un endpoint compatibile OpenAI (per esempio OpenRouter) con la tua chiave. Nessun valore predefinito: finché non lo configuri, Dendera usa i testi statici.",
+    "lede": "Un modello linguistico scrive chi sei e com'è oggi; tutto il resto (settimane, anni, stagioni, eventi) lo scrive quando lo chiedi tu. Usa un endpoint compatibile OpenAI (per esempio OpenRouter) con la tua chiave. Finché non lo configuri, Dendera usa i testi statici.",
     "endpoint": "Endpoint",
     "model": "Modello",
     "key": "Chiave API",
     "keySaved": "chiave salvata (non viene mai mostrata)",
-    "window": "Giorni generati in automatico",
     "cap": "Limite mensile di chiamate",
     "on": "attivo",
     "off": "spento",
@@ -368,7 +367,12 @@
       "magnetic": "Campo magnetico",
       "light": "Luce",
       "weather": "Tempo",
-      "clock": "Ore"
+      "clock": "Ore",
+      "atmosphere": "Atmosfere e corona",
+      "trails": "Scie e retrogradi",
+      "aspects": "Aspetti",
+      "zodiac": "Zodiaco e punti natali",
+      "resonance": "Risonanza"
     },
     "legend": {
       "magnetic": "Kp {kp} · vento solare {v} km/s"
@@ -395,12 +399,17 @@
       "chapter": "Capitolo",
       "self": "Io"
     },
-    "story": "Storia",
+    "story": "La stagione che attraversi",
     "open": "Apri il giorno",
     "empty": "Non ancora scritto",
     "previous": "Precedente",
     "next": "Successivo",
-    "cited": "Di cosa parla"
+    "cited": "Di cosa parla",
+    "selfTitle": "Chi sei",
+    "selfEmpty": "Il tuo ritratto, da tutte le scuole: aprilo per scriverlo",
+    "thinking": "Il modello sta pensando… {s} s",
+    "writing": "Sto scrivendo… {s} s",
+    "writingNow": "Lo sto scrivendo…"
   },
   "events": {
     "lens": {
@@ -495,5 +504,9 @@
     "none": "Niente da segnalare nei prossimi giorni: oggi il diario tace.",
     "write": "Scrivi nel diario",
     "score": "Finora: {hits} azzeccati su {all}."
+  },
+  "instant": {
+    "strip": "Trascina per cambiare giorno",
+    "calendar": "Calendario"
   }
 }

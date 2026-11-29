@@ -104,6 +104,12 @@ export class Nav {
     this.over({ foglio: name });
   }
 
+  /** Opens something picked in the 3D. */
+  sky(p: { kind: string; id: string; name: string }): void {
+    if (p.kind === 'planet') this.go(['cielo', p.id]);
+    else if (p.kind !== 'node') this.go(['cielo', `${p.kind}~${p.id}`, p.name]);
+  }
+
   /** The way here, root first. */
   readonly crumbs = computed<{ label: string; path: string[] }[]>(() => {
     const { area, parts } = this.place();
@@ -131,6 +137,7 @@ export class Nav {
       list.push({ label: t('nav.chiCiAzzecca'), path: [area, parts[0]] });
       if (parts[1]) list.push({ label: leaf ?? '…', path: [area, ...parts] });
     } else if (area === 'diario') list.push({ label: this.i18n.date(`${parts[0]}T12:00:00`), path: [area, parts[0]] });
+    else if (area === 'debug') list.push({ label: parts[0] === 'font' ? 'Font' : parts[0] === 'tema' ? 'Tema' : parts[0] === 'ai' ? 'AI' : 'Icone', path: [area, parts[0]] });
     else if (area === 'profilo') list.push({ label: t(`profile.section.${parts[0]}`), path: [area, parts[0]] });
     else list.push({ label: leaf ?? '…', path: [area, ...parts] });
     return list;

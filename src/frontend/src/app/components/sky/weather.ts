@@ -1,20 +1,7 @@
 import * as THREE from 'three';
-import { Moment } from '../../core/models';
 import { ink } from '../../core/theme';
-import { GroupLayer, SkyContext, SkyOverlay } from './layer';
+import { GroupLayer, SkyContext } from './layer';
 import { glowTexture } from './primitives';
-
-const WEATHER_RULES = new Set(['pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode']);
-
-/** The overlays that show by themselves: a disturbed field (Kp ≥ 4, wind ≥ 500, a flare of class M), a weather fact. */
-export function activeOverlays(m: Moment | null): Set<SkyOverlay> {
-  const on = new Set<SkyOverlay>();
-  if (!m) return on;
-  const v = (k: string) => m.signals.find((s) => s.kind === k)?.value ?? 0;
-  if (v('geomagnetic') >= 4 || v('solar-wind') >= 500 || v('xray-flare') >= 1e-5) on.add('magnetic');
-  if (m.events.some((e) => e.family === 'fact' && WEATHER_RULES.has(e.rule))) on.add('weather');
-  return on;
-}
 
 /** The air around the person: mist by humidity, streaks by wind, warm or cold by temperature. */
 export class WeatherLayer extends GroupLayer {

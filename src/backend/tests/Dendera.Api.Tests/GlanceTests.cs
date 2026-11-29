@@ -97,26 +97,47 @@ public class GlanceTests
     }
 
     [Fact]
-    public async Task Story_ids_stay_the_same_over_sixty_days_and_the_hourly_pass_writes_each_document_once()
+    public async Task The_hourly_pass_writes_the_person_then_today_and_nothing_else()
     {
         using var f = new Fixture();
         f.Llm.Answer = Good;
         var p = f.Profile();
-        Task<IReadOnlyList<ThemeView>> Stories() => f.In(sp => sp.GetRequiredService<ThemeService>().ThemesAsync(p, f.Clock.Now, "it", default));
         for (var i = 0; i < 3; i++)
-            await f.In(async sp => { await sp.GetRequiredService<GlanceService>().EnsureCurrentAsync(p, 1, default); return 0; });
-        Assert.Equal(f.Llm.Calls, await f.In(sp => sp.GetRequiredService<DenderaDb>().NarrationVersions.CountAsync()));
+            await f.In(async sp => { await sp.GetRequiredService<GlanceService>().EnsureCurrentAsync(p, default); return 0; });
+        var docs = await f.In(sp => sp.GetRequiredService<DenderaDb>().Narrations.OrderBy(n => n.Id).Select(n => n.Kind).ToListAsync());
+        Assert.Equal(["self", "day"], docs);
+        Assert.Equal(2, f.Llm.Calls);
+        // The portrait speaks for every school, and never with the person's name.
+        Assert.All(["school:tcm", "school:human-design", "natal:sun"], id => Assert.Contains(id, f.Llm.Requests[0]));
+        Assert.DoesNotContain("Prova", f.Llm.Requests[0]);
 
-        // A story seen on two days (the same moving bodies, a shared strongest member) keeps its id.
-        var first = await Stories();
-        Assert.NotEmpty(first);
-        for (var d = 10; d <= 60; d += 10)
+        // One season, one story, whose true span does not depend on the day it is looked at from, and whose id lasts.
+        var life = await f.In(sp => sp.GetRequiredService<ThemeService>().LifeAsync(p, "it", default));
+        Assert.NotEmpty(life);
+        Assert.All(life.Zip(life.Skip(1)), x => Assert.True(x.First.End < x.Second.Start));
+        f.Clock.Now += TimeSpan.FromDays(60);
+        var again = await f.In(async sp => { await sp.GetRequiredService<DenderaDb>().Views.Where(v => v.Key.StartsWith("eras:")).ExecuteDeleteAsync(); return await sp.GetRequiredService<ThemeService>().LifeAsync(p, "it", default); });
+        Assert.Equal(life.Select(t => (t.Id, t.Start)), again.Select(t => (t.Id, t.Start)));
+    }
+
+    [Fact]
+    public async Task Every_request_is_logged_as_sent_and_answered_without_the_key()
+    {
+        using var f = new Fixture();
+        f.Llm.Answer = _ => "niente JSON";
+        var p = f.Profile();
+        await Assert.ThrowsAsync<NarratorException>(() => Write(f, p));
+        var calls = await f.In(sp => sp.GetRequiredService<DenderaDb>().LlmCalls.OrderBy(c => c.Id).ToListAsync());
+        Assert.Equal(2, calls.Count);
+        Assert.Equal(f.Llm.Requests, calls.Select(c => c.Request));
+        Assert.All(calls, c =>
         {
-            f.Clock.Now += TimeSpan.FromDays(10);
-            foreach (var later in await Stories())
-                foreach (var before in first.Where(s => s.Members.Any(m => m.RuleKey == later.Members[0].RuleKey && m.SubjectKey == later.Members[0].SubjectKey
-                             && m.Start <= later.Members[0].End && m.End >= later.Members[0].Start)))
-                    Assert.Equal(before.Id, later.Id);
-        }
+            Assert.Equal((LlmLog.Done, 200, "day 2026-11-29"), (c.Status, c.Http, c.Purpose));
+            Assert.Contains("niente JSON", c.Response);
+            Assert.NotNull(c.EndedAt);
+            Assert.DoesNotContain("not-a-key", c.Request + c.Response);
+        });
+        Assert.Equal((1200, 300, 0.0135), LlmLog.Usage("""{"usage":{"prompt_tokens":1200,"completion_tokens":300,"cost":0.0135}}"""));
+        Assert.Null(LlmLog.Usage("boh").Cost);
     }
 }

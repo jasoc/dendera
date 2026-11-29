@@ -1,74 +1,72 @@
 namespace Dendera.Core.Events;
 
-/// <summary>A long story made of several big facts that share planets or natal points over the same months.</summary>
+/// <summary>A crowded season of a life: the stretch where many slow transits to the natal chart run together.</summary>
 /// <param name="Id">A proposal: a stored story keeps its own (<see cref="Themes.Continues"/>).</param>
+/// <param name="Members">The transits of the season, the heaviest first.</param>
 public sealed record Theme(string Id, IReadOnlyList<Event> Members, DateTimeOffset Start, DateTimeOffset End, double Score);
 
 /// <summary>
-/// Groups the epoch and season facts into themes, deterministically: two facts belong together when their spans
-/// overlap (or nearly) and they share a moving body (Pluto's station and Pluto on the Midheaven): one story per slow
-/// planet at work. Natal points do not glue (Neptune and Pluto on the same Midheaven are two stories). The narrator
-/// only writes the cards of the strongest themes; it never decides what matters.
+/// The seasons of a life, deterministically: at every moment the running transits of Saturn, Uranus, Neptune and Pluto to
+/// natal points are weighed; a season is where the weight stays among the highest of the whole life. One season is one
+/// story with everything in it, not one story per planet. The narrator only writes it.
 /// </summary>
 public static class Themes
 {
-    /// <summary>Background facts that last years and would glue everything together.</summary>
-    private static readonly HashSet<string> Background = ["ingress", "dasha-period", "profection-year", "septennial", "jing-cycle", "hd-gate", "solar-term"];
+    public const string IdPrefix = "era-";
+    private static readonly TimeSpan Step = TimeSpan.FromDays(14), Bridge = TimeSpan.FromDays(100), Shortest = TimeSpan.FromDays(90);
+    /// <summary>A moment is crowded when it weighs more than three quarters of the life.</summary>
+    private const double Quantile = 0.75;
 
-    public static IReadOnlyList<Theme> Build(IEnumerable<(Event Event, int Tier, double Score)> ranked, int max = 4)
+    /// <summary>How much a slow transit to a natal point weighs (0 = it is not one).</summary>
+    public static double Weight(Event e)
     {
-        var big = ranked.Where(x => x.Tier <= Hierarchy.Season && x.Event.Family == EventFamilies.Fact && !Background.Contains(x.Event.Rule))
-            .ToList();
-        var parent = Enumerable.Range(0, big.Count).ToArray();
-        int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
-        var tokens = big.Select(x => BodiesOf(x.Event)).ToList();
-        var gap = TimeSpan.FromDays(30);
-        for (var i = 0; i < big.Count; i++)
-        for (var j = i + 1; j < big.Count; j++)
-        {
-            var a = big[i].Event;
-            var b = big[j].Event;
-            if (a.Start - gap > b.End || b.Start - gap > a.End) continue;
-            if (tokens[i].Overlaps(tokens[j])) parent[Find(i)] = Find(j);
-        }
-        return big.Select((x, i) => (x, root: Find(i)))
-            .GroupBy(t => t.root)
-            .Select(g =>
-            {
-                var members = g.OrderByDescending(t => t.x.Score).Select(t => t.x).ToList();
-                var events = members.Select(m => m.Event).ToList();
-                var first = events.SelectMany(e => e.Peaks).DefaultIfEmpty(events.Min(e => e.Start)).Min();
-                var key = string.Join(';', events.Select(e => $"{e.RuleKey}|{e.SubjectKey}").Order(StringComparer.Ordinal)) + "@" + first.ToString("yyyyMM");
-                var score = members.Take(3).Sum(m => m.Score) + (members.Any(m => m.Tier == Hierarchy.Epoch) ? 50 : 0);
-                return new Theme("theme-" + EventMatch.Fnv(key), events, events.Min(e => e.Start), events.Max(e => e.End), Math.Round(score, 1));
-            })
-            .OrderByDescending(t => t.Score)
-            .Take(max)
-            .ToList();
+        if (e.Rule != "transit") return 0;
+        var body = e.Subjects.GetValueOrDefault("transitBody") switch { "pluto" or "neptune" or "uranus" => 3.0, "saturn" => 2, _ => 0 };
+        return body * e.Subjects.GetValueOrDefault("aspect") switch { "conjunction" => 1.5, "opposition" or "square" => 1.2, "trine" => 0.7, "sextile" => 0.5, _ => 0 };
     }
 
-    /// <summary>The moving bodies a fact is about (what glues a story).</summary>
-    public static HashSet<string> BodiesOf(Event e)
+    /// <param name="life">The facts of the whole life (<c>FrequencyService.LifeEventsAsync</c>), with their true spans.</param>
+    public static IReadOnlyList<Theme> Build(IEnumerable<Event> life)
     {
-        var set = new HashSet<string>();
-        // Facts about several planets at once (a sky aspect, the stations cluster) would bridge every story: alone.
-        if (e.Rule is "sky-aspect" or "stations-cluster" or "retrograde-crowd") return set;
-        foreach (var (k, v) in e.Subjects)
+        var slow = life.Select(e => (Event: e, Weight: Weight(e))).Where(x => x.Weight > 0).ToList();
+        if (slow.Count == 0) return [];
+        var (from, to) = (slow.Min(x => x.Event.Start), slow.Max(x => x.Event.End));
+        var moments = new List<(DateTimeOffset At, double Weight)>();
+        for (var t = from; t <= to; t += Step) moments.Add((t, slow.Where(x => x.Event.ActiveAt(t)).Sum(x => x.Weight)));
+        var threshold = moments.Select(m => m.Weight).Order().ElementAt((int)(moments.Count * Quantile));
+
+        var runs = new List<(DateTimeOffset From, DateTimeOffset To)>();
+        foreach (var (at, weight) in moments.Where(m => m.Weight >= threshold && m.Weight > 0))
+            if (runs.Count > 0 && at - runs[^1].To <= Bridge) runs[^1] = (runs[^1].From, at);
+            else runs.Add((at, at));
+
+        return runs.Where(r => r.To - r.From >= Shortest).Select(r =>
         {
-            if (k is "body" or "transitBody" or "bodyA" or "bodyB") foreach (var b in v.Split(',')) set.Add(b);
-        }
-        return set;
+            // In the season: what is exact inside it, or runs through most of it.
+            var members = slow.Where(x => x.Event.Peaks.Any(p => p >= r.From && p <= r.To) || Overlap(x.Event, r) >= (r.To - r.From) * 0.5)
+                .OrderByDescending(x => x.Weight).ThenBy(x => x.Event.Start).Select(x => x.Event).ToList();
+            var key = string.Join(';', members.Select(e => $"{e.RuleKey}|{e.SubjectKey}").Order(StringComparer.Ordinal)) + "@" + r.From.ToString("yyyyMM");
+            return new Theme(IdPrefix + EventMatch.Fnv(key), members, r.From, r.To, Math.Round(members.Sum(Weight), 1));
+        }).Where(t => t.Members.Count > 0).ToList();
     }
 
-    /// <summary>
-    /// The stored story a theme continues: it shares a body and at least half of the members of the smaller set. The
-    /// window moves every day and cuts members, so ids computed from the members alone would change with it.
-    /// </summary>
+    private static TimeSpan Overlap(Event e, (DateTimeOffset From, DateTimeOffset To) r)
+    {
+        var a = e.Start > r.From ? e.Start : r.From;
+        var b = e.End < r.To ? e.End : r.To;
+        return b > a ? b - a : TimeSpan.Zero;
+    }
+
+    /// <summary>The moving bodies a fact is about.</summary>
+    public static HashSet<string> BodiesOf(Event e) =>
+        e.Subjects.Where(s => s.Key is "body" or "transitBody" or "bodyA" or "bodyB").SelectMany(s => s.Value.Split(',')).ToHashSet();
+
+    /// <summary>The stored story a theme continues: it shares a body and at least half of the members of the smaller set.</summary>
     public static string? Continues(Theme theme, IEnumerable<(string Id, IReadOnlyList<string> Bodies, IReadOnlyList<ToldEvent> Members)> stored)
     {
         var bodies = theme.Members.SelectMany(BodiesOf).ToHashSet();
         var members = theme.Members.ToList();
-        return stored.Where(s => bodies.Overlaps(s.Bodies) || bodies.Count == 0 && s.Bodies.Count == 0)
+        return stored.Where(s => s.Id.StartsWith(IdPrefix, StringComparison.Ordinal) && bodies.Overlaps(s.Bodies))
             .Select(s => (s.Id, shared: EventMatch.Pair(members, s.Members, TimeSpan.FromDays(10)).Count, smaller: Math.Min(members.Count, s.Members.Count)))
             .Where(x => x.smaller > 0 && x.shared * 2 >= x.smaller)
             .OrderByDescending(x => x.shared).ThenBy(x => x.Id, StringComparer.Ordinal)

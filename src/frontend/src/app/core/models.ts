@@ -384,7 +384,6 @@ export interface NarratorSettings {
   endpoint: string | null;
   model: string | null;
   hasKey: boolean;
-  windowDays: number;
   monthlyCap: number;
   callsThisMonth: number;
   enabled: boolean;
@@ -399,7 +398,7 @@ export interface Narration {
   model: string;
   createdAt: string;
   headline: string;
-  paragraphs: { text: string; cites: string[] }[];
+  paragraphs: { title: string | null; text: string; items: string[]; cites: string[] }[];
   journal: string[];
 }
 
@@ -440,7 +439,18 @@ export interface GlanceVersion {
   createdAt: string;
 }
 /** A document of the narrator: its versions and the one asked for. */
+/** A text being written by the server. `text` is the raw answer from `from` on. */
+export interface NarrationJob {
+  state: 'running' | 'done' | 'failed';
+  startedAt: string;
+  attempt: number;
+  from: number;
+  text: string;
+  error: string | null;
+}
 export interface GlanceDoc {
+  /** A new version is being written now. */
+  writing: boolean;
   enabled: boolean;
   kind: string;
   subject: string;
@@ -459,6 +469,7 @@ export interface GlanceLevel {
   number: number | null;
   trigger: string | null;
   createdAt: string | null;
+  writing: boolean;
 }
 /** A point of a body's path: as seen from the Earth, and around the Sun (AU). */
 export interface PathPoint {
@@ -473,4 +484,28 @@ export interface Freshness {
   state: 'fresh' | 'stale' | 'none';
   past: boolean;
   reasons: string[];
+}
+
+/** Debug: a request to the model (the bodies are asked one at a time). */
+export interface LlmCall {
+  id: number;
+  purpose: string;
+  model: string;
+  endpoint: string;
+  status: 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted';
+  http: number | null;
+  error: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  cost: number | null;
+  requestChars: number;
+  responseChars: number;
+}
+export interface LlmCalls {
+  total: number;
+  cost: number;
+  unpriced: number;
+  items: LlmCall[];
 }

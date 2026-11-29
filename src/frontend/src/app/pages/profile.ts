@@ -93,7 +93,6 @@ import { Store } from '../core/store';
         </div>
         <label>{{ 'narrator.key' | t }} <input type="password" [(ngModel)]="apiKey" [placeholder]="narrator()?.hasKey ? ('narrator.keySaved' | t) : ''" autocomplete="off" /></label>
         <div class="two">
-          <label>{{ 'narrator.window' | t }} <input type="number" min="1" max="14" [(ngModel)]="windowDays" /></label>
           <label>{{ 'narrator.cap' | t }} <input type="number" min="1" [(ngModel)]="cap" /></label>
         </div>
         <p class="meta">{{ (narrator()?.enabled ? 'narrator.on' : 'narrator.off') | t }} · {{ 'narrator.calls' | t: { n: narrator()?.callsThisMonth ?? 0, cap: narrator()?.monthlyCap ?? 0 } }}</p>
@@ -130,9 +129,9 @@ import { Store } from '../core/store';
   `,
   styles: `
     .page { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 16px; }
-    .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
-    h1 { margin: 0; font: 500 clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
-    h2 { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    .kicker { margin: 0; font: 600 13.5px var(--font-ui); color: var(--accent); }
+    h1 { margin: 0; font: var(--title-weight) clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
+    h2 { margin: 0; font: var(--title-weight) 13.5px var(--font-title); color: var(--accent); }
     .lede { margin: 0; color: var(--muted); }
     .row { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; }
@@ -216,7 +215,6 @@ export class ProfilePage {
   protected endpoint = '';
   protected model = '';
   protected apiKey = '';
-  protected windowDays = 3;
   protected cap = 300;
   private timer = 0;
 
@@ -321,7 +319,7 @@ export class ProfilePage {
 
   protected async saveNarrator(): Promise<void> {
     const s = await this.api.saveNarratorSettings({
-      endpoint: this.endpoint, model: this.model, apiKey: this.apiKey || undefined, windowDays: this.windowDays, monthlyCap: this.cap,
+      endpoint: this.endpoint, model: this.model, apiKey: this.apiKey || undefined, monthlyCap: this.cap,
     });
     this.apiKey = '';
     this.applyNarrator(s);
@@ -340,7 +338,6 @@ export class ProfilePage {
     this.narrator.set(s);
     this.endpoint = s.endpoint ?? '';
     this.model = s.model ?? '';
-    this.windowDays = s.windowDays;
     this.cap = s.monthlyCap;
   }
 

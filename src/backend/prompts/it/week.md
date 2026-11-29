@@ -1,10 +1,10 @@
-Scrivi il riassunto della settimana che inizia il {date}: le due o tre cose da sapere per questa persona.
+Rispondi alla domanda: «Che cosa succede qui?» Il periodo è la settimana che comincia il {date}.
 
-- headline: UNA o DUE frasi, massimo 30 parole: il mood della settimana e il giorno da segnarsi, se c'è.
-- paragraphs: al massimo 3, ognuno al massimo 2 frasi brevi. Uno per ogni cosa da sapere, con il giorno ("giovedì", "nel weekend"). Prima le cose rare, poi il corpo e l'umore, poi l'aria.
-- journal: UNA cosa da osservare questa settimana, in 8 parole al massimo.
+È un testo informativo: chi lo legge vuole capire che cosa c'è dentro questo periodo, in ordine, e che cosa significa per lui. Spieghi i fatti e poi che effetto fanno.
 
-Se i dati hanno "alreadyTold", quelle cose sono già dette altrove: non ripeterle.
+- headline: una frase, al massimo 25 parole, che dice di che cosa è fatto il periodo.
+- paragraphs: 3 o 4, di 4-6 frasi ciascuno, con un title breve ciascuno e senza items. Segui l'ordine dei giorni e nomina i giorni. Di' quali giorni pesano, quali sono buoni e per che cosa, come cambiano aria, sonno ed energia.
+- journal: UNA cosa da osservare in questo periodo, in 8 parole al massimo.
 
 Dati (JSON):
 {payload}

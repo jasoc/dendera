@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Api } from './api';
 import { BodyNode, Catalog, Moment, Profile, Relation, School, Timeline } from './models';
 
@@ -21,6 +21,8 @@ export class Store {
 
   /** The instant being looked at; null = now (follows the clock). */
   readonly at = signal<Date | null>(null);
+  /** The instant once it has stopped moving (a drag, playback): for what is heavy to load. */
+  readonly settled = signal<Date | null>(null);
   readonly moment = signal<Moment | null>(null);
   readonly momentLoading = signal(false);
 
@@ -33,6 +35,20 @@ export class Store {
   });
   /** Relations between body nodes declared by the active schools. */
   readonly relations = computed<Relation[]>(() => this.activeSchools().flatMap((s) => s.relations));
+
+  constructor() {
+    let timer = 0;
+    effect(() => {
+      const at = this.at();
+      clearTimeout(timer);
+      timer = window.setTimeout(() => this.settled.set(at), 450);
+    });
+  }
+
+  /** The settled instant as a date. */
+  settledInstant(): Date {
+    return this.settled() ?? new Date();
+  }
 
   async load(): Promise<void> {
     try {
@@ -87,16 +103,31 @@ export class Store {
     return this.at() ?? new Date();
   }
 
+  private asking = false;
+  private again = false;
+
+  /** The moment at the instant. While one is on its way only the last request waits: dragging the date never piles them up. */
   async refreshMoment(): Promise<void> {
-    const p = this.profile();
-    if (!p) return;
+    if (this.asking) {
+      this.again = true;
+      return;
+    }
+    this.asking = true;
     this.momentLoading.set(true);
     try {
-      this.moment.set(await this.api.moment(p.id, this.instant().toISOString()));
-      this.error.set(null);
-    } catch (e) {
-      this.error.set(String(e));
+      do {
+        this.again = false;
+        const p = this.profile();
+        if (!p) break;
+        try {
+          this.moment.set(await this.api.moment(p.id, this.instant().toISOString()));
+          this.error.set(null);
+        } catch (e) {
+          this.error.set(String(e));
+        }
+      } while (this.again);
     } finally {
+      this.asking = false;
       this.momentLoading.set(false);
     }
   }

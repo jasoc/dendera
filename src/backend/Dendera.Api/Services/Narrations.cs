@@ -11,7 +11,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dendera.Api.Services;
 
-public sealed record NarrationParagraph(string Text, IReadOnlyList<string> Cites);
+/// <param name="Title">A short heading (long texts only).</param>
+/// <param name="Items">A list inside the paragraph, after its text.</param>
+public sealed record NarrationParagraph(string? Title, string Text, IReadOnlyList<string> Items, IReadOnlyList<string> Cites);
 
 public sealed record NarrationView(
     string Kind, string Subject, string Language, int Number, string Trigger, string Model, DateTimeOffset CreatedAt,
@@ -26,10 +28,11 @@ public sealed record VersionView(int Number, string Trigger, string Model, DateT
 /// <param name="Told">The events given to the model, strongest first.</param>
 /// <param name="All">Every event of the period (to say what changed later).</param>
 /// <param name="Label">What the prompt calls the subject (a date, a span).</param>
+/// <param name="Extra">More data for the model (the person's portrait), with the ids it may cite (<paramref name="ExtraIds"/>).</param>
 /// <param name="Already">Headlines of the wider levels, not to be repeated.</param>
 public sealed record GlanceInputs(
     ProfileContext Context, string Label, DateTimeOffset From, DateTimeOffset To, IReadOnlyList<EventView> Told, IReadOnlyList<EventView> All,
-    IReadOnlyList<object> Journal, IReadOnlyList<string> Already, string? PromptName = null);
+    IReadOnlyList<object> Journal, IReadOnlyList<string> Already, object? Extra = null, IReadOnlySet<string>? ExtraIds = null);
 
 /// <summary>Documents and versions in the database: reading never computes nor calls the model.</summary>
 public sealed class NarrationStore(DenderaDb db, TimeProvider clock)
@@ -74,7 +77,7 @@ public sealed class NarrationStore(DenderaDb db, TimeProvider clock)
         var root = JsonNode.Parse(v.Json) as JsonObject ?? [];
         return new NarrationView(kind, subject, lang, v.Number, v.Trigger, v.Model, v.CreatedAt, root["headline"]?.ToString() ?? "",
             (root["paragraphs"] as JsonArray ?? []).OfType<JsonObject>().Select(p => new NarrationParagraph(
-                p["text"]?.ToString() ?? "", (p["cites"] as JsonArray ?? []).Select(c => c!.ToString()).ToList())).ToList(),
+                p["title"]?.ToString(), p["text"]?.ToString() ?? "", (p["items"] as JsonArray ?? []).Select(i => i?.ToString() ?? "").ToList(), (p["cites"] as JsonArray ?? []).Select(c => c!.ToString()).ToList())).ToList(),
             (root["journal"] as JsonArray ?? []).Select(j => j!.ToString()).ToList());
     }
 }
@@ -110,9 +113,11 @@ public sealed class NarrationWriter(NarrationStore store, NarrationLocks locks, 
     /// <summary>Writes only when no version exists (all the scheduler uses).</summary>
     public async Task<NarrationView> EnsureAsync(int profileId, string kind, string subject, string lang, Func<Task<GlanceInputs>> inputs, CancellationToken ct)
     {
-        if (await store.GetAsync(profileId, kind, subject, lang, null, ct) is { } done) return done;
+        // Made-up development texts do not count as written.
+        async Task<NarrationView?> Written() => await store.GetAsync(profileId, kind, subject, lang, null, ct) is { Trigger: not "mock" } n ? n : null;
+        if (await Written() is { } done) return done;
         using var _ = await locks.EnterAsync(NarrationLocks.Key(profileId, kind, subject, lang), ct);
-        return await store.GetAsync(profileId, kind, subject, lang, null, ct)
+        return await Written()
             ?? await WriteLockedAsync(profileId, kind, subject, lang, "first", await inputs(), ct);
     }
 
@@ -128,15 +133,15 @@ public sealed class NarrationWriter(NarrationStore store, NarrationLocks locks, 
 
     private async Task<NarrationView> WriteLockedAsync(int profileId, string kind, string subject, string lang, string trigger, GlanceInputs given, CancellationToken ct)
     {
-        var prompt = LlmClient.Prompt(lang, given.PromptName ?? kind);
+        var prompt = LlmClient.Prompt(lang, kind);
         var system = LlmClient.Prompt(lang, "system");
         var user = prompt.Replace("{date}", given.Label).Replace("{payload}", JsonSerializer.Serialize(Payload(given), Json.Options));
-        var valid = given.Told.Select(e => e.Key).ToHashSet();
+        var valid = given.Told.Select(e => e.Key).Concat(given.ExtraIds ?? new HashSet<string>()).ToHashSet();
         try
         {
             for (var attempt = 0; ; attempt++)
             {
-                var (answer, model) = await llm.AskAsync(system, user, lang, ct);
+                var (answer, model) = await llm.AskAsync($"{kind} {subject}", system, user, lang, ct);
                 if (Validate(answer, valid) is { } clean)
                     return await store.AppendAsync(profileId, kind, subject, lang,
                         Version(trigger, model, Hash(system + prompt), clean, given), ct);
@@ -170,7 +175,8 @@ public sealed class NarrationWriter(NarrationStore store, NarrationLocks locks, 
         var then = JsonSerializer.Deserialize<WrittenIn>(version.ContextJson, Json.Options);
         var here = Context(now.Context);
         return GlanceDiff.Compare(told, now.All.Select(Told).ToList(), now.Told.Select(Told).ToList(), GlanceTolerance.For(kind), now.From, now.To,
-            then is not null && !then.Schools.SequenceEqual(here.Schools), then is not null && then.Profile != here.Profile);
+            // The personal glance always listens to every school.
+            kind != "self" && then is not null && !then.Schools.SequenceEqual(here.Schools), then is not null && then.Profile != here.Profile);
     }
 
     private static string Hash(string s) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(s)))[..16];
@@ -191,11 +197,12 @@ public sealed class NarrationWriter(NarrationStore store, NarrationLocks locks, 
             passes = e.Peaks.Count, e.ValenceLabel, e.Zones, frequency = e.Frequency?.Label,
         }),
         journal = g.Journal,
+        portrait = g.Extra,
     };
 
     /// <summary>
-    /// The answer with only the paragraphs whose citations are all given ids; null when it is not usable (not JSON, no
-    /// headline, or no paragraph left while there were events to tell).
+    /// The answer with only the citations that were given and the paragraphs that keep at least one; null when it is not
+    /// usable (not JSON, no headline, or no paragraph left while there was something to tell).
     /// </summary>
     public static JsonObject? Validate(string answer, IReadOnlySet<string> validIds)
     {
@@ -209,10 +216,13 @@ public sealed class NarrationWriter(NarrationStore store, NarrationLocks locks, 
         var kept = new JsonArray();
         foreach (var p in (root["paragraphs"] as JsonArray ?? []).OfType<JsonObject>())
         {
-            var cites = (p["cites"] as JsonArray ?? []).Select(c => c?.ToString() ?? "").Where(c => c.Length > 0).ToList();
-            if (cites.Count == 0 || cites.Any(c => !validIds.Contains(c))) continue;
+            var cites = (p["cites"] as JsonArray ?? []).Select(c => c?.ToString() ?? "").Where(validIds.Contains).Distinct().ToList();
+            if (cites.Count == 0 && validIds.Count > 0) continue;
+            var title = p["title"]?.ToString();
             kept.Add(new JsonObject
             {
+                ["title"] = string.IsNullOrWhiteSpace(title) ? null : title,
+                ["items"] = new JsonArray((p["items"] as JsonArray ?? []).Select(i => (JsonNode)(i?.ToString() ?? "")).ToArray()),
                 ["text"] = p["text"]?.ToString() ?? "",
                 ["cites"] = new JsonArray(cites.Select(c => (JsonNode)c).ToArray()),
             });

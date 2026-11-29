@@ -46,17 +46,21 @@
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
             "assets": [
+              { "glob": "**/*.css", "input": "src/themes", "output": "themes" },
               {
                 "glob": "**/*",
                 "input": "public"
               }
             ],
             "styles": [
-              "src/styles.scss"
+              "src/styles.scss",
+              { "input": "src/theme.css", "bundleName": "theme", "inject": true },
+              { "input": "src/icons.css", "bundleName": "icons", "inject": true }
             ]
           },
           "configurations": {
             "production": {
+              "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": true },
               "budgets": [
                 {
                   "type": "initial",

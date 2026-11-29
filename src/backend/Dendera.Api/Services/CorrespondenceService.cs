@@ -16,7 +16,7 @@ public sealed record CorrespondenceView(string Id, string Family, string RuleKey
 public sealed record SchoolScoreView(string School, int Hits, int Tests, double Lower, string Sentence);
 
 public sealed record SuggestionView(string Id, string Title, string When, DateOnly From, DateOnly To, EventView Event, string Code, string Node, string Evidence, string Level,
-    string LevelName, bool Mock, bool SeenBeforeWriting);
+    string LevelName, bool Mock, bool SeenBeforeWriting, double Share);
 
 public sealed record OutcomeView(int Hits, int Misses);
 
@@ -205,7 +205,7 @@ public sealed class CorrespondenceService(DenderaDb db, JournalService journal, 
             var when = from == today ? (to == today ? l.T("suggestion.today") : l.T("suggestion.until", ("to", to.ToString("d/M")))) : l.T("suggestion.from", ("from", from.ToString("d/M")), ("to", to.ToString("d/M")));
             return new SuggestionView(c.Id, l.T(up ? "suggestion.more" : "suggestion.less", ("code", name)), when, from, to, views.Event(e), c.Code,
                 content.Journal.Find(c.Code)?.Node ?? "vitality", l.T("suggestion.evidence", ("hits", c.DaysHit), ("days", c.DaysIn)), c.Level!, l.T($"correspondence.level.{c.Level}"),
-                row.Mock, row.FirstShownAt is { } seen && written.Any(t => t.Date >= from && t.Date <= to && t.CreatedAt > seen));
+                row.Mock, row.FirstShownAt is { } seen && written.Any(t => t.Date >= from && t.Date <= to && t.CreatedAt > seen), c.DaysIn == 0 ? 0 : (double)c.DaysHit / c.DaysIn);
         }
         static DateOnly Max(DateOnly x, DateOnly y) => x > y ? x : y;
         static DateOnly Min(DateOnly x, DateOnly y) => x < y ? x : y;

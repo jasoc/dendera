@@ -11,39 +11,37 @@ namespace Dendera.Api.Services;
 public sealed record ThemeView(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, double Score,
     IReadOnlyList<EventView> Members, NarrationView? Narration);
 
-/// <summary>The long stories around an instant (deterministic <see cref="Themes"/>), with ids that last.</summary>
+/// <summary>The crowded season around an instant (deterministic <see cref="Themes"/> on the whole life), with an id that lasts.</summary>
 public sealed class ThemeService(
-    ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies, ContentStore content, NarrationStore narrations,
-    ViewCache cache, DenderaDb db, TimeProvider clock)
+    ProfileContextFactory factory, FrequencyService frequencies, ContentStore content, NarrationStore narrations, ViewCache cache, DenderaDb db, TimeProvider clock)
 {
-    /// <summary>Cards the scheduler writes by itself: the strongest themes.</summary>
-    public const int AutoCards = 3;
+    public const int MaxMembers = 24;
+    /// <summary>A season is shown a little before it begins and after it ends.</summary>
+    private static readonly TimeSpan Before = TimeSpan.FromDays(60), After = TimeSpan.FromDays(7);
+
+    /// <summary>Every season of the life, oldest first.</summary>
+    public async Task<IReadOnlyList<ThemeView>> LifeAsync(Profile p, string lang, CancellationToken ct)
+    {
+        var ctx = factory.Create(p);
+        return await cache.GetOrAddAsync($"eras:{p.Id}:{ctx.ScanKey}:{FrequencyService.RulesHash(ctx)}:{lang}", TimeSpan.FromDays(30), async () =>
+        {
+            var views = new ViewBuilder(content.For(lang), content.Book, await frequencies.GetCompleteAsync(ctx));
+            var themes = Themes.Build(await frequencies.LifeEventsAsync(ctx));
+            var ids = await StoryIds.AssignAsync(db, p.Id, themes, e => views.Event(e).Title, e => views.Event(e).Tier, clock.GetUtcNow(), ct);
+            return themes.Select((t, i) =>
+            {
+                var members = t.Members.Take(MaxMembers).Select(views.Event).ToList();
+                return new ThemeView(ids[i], string.Join(" · ", members.Take(3).Select(m => m.Title)), t.Start, t.End, t.Score, members, null);
+            }).ToList();
+        }, ct);
+    }
 
     public async Task<IReadOnlyList<ThemeView>> ThemesAsync(Profile p, DateTimeOffset at, string lang, CancellationToken ct)
     {
-        // The themes of a day are kept for 12 hours; their cards are read fresh every time.
-        var ctx = factory.Create(p);
-        var list = await cache.GetOrAddAsync($"stories:{p.Id}:{ctx.ScanKey}:{lang}:{at.UtcDateTime:yyyyMMdd}", TimeSpan.FromHours(12),
-            () => ComputeAsync(ctx, at, lang, ct), ct);
         var result = new List<ThemeView>();
-        foreach (var t in list) result.Add(t with { Narration = await narrations.GetAsync(p.Id, "story", t.Id, Locales.Resolve(lang), null, ct) });
+        foreach (var t in (await LifeAsync(p, lang, ct)).Where(t => t.Start <= at + Before && t.End >= at - After))
+            result.Add(t with { Narration = await narrations.GetAsync(p.Id, "story", t.Id, Locales.Resolve(lang), null, ct) });
         return result;
-    }
-
-    private async Task<List<ThemeView>> ComputeAsync(ProfileContext ctx, DateTimeOffset at, string lang, CancellationToken ct)
-    {
-        var result = await timeline.ComputeAsync(ctx, at.AddDays(-120), at.AddDays(240), TimeSpan.FromHours(12), ct);
-        var views = new ViewBuilder(content.For(lang), content.Book, await frequencies.GetCompleteAsync(ctx));
-        var byId = result.Events.DistinctBy(e => e.Id).ToDictionary(e => e.Id, views.Event);
-        var themes = Themes.Build(result.Events.DistinctBy(e => e.Id).Select(e => (e, byId[e.Id].Tier, byId[e.Id].Score)), 6)
-            .Where(t => t.Start <= at.AddDays(60) && t.End >= at.AddDays(-7))
-            .ToList();
-        var ids = await StoryIds.AssignAsync(db, ctx.Profile.Id, themes, e => byId[e.Id].Title, e => byId[e.Id].Tier, clock.GetUtcNow(), ct);
-        return themes.Select((t, i) =>
-        {
-            var members = t.Members.Select(e => byId[e.Id]).ToList();
-            return new ThemeView(ids[i], string.Join(" · ", members.Take(2).Select(m => m.Title)), t.Start, t.End, t.Score, members, null);
-        }).ToList();
     }
 }
 

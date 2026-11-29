@@ -91,17 +91,17 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
     .school-title { display: flex; align-items: center; gap: 10px; }
     .page { max-width: 980px; margin: 0 auto; padding: 20px 16px 60px; display: grid; gap: 18px; }
     header { display: grid; gap: 6px; }
-    .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--c, var(--accent)); }
-    h1 { margin: 0; font: 500 clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
-    h2 { margin: 0 0 8px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    .kicker { margin: 0; font: 600 13.5px var(--font-ui); color: var(--c, var(--accent)); }
+    h1 { margin: 0; font: var(--title-weight) clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
+    h2 { margin: 0 0 8px; font: var(--title-weight) 13.5px var(--font-title); color: var(--accent); }
     h3 a { color: inherit; text-decoration: none; }
     h3 a:hover { color: var(--accent); }
-    h3 { margin: 0; font: 500 20px/1.2 var(--font-title); }
+    h3 { margin: 0; font: var(--title-weight) 20px/1.2 var(--font-title); }
     .lede { margin: 0; color: var(--muted); max-width: 72ch; line-height: 1.55; }
     .trad { margin: 0; font-style: italic; color: var(--muted); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
     .card { display: grid; gap: 6px; align-content: start; text-decoration: none; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: var(--r-l); padding: 14px; }
-    .card h2 { color: var(--text); font: 600 17px var(--font-ui); text-transform: none; letter-spacing: 0; margin: 0; }
+    .card h2 { color: var(--text); font: var(--title-weight) 17px var(--font-title); text-transform: none; letter-spacing: 0; margin: 0; }
     .card p { margin: 0; font-size: 13.5px; line-height: 1.45; }
     .meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
     .state { justify-self: start; font: 11px var(--font-mono); color: var(--muted); }

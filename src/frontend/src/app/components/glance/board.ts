@@ -10,7 +10,7 @@ import { GlanceText } from './glance-text';
 import { LevelIcon } from './level-icon';
 import { MiniOrbit } from './mini-orbit';
 
-/** The levels around the instant: the day big, the wider ones small, then the long stories. */
+/** The levels around the instant: the day big, who the person is, the season, the wider ones small. */
 @Component({
   selector: 'app-glance-board',
   imports: [GlanceText, LevelIcon, MiniOrbit, TPipe, MatButtonModule, RouterLink],
@@ -24,20 +24,23 @@ import { MiniOrbit } from './mini-orbit';
         @if (!enabled()) { <a routerLink="/profilo" matButton="tonal">{{ 'home.aiSetup' | t }}</a> }
       </article>
     }
+    @if (self(); as l) {
+      <button type="button" class="gb-self d-corners" (click)="open(l)">
+        <app-level-icon kind="self" />
+        <span><small>{{ 'glance.selfTitle' | t }}</small><b>{{ l.writing ? ('glance.writingNow' | t) : (l.headline ?? ('glance.selfEmpty' | t)) }}</b></span>
+      </button>
+    }
+    @for (s of stories(); track s.id) {
+      <button type="button" class="gb-story" (click)="nav.go(['oggi', 'storia', s.id])">
+        <app-mini-orbit [event]="s.members[0]" />
+        <span><small>{{ 'glance.story' | t }} · {{ month(s.start) }} – {{ month(s.end) }}</small><b>{{ s.narration?.headline ?? s.title }}</b></span>
+      </button>
+    }
     <div class="gb-levels">
       @for (l of wider(); track l.kind) {
         <button type="button" class="gb-level" (click)="open(l)">
           <app-level-icon [kind]="l.kind" />
-          <span><b>{{ 'glance.level.' + l.kind | t }}</b><small>{{ span(l) }}</small><em>{{ l.headline ?? ('glance.empty' | t) }}</em></span>
-        </button>
-      }
-    </div>
-    <div class="gb-stories">
-      @for (s of stories(); track s.id) {
-        <button type="button" class="gb-story" (click)="nav.go(['oggi', 'storia', s.id])">
-          <app-mini-orbit [event]="s.members[0]" />
-          <small>{{ 'glance.story' | t }} · {{ month(s.start) }} – {{ month(s.end) }}</small>
-          <b>{{ s.narration?.headline ?? s.title }}</b>
+          <span><b>{{ 'glance.level.' + l.kind | t }}</b><small>{{ span(l) }}</small><em>{{ l.writing ? ('glance.writingNow' | t) : (l.headline ?? ('glance.empty' | t)) }}</em></span>
         </button>
       }
     </div>
@@ -46,7 +49,7 @@ import { MiniOrbit } from './mini-orbit';
     :host { display: grid; gap: 16px; align-content: start; }
     button { font: inherit; color: inherit; text-align: left; cursor: pointer; }
     .gb-day { padding: 18px; background-color: var(--surface-raised); display: grid; gap: 6px; }
-    .gb-day ::ng-deep h3 { font: 600 clamp(19px, 2vw, 24px)/1.35 var(--font-ui); text-wrap: balance; }
+    .gb-day ::ng-deep h3 { font: var(--title-weight) clamp(19px, 2vw, 24px)/1.35 var(--font-title); text-wrap: balance; }
     .gb-open { border: 0; background: none; color: var(--accent); padding: 8px 0; min-height: 40px; justify-self: start; }
     .gb-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
     .gb-level { display: flex; gap: 12px; align-items: center; min-height: 84px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
@@ -55,9 +58,13 @@ import { MiniOrbit } from './mini-orbit';
     b { color: var(--white); font-weight: 600; }
     small { color: var(--faint); font-size: 12px; }
     em { font-style: normal; color: var(--muted); font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-    .gb-stories { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
-    .gb-story { display: grid; gap: 6px; align-content: start; padding: 8px 14px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); }
+    .gb-story, .gb-self { display: flex; gap: 18px; align-items: center; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-m); background-color: var(--surface); min-height: 92px; }
+    .gb-self { border-radius: 0; border-color: transparent; background-color: var(--surface-raised); }
+    .gb-self:hover b { color: var(--gold); }
+    .gb-story span, .gb-self span { display: grid; gap: 4px; min-width: 0; }
     .gb-story b { line-height: 1.4; }
+    .gb-self b { font: 600 18px/1.4 var(--font-ui); text-wrap: balance; }
+    .gb-story app-mini-orbit { flex: 0 0 150px; }
   `,
 })
 export class GlanceBoard {
@@ -70,17 +77,27 @@ export class GlanceBoard {
   protected readonly levels = signal<GlanceLevel[]>([]);
   protected readonly enabled = signal(true);
   protected readonly day = computed(() => this.levels().find((l) => l.kind === 'day') ?? null);
-  protected readonly wider = computed(() => this.levels().filter((l) => l.kind !== 'day'));
+  protected readonly wider = computed(() => this.levels().filter((l) => l.kind !== 'day' && l.kind !== 'self'));
+  protected readonly self = computed(() => this.levels().find((l) => l.kind === 'self') ?? null);
   protected readonly dayLabel = computed(() => this.i18n.date(`${this.day()?.subject}T12:00:00`, { weekday: 'long', day: 'numeric', month: 'long' }));
-  private readonly date = computed(() => this.store.instant().toDateString());
+  private readonly date = computed(() => this.store.settledInstant().toDateString());
+
+  private readonly tick = signal(0);
 
   constructor() {
+    // While something is being written, look again until it is done.
+    effect((done) => {
+      if (!this.levels().some((l) => l.writing)) return;
+      const timer = setTimeout(() => this.tick.update((t) => t + 1), 4000);
+      done(() => clearTimeout(timer));
+    });
     effect(() => {
       const id = this.store.profile()?.id;
       this.date();
       this.nav.url();
+      this.tick();
       untracked(() => {
-        if (id) this.api.glanceBoard(id, this.store.instant().toISOString()).then((b) => { this.levels.set(b.levels); this.enabled.set(b.enabled); }).catch(() => undefined);
+        if (id) this.api.glanceBoard(id, this.store.settledInstant().toISOString()).then((b) => { this.levels.set(b.levels); this.enabled.set(b.enabled); }).catch(() => undefined);
       });
     });
   }

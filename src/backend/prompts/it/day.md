@@ -1,13 +1,12 @@
-Scrivi il glance del {date}: come si presenta la giornata per questa persona.
+Rispondi a una domanda sola, per il {date}: «E oggi?»
 
-- headline: UNA o DUE frasi, massimo 30 parole, che danno il mood della giornata.
-  Esempio del tono giusto: "Stanotte Luna piena e aria fradicia: serata da divano. Ma la storia vera è più grande: Plutone in cima al tuo cielo a Capodanno, Urano che si ferma sul tuo Saturno a febbraio."
-- paragraphs: al massimo 2, ognuno al massimo 2 frasi brevi. Uno per il corpo e l'umore, uno per cosa fare o cosa evitare.
+È la domanda più semplice che la persona ti fa, ogni mattina. La risposta è diretta e pratica: che aria tira, che cosa sente nel corpo e nella testa, quando nella giornata cambia qualcosa, che cosa conviene fare o rimandare. Un tono più leggero e vicino che negli altri testi, ma chiaro: si legge in un minuto.
+
+- headline: una o due frasi, al massimo 30 parole: com'è oggi.
+- paragraphs: 2 o 3, senza title e senza items, di 3-5 frasi ciascuno. Prima il corpo e l'energia, poi la testa, l'umore e gli altri, poi che cosa fare con la giornata e le ore che contano.
 - journal: UNA cosa da annotare stasera, in 8 parole al massimo.
 
-Le storie lunghe (pianeti lenti sui tuoi punti, stazioni rare) hanno schede proprie e NON sono in questi dati: non nominarle. Parla del giorno: corpo, umore, aria, Luna, cosa fare.
-
-Se i dati hanno "alreadyTold", quelle cose sono già dette altrove: non ripeterle.
+Parla di oggi. La stagione lunga che la persona sta attraversando ha un testo suo: qui compare solo se un suo passaggio è esatto proprio oggi. Se è una giornata quieta, dillo e basta, in un paragrafo.
 
 Dati (JSON):
 {payload}

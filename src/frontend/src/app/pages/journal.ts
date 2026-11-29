@@ -121,9 +121,9 @@ const SAVE_DELAY = 1200;
     .jr-cell.today { border-color: var(--gold); }
     .jr-cell.on { border-color: var(--accent); }
     .jr-day { display: grid; gap: 14px; }
-    h2 { margin: 0; font: 600 20px var(--font-ui); }
+    h2 { margin: 0; font: var(--title-weight) 20px var(--font-title); }
     h2::first-letter { text-transform: uppercase; }
-    h3 { margin: 6px 0 0; font: 600 14px var(--font-ui); }
+    h3 { margin: 6px 0 0; font: var(--title-weight) 14px var(--font-title); }
     .jr-text { padding: 14px 16px; border-radius: var(--r-m); background: var(--surface); border: 1px solid var(--line); }
     .jr-text p { margin: 0 0 8px; line-height: 1.6; white-space: pre-line; }
     .jr-text footer { display: flex; flex-wrap: wrap; gap: 12px; color: var(--faint); font-size: 12px; }

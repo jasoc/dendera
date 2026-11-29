@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
 import { MatMenuModule } from '@angular/material/menu';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
-import { BodySky, SkyPick } from '../components/body-sky';
+import type { SkyPick } from '../components/sky/layer';
+import { SkyStage } from '../core/sky-stage';
 import { DetailPanel, Selection } from '../components/detail-panel';
 import { Glyph } from '../components/glyph';
 import { EventsPanel } from '../components/events/events-panel';
@@ -35,23 +34,10 @@ function savedSplit(): number {
  */
 @Component({
   selector: 'app-home',
-  imports: [BodySky, TimelineView, DetailPanel, GlanceBoard, LevelPage, Suggestions, EventsPanel, KeepScroll, TPipe, Icon, Glyph, RouterLink, MatMenuModule],
+  imports: [TimelineView, DetailPanel, GlanceBoard, LevelPage, Suggestions, EventsPanel, KeepScroll, TPipe, Icon, Glyph, RouterLink, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stage" [class.has-full]="!!full()" [class.phone]="nav3d().phone" [class.covered]="nav3d().phone && section() !== null" [style.--split]="split() + '%'">
-      <app-body-sky #sky
-        [moment]="store.moment()"
-        [selectedEvent]="lit()"
-        [selectedNode]="litNode()"
-        [relations]="store.relations()"
-        [layers]="layerIds()"
-        [phone]="nav3d().phone"
-        [show]="nav.place().query['strato'] ?? null"
-        [paused]="!!full() || (nav3d().phone && section() !== null)"
-        (closeUp)="onCloseUp($event)"
-        (nodePick)="nav.go(['corpo', $event])"
-        (pick)="onSkyPick($event)" />
-
       <button type="button" class="schools-btn" [matMenuTriggerFor]="schoolsMenu">
         @for (s of store.catalog()?.schools ?? []; track s.id) {
           <app-glyph [class.off]="!store.profile()?.schools?.includes(s.id)" [key]="'school:' + s.id" [size]="24" />
@@ -90,7 +76,7 @@ function savedSplit(): number {
             <button type="button" class="tab-full" (click)="toggleFull()" [attr.aria-label]="'timeline.full' | t"><app-icon [name]="full() ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
           </nav>
         }
-        <section class="sec" [class.off]="section() !== 'oggi'">
+        <section class="sec" [class.bare]="!level()" [class.off]="section() !== 'oggi'">
           <div class="sec-body" appKeepScroll>
             @if (level(); as l) {
               <app-level-page [kind]="l.kind" [subject]="l.subject" [story]="story()" />
@@ -99,7 +85,7 @@ function savedSplit(): number {
             }
           </div>
         </section>
-        <section class="sec" [class.off]="section() !== 'dal-diario'">
+        <section class="sec bare" [class.off]="section() !== 'dal-diario'">
           <div class="sec-body" appKeepScroll>@if (section() === 'dal-diario') { <app-suggestions (light)="lighted.set($event)" /> }</div>
         </section>
         <section class="sec" [class.off]="section() !== 'detail'">
@@ -108,7 +94,7 @@ function savedSplit(): number {
             @else if (missing()) { <p class="muted">{{ missing() }}</p> }
           </div>
         </section>
-        <section class="sec" [class.off]="section() !== 'eventi'">
+        <section class="sec bare" [class.off]="section() !== 'eventi'">
           <div class="sec-body" appKeepScroll>
             <app-events [events]="active()" [upcoming]="upcomingEvents()" [selectedId]="selectedEvent()?.id ?? null" [full]="full() && !nav3d().phone" [phone]="nav3d().phone"
               (pick)="open({ type: 'event', event: $event })" (hover)="hovered.set($event)" />
@@ -137,7 +123,7 @@ function savedSplit(): number {
       @if (nav3d().phone && (section() === null || section() === 'tempo')) {
         <button type="button" class="fab" (click)="nav.sheet() ? nav.close('foglio') : nav.openSheet('controlli')" [attr.aria-label]="'nav.controls' | t"><app-icon name="tune" [size]="22" /></button>
       }
-      @if (nav3d().phone && nav.sheet() === 'controlli' && section() === null) {
+      @if (nav3d().phone && nav.sheet() === 'controlli' && section() === null && stage.sky(); as sky) {
         <div class="scrim" (click)="nav.close('foglio')"></div>
         <div class="sheet">
           <div class="sheet-row">
@@ -171,16 +157,18 @@ function savedSplit(): number {
   `,
   styles: `
     :host { display: block; position: relative; height: calc(100dvh - var(--top-pad, 0px)); margin-top: calc(-1 * var(--topbar-h, 56px)); --gap: 16px; --head: var(--topbar-h, 56px); }
+    /* The 3D is behind, owned by the app: here only what floats over it takes the pointer. */
+    :host, .stage { pointer-events: none; }
+    .stage > * { pointer-events: auto; }
     .stage { position: absolute; inset: 0; overflow: hidden; --panel-w: var(--split, 56%); }
-    /* The 3D fills the space left of the panel: the person sits left of centre. */
-    app-body-sky { inset: 0 var(--panel-w) 0 0 !important; transition: opacity 0.3s var(--ease); }
-    .stage.has-full app-body-sky { opacity: 0; pointer-events: none; }
-
+    .sec.bare { background: none; border: 0; }
+    .sec.bare .sec-body { padding: 0; }
     .schools-btn { position: absolute; top: calc(var(--head) + 4px); left: var(--gap); z-index: 4; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 10px;
       background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text); cursor: pointer; font: 600 13px var(--font-ui); }
     .schools-btn span { margin-left: 6px; }
     .schools-btn app-glyph.off { opacity: 0.25; filter: grayscale(1); }
-    .school-row { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+    .school-row { display: flex; align-items: center; gap: 12px; width: 100%; }
+    .school-row > span { flex: 1; min-width: 0; white-space: normal; line-height: 1.3; }
     .school-row.off app-glyph { opacity: 0.35; filter: grayscale(1); }
     .school-row.off > span { color: var(--muted); }
     .switch { margin-left: auto; width: 28px; height: 16px; border-radius: 999px; background: var(--c); position: relative; flex: none; }
@@ -222,12 +210,11 @@ function savedSplit(): number {
     .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: color-mix(in srgb, var(--bg) 86%, transparent); z-index: 9; padding: 20px; }
 
     @media (max-width: 820px) {
-      :host { margin-top: 0; height: calc(100dvh - var(--phone-top) - var(--phone-bar)); }
+      :host { margin-top: 0; height: calc(100dvh - var(--phone-top) - var(--phone-sky) - var(--phone-bar)); }
       .stage { --panel-w: 0px; }
       .splitter, .schools-btn, .groups { display: none; }
       .panel { inset: 0; width: auto; display: none; }
       .stage.covered .panel { display: flex; }
-      .stage.covered app-body-sky { visibility: hidden; }
     }
   `,
 })
@@ -238,12 +225,8 @@ export class Home implements OnDestroy {
   private readonly i18n = inject(I18n);
 
   protected readonly nav = inject(Nav);
-  private readonly mobile = toSignal(new Observable<boolean>((o) => {
-    const m = matchMedia('(max-width: 820px)');
-    const on = () => o.next(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }), { initialValue: matchMedia('(max-width: 820px)').matches });
+  protected readonly stage = inject(SkyStage);
+  private readonly mobile = this.stage.phone;
   protected readonly nav3d = computed(() => ({ phone: this.mobile() }));
   private readonly place = computed(() => this.nav.place());
   protected readonly tabs = [
@@ -311,9 +294,9 @@ export class Home implements OnDestroy {
     { key: 'life', ids: ['domains'] },
   ];
   protected readonly layer = signal('all');
-  protected readonly closeUp = signal(false);
+  protected readonly closeUp = this.stage.closeUp;
   /** Width of the right panel, as a percentage of the page; the user drags the line between it and the 3D. */
-  protected readonly split = signal(savedSplit());
+  protected readonly split = this.stage.split;
   private resizing = false;
   protected readonly layerIds = computed(() => this.layerGroups.find((g) => g.key === this.layer())?.ids ?? null);
   protected readonly merged = computed(() => mergeYears(this.tl.years()));
@@ -333,16 +316,18 @@ export class Home implements OnDestroy {
   /** The events going on at the instant: facts by rarity, readings by weight. */
   protected readonly active = computed(() => this.store.moment()?.events ?? []);
   protected readonly staticHeadline = computed(() => this.i18n.t('home.staticHeadline', { n: this.active().length }));
-  private readonly dayKey = computed(() => dayKey(this.store.instant()));
+  private readonly dayKey = computed(() => dayKey(this.store.settledInstant()));
 
   private clock = 0;
 
   constructor() {
+    this.split.set(savedSplit());
+    // What the 3D shows; its own filter lives only while the view is on the body.
     effect(() => {
-      this.store.profile()?.schools;
-      this.store.at();
-      untracked(() => void this.store.refreshMoment());
+      const [event, node, layers] = [this.lit(), this.litNode(), this.layerIds()];
+      untracked(() => { this.stage.event.set(event); this.stage.node.set(node); this.stage.layers.set(layers); });
     });
+    effect(() => { if (!this.closeUp()) untracked(() => this.layer.set('all')); });
     // The timeline comes one year at a time: the instant's year automatically, the others on demand. New schools reload them.
     effect(() => {
       this.store.profile()?.schools;
@@ -392,7 +377,6 @@ export class Home implements OnDestroy {
     });
     let ticks = 0;
     this.clock = window.setInterval(() => {
-      if (!this.store.at()) void this.store.refreshMoment();
       if (++ticks % 12 === 0) void this.loadUpcoming();
     }, 5 * 60000);
   }
@@ -419,12 +403,7 @@ export class Home implements OnDestroy {
 
   private async loadThemes(): Promise<void> {
     const p = this.store.profile();
-    if (p) this.themes.set(await this.api.themes(p.id, this.store.instant().toISOString()).catch(() => []));
-  }
-
-  protected onSkyPick(p: SkyPick): void {
-    if (p.kind === 'planet') this.nav.go(['cielo', p.id]);
-    else if (p.kind !== 'node') this.nav.go(['cielo', `${p.kind}~${p.id}`, p.name]);
+    if (p) this.themes.set(await this.api.themes(p.id, this.store.settledInstant().toISOString()).catch(() => []));
   }
 
   protected open(sel: Selection): void {
@@ -432,7 +411,7 @@ export class Home implements OnDestroy {
       this.fetched.update((m) => new Map(m).set(sel.event.key, sel.event));
       this.nav.go(['eventi', sel.event.key]);
     } else if (sel?.type === 'node') this.nav.go(['corpo', sel.id]);
-    else if (sel?.type === 'sky') this.onSkyPick(sel.pick);
+    else if (sel?.type === 'sky') this.nav.sky(sel.pick);
   }
 
   private gen = 0;
@@ -477,11 +456,6 @@ export class Home implements OnDestroy {
     }
   }
 
-  /** The body's own filter lives only while the view is on the body. */
-  protected onCloseUp(near: boolean): void {
-    this.closeUp.set(near);
-    if (!near) this.layer.set('all');
-  }
   protected startResize(e: PointerEvent): void {
     this.resizing = true;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);

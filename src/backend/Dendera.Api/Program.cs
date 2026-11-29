@@ -41,6 +41,9 @@ services.AddScoped<SignalHub>();
 services.AddScoped<TimelineService>();
 services.AddSingleton<SpanService>();
 services.AddSingleton<NarrationLocks>();
+services.AddSingleton<LlmLog>();
+services.AddScoped<LlmProgress>();
+services.AddSingleton<NarrationJobs>();
 services.AddScoped<LlmClient>();
 services.AddScoped<JournalService>();
 services.AddScoped<CorrespondenceService>();
@@ -52,10 +55,11 @@ services.AddScoped<NarrationStore>();
 services.AddScoped<NarrationWriter>();
 services.AddScoped<GlanceService>();
 services.AddScoped<ThemeService>();
+services.AddScoped<PersonService>();
 if (builder.Configuration.GetValue("Dendera:NarratorAuto", true)) services.AddHostedService<NarratorScheduler>();
 // A failing background job (narrator, sample collector) must never take the API down.
 services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
-services.AddHttpClient(LlmClient.HttpClient, c => c.Timeout = TimeSpan.FromSeconds(120));
+services.AddHttpClient(LlmClient.HttpClient, c => c.Timeout = TimeSpan.FromMinutes(10));
 // The narrator's API key is encrypted at rest; the keys live next to the database (a volume in the container).
 services.AddDataProtection()
     .SetApplicationName("Dendera")
@@ -134,12 +138,17 @@ using (var scope = app.Services.CreateScope())
 {
     scope.ServiceProvider.GetRequiredService<DenderaDb>().Database.Migrate();
     _ = scope.ServiceProvider.GetRequiredService<ContentStore>(); // fail fast on broken rule files or missing texts
+    await scope.ServiceProvider.GetRequiredService<LlmLog>().CloseOrphansAsync();
 }
 
 app.UseCors();
 app.MapDenderaApi();
 app.MapJournalApi();
-if (app.Environment.IsDevelopment()) app.MapDevMock();
+if (app.Environment.IsDevelopment())
+{
+    app.MapDevMock();
+    app.MapLlmLog();
+}
 
 // Serve the built Angular app (src/frontend → wwwroot) when present, for single-process self-hosting.
 app.UseDefaultFiles();

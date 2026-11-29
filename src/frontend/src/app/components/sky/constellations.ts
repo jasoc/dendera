@@ -24,7 +24,7 @@ export class ConstellationsLayer extends GroupLayer {
     for (const [, segs] of d.lines) {
       for (const seg of segs) {
         const pts = seg.map(([ra, dec]) => { const h = c.sky.equToHor(ra, dec); return c.sky.dir(h.az, h.alt, SR * 1.005); });
-        line(pts, ink('accent'), 0.3, this.group);
+        line(pts, ink('text'), 0.22, this.group);
       }
     }
     for (const [, name, ra, dec, rank] of d.names) {

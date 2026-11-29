@@ -14,6 +14,7 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
     public DbSet<ReadingSnapshot> Readings => Set<ReadingSnapshot>();
     public DbSet<Narration> Narrations => Set<Narration>();
     public DbSet<NarrationVersion> NarrationVersions => Set<NarrationVersion>();
+    public DbSet<LlmCall> LlmCalls => Set<LlmCall>();
     public DbSet<Story> Stories => Set<Story>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<SampleDay> SampleDays => Set<SampleDay>();
@@ -64,6 +65,14 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.Property(v => v.Trigger).HasMaxLength(10);
             e.Property(v => v.Model).HasMaxLength(200);
             e.Property(v => v.PromptVersion).HasMaxLength(16);
+        });
+
+        b.Entity<LlmCall>(e =>
+        {
+            e.Property(c => c.Purpose).HasMaxLength(200);
+            e.Property(c => c.Endpoint).HasMaxLength(500);
+            e.Property(c => c.Model).HasMaxLength(200);
+            e.Property(c => c.Status).HasMaxLength(20);
         });
 
         b.Entity<Story>(e =>
@@ -346,6 +355,29 @@ public sealed class NarrationVersion
     /// <summary>The schools and the person's fingerprint when it was written.</summary>
     public string ContextJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A request to the model, as sent and as answered (debug, <c>Dendera:LlmLog</c>).</summary>
+public sealed class LlmCall
+{
+    public long Id { get; set; }
+    /// <summary>What it was for ("day 2026-11-29", "journal 12").</summary>
+    public string Purpose { get; set; } = "";
+    public string Endpoint { get; set; } = "";
+    public string Model { get; set; } = "";
+    /// <summary>running, done, failed, cancelled, interrupted.</summary>
+    public string Status { get; set; } = "";
+    public int? Http { get; set; }
+    /// <summary>The exact bodies. The key is a header: it is not here.</summary>
+    public string Request { get; set; } = "";
+    public string? Response { get; set; }
+    public string? Error { get; set; }
+    public int? PromptTokens { get; set; }
+    public int? CompletionTokens { get; set; }
+    /// <summary>In dollars, as the provider says; null when it does not.</summary>
+    public double? Cost { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? EndedAt { get; set; }
 }
 
 /// <summary>A long story already met: it keeps its id while the window moves over its members.</summary>

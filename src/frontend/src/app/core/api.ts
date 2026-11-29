@@ -7,6 +7,7 @@ import {
   DEvent,
   Freshness,
   GlanceDoc,
+  LlmCalls,
   GlanceLevel,
   PathPoint,
   JournalDayPage,
@@ -14,7 +15,7 @@ import {
   JournalParameter,
   JournalText,
   Moment,
-  Narration,
+  NarrationJob,
   NarratorSettings,
   Place,
   Profile,
@@ -78,6 +79,8 @@ export class Api {
   journalAccept = (id: number, obs: number) => this.send<JournalDayPage>('POST', `/profiles/${id}/journal/observations/${obs}/accept`, {});
   journalOnset = (id: number, date: string, time: string | null) => this.send<void>('PUT', `/profiles/${id}/journal/days/${date}/onset`, { time });
   journalConsent = (llm: boolean) => this.send<{ llm: boolean }>('PUT', '/settings/journal', { llm });
+  llmCalls = () => this.get<LlmCalls>('/dev/llm');
+  llmCall = (id: number) => this.get<{ request: string; response: string | null; partial: string | null }>(`/dev/llm/${id}`);
   mock = (id: number) => this.get<{ count: number }>('/dev/mock', { profile: id });
   deleteMock = (id: number) => this.send<{ count: number }>('DELETE', '/dev/mock', null, { profile: id });
   correspondences = (id: number, clean: boolean) => this.get<CorrespondenceReport>(`/profiles/${id}/journal/correspondences`, { clean });
@@ -97,7 +100,9 @@ export class Api {
   glanceBoard = (id: number, at: string) => this.get<{ enabled: boolean; levels: GlanceLevel[] }>(`/profiles/${id}/glances/board`, { at });
   path = (body: string, from: string, to: string, n: number) => this.get<PathPoint[]>('/ephemeris/path', { body, from, to, n });
   glanceFreshness = (id: number, kind: string, subject: string) => this.get<Freshness>(`/profiles/${id}/glances/${kind}/${subject}/freshness`);
-  writeGlance = (id: number, kind: string, subject: string) => this.send<Narration>('POST', `/profiles/${id}/glances/${kind}/${subject}`);
+  glanceJob = (id: number, kind: string, subject: string, attempt: number, from: number) =>
+    this.get<{ job: NarrationJob | null }>(`/profiles/${id}/glances/${kind}/${subject}/job`, { attempt, from });
+  writeGlance = (id: number, kind: string, subject: string) => this.send<NarrationJob>('POST', `/profiles/${id}/glances/${kind}/${subject}`);
   event = (id: number, key: string) => this.get<DEvent>(`/profiles/${id}/events/${key}`);
 }
 

@@ -10,21 +10,26 @@ export interface SkyPick { kind: 'node' | 'planet' | 'star' | 'hd'; id: string; 
 export interface Pick { kind: 'node' | 'planet'; id: string; name: string; obj: THREE.Object3D }
 
 /** Layers of the scene that can be switched off; with all of them off only the body, Sun, Moon and planets remain. */
-export type SkyOverlay = 'nodes' | 'influences' | 'horizon' | 'ecliptic' | 'stars' | 'constellations' | 'equator' | 'hd' | 'magnetic' | 'light' | 'weather' | 'clock';
-/** `sky`: it gives way to the solar system; `auto`: shown by itself only when something is going on. */
-export const OVERLAYS: { key: SkyOverlay; sky: boolean; on: boolean; auto?: boolean }[] = [
-  { key: 'nodes', sky: false, on: true },
-  { key: 'influences', sky: false, on: true },
-  { key: 'magnetic', sky: false, on: false, auto: true },
-  { key: 'light', sky: false, on: false },
-  { key: 'weather', sky: true, on: false, auto: true },
-  { key: 'clock', sky: true, on: false },
-  { key: 'horizon', sky: true, on: true },
-  { key: 'ecliptic', sky: true, on: true },
-  { key: 'stars', sky: true, on: true },
-  { key: 'constellations', sky: true, on: false },
-  { key: 'equator', sky: true, on: false },
-  { key: 'hd', sky: false, on: false },
+export type SkyOverlay = 'nodes' | 'influences' | 'horizon' | 'ecliptic' | 'stars' | 'constellations' | 'equator' | 'hd' | 'magnetic' | 'light' | 'weather' | 'clock' | 'atmosphere' | 'trails' | 'aspects' | 'zodiac' | 'resonance';
+/** Everything is on unless switched off by hand; `sky`: it gives way to the solar system. */
+export const OVERLAYS: { key: SkyOverlay; sky: boolean }[] = [
+  { key: 'nodes', sky: false },
+  { key: 'influences', sky: false },
+  { key: 'atmosphere', sky: false },
+  { key: 'trails', sky: false },
+  { key: 'aspects', sky: false },
+  { key: 'magnetic', sky: false },
+  { key: 'resonance', sky: false },
+  { key: 'light', sky: false },
+  { key: 'weather', sky: true },
+  { key: 'clock', sky: true },
+  { key: 'zodiac', sky: false },
+  { key: 'horizon', sky: true },
+  { key: 'ecliptic', sky: true },
+  { key: 'stars', sky: true },
+  { key: 'constellations', sky: true },
+  { key: 'equator', sky: true },
+  { key: 'hd', sky: false },
 ];
 
 /** `sky` and `solar` are where a body must be (`solar` relative to the Sun); `skyAt` and `solarAt` where it is now. */

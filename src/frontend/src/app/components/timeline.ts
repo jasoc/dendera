@@ -997,7 +997,7 @@ export class TimelineView implements OnDestroy {
       const tw = g.measureText(txt).width;
       const lx = Math.min(right - tw - 8, Math.max(this.left + 4, mid.x - tw / 2));
       const ly = Math.max(sky.y + 4, mid.y - 26);
-      g.fillStyle = inkA('bg', 0.85);
+      g.fillStyle = inkA('surface-solid', 0.85);
       g.beginPath();
       g.roundRect(lx - 5, ly, tw + 10, 18, 5);
       g.fill();
@@ -1031,7 +1031,7 @@ export class TimelineView implements OnDestroy {
         g.lineTo(lx - 3, ly);
         g.stroke();
       }
-      g.fillStyle = inkA('bg', 0.85);
+      g.fillStyle = inkA('surface-solid', 0.85);
       g.beginPath();
       g.roundRect(lx - 4, ly - 8.5, tw + 8, 17, 5);
       g.fill();
@@ -1140,7 +1140,7 @@ export class TimelineView implements OnDestroy {
       g.beginPath();
       g.roundRect(nowX - tw / 2 - 6, this.scroll().nativeElement.scrollTop + 4, tw + 12, 16, 8);
       g.fill();
-      g.fillStyle = ink('bg');
+      g.fillStyle = ink('surface-solid');
       g.textBaseline = 'middle';
       g.fillText(lbl, nowX - tw / 2, this.scroll().nativeElement.scrollTop + 12.5);
     }
@@ -1196,7 +1196,7 @@ export class TimelineView implements OnDestroy {
       const a = Math.max(this.left, this.X(new Date(yv, 0, 1).getTime()));
       const b = Math.min(right, this.X(new Date(yv + 1, 0, 1).getTime()));
       if (b - a < 2) continue;
-      g.fillStyle = inkA('bg', 0.6);
+      g.fillStyle = inkA('surface-solid', 0.6);
       g.fillRect(a, 0, b - a, y);
       if (b - a < 46) continue;
       const txt = busy.has(yv) ? this.i18n.t('common.loading') : this.i18n.t('timeline.fetchYear', { year: String(yv) });
@@ -1218,7 +1218,7 @@ export class TimelineView implements OnDestroy {
 
     // The time axis, sticky at the bottom of the visible area: majors (months, years) and minor ticks.
     const ab = st + this.scroll().nativeElement.clientHeight - 40;
-    g.fillStyle = ink('bg');
+    g.fillStyle = ink('surface-solid');
     g.fillRect(0, ab, width, 40);
     g.strokeStyle = inkA('text', 0.14);
     g.beginPath();
@@ -1367,7 +1367,7 @@ export class TimelineView implements OnDestroy {
       const txt = `${Math.round(v * 10) / 10}${m.unit ? ' ' + m.unit : ''}`;
       g.font = fontOf('mono', 11, 400);
       const tw = g.measureText(txt).width;
-      g.fillStyle = inkA('bg', 0.85);
+      g.fillStyle = inkA('surface-solid', 0.85);
       g.beginPath();
       g.roundRect(x + 8, yy - 9, tw + 10, 18, 5);
       g.fill();

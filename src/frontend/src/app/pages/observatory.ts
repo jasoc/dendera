@@ -110,7 +110,7 @@ const DAYS = 12;
     .ob-section, .ob-card { display: grid; gap: 6px; align-content: start; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); color: var(--text); text-decoration: none; }
     .ob-section:hover, .ob-card:hover { border-color: var(--accent); }
     .ob-icons { display: flex; gap: 6px; }
-    h2 { margin: 8px 0 0; font: 600 16px var(--font-ui); }
+    h2 { margin: 8px 0 0; font: var(--title-weight) 16px var(--font-title); }
     p { margin: 0; line-height: 1.6; }
     .ob-section p, .ob-card span { color: var(--muted); font-size: 13px; line-height: 1.5; }
     .ob-card b { color: var(--white); font-weight: 600; }
@@ -184,21 +184,15 @@ export class Observatory {
   protected readonly open = computed(() => (this.instrument() && KIND_VISUALS[this.instrument()!] ? this.cardOf(this.instrument()!) : null));
 
   constructor() {
-    // The observatory follows the shared instant: any date, now by default.
-    effect(() => {
-      this.store.profile();
-      this.store.at();
-      untracked(() => void this.store.refreshMoment());
-    });
     effect(() => {
       const kind = this.instrument();
       const id = this.store.profile()?.id;
-      this.store.at();
+      this.store.settled();
       untracked(() => {
         this.tracks.set([]);
         this.nav.leaf.set(this.open()?.name ?? null);
         if (!kind || !id) return;
-        const to = this.store.instant();
+        const to = this.store.settledInstant();
         const from = new Date(+to - DAYS * 86400000);
         this.window.set([from, to]);
         this.api.timeline(id, from.toISOString(), to.toISOString()).then((t) => { if (kind === this.instrument()) this.tracks.set(t.tracks.filter((x) => x.kind === kind)); }).catch(() => undefined);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { EARTH_LAND } from './earth-land';
-import { Tune, tune } from './icon-tune';
+import { Tune, tune, withoutEdge } from './icon-tune';
 import { INK, Ramp, drawSvg, edgeOf, gradeRamp, graded, mix, num, stop, svg, svgUrl, whenLoaded } from './icon-paint';
 
 /**
@@ -176,19 +176,20 @@ export function iconTexture(body: string, phase = 180): THREE.CanvasTexture {
   const key = body === 'moon' ? `moon:${step}` : body;
   const hit = cache.get(key);
   if (hit) return hit;
-  const S = 256;
+  const S = 512;
   const c = document.createElement('canvas');
   c.width = c.height = S;
   const g = c.getContext('2d')!;
   const tex = new THREE.CanvasTexture(c);
-  const paint = () => whenLoaded(bodyUrl(body, step), () => {
+  const paint = () => whenLoaded(withoutEdge(() => bodyUrl(body, step)), () => {
     g.clearRect(0, 0, S, S);
-    drawBody(g, S / 2, S / 2, body, discRadius(body) * S, step);
+    withoutEdge(() => drawBody(g, S / 2, S / 2, body, discRadius(body) * S, step));
     tex.needsUpdate = true;
   });
   paint();
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   cache.set(key, tex);
   return tex;
 }

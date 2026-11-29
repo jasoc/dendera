@@ -8,6 +8,7 @@ using Dendera.Core.Signals;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -70,7 +71,13 @@ public sealed class Fixture : IDisposable
         s.AddScoped<SignalHub>();
         s.AddScoped<TimelineService>();
         s.AddScoped<ThemeService>();
+        s.AddScoped<PersonService>();
         s.AddScoped<GlanceService>();
+        s.AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(new Microsoft.Extensions.Configuration.ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Dendera:LlmLog"] = "true" }).Build());
+        s.AddSingleton<LlmLog>();
+        s.AddScoped<LlmProgress>();
+        s.AddSingleton<NarrationJobs>();
         s.AddScoped<LlmClient>();
         s.AddScoped<JournalService>();
         s.AddScoped<CorrespondenceService>();
@@ -90,7 +97,7 @@ public sealed class Fixture : IDisposable
         });
         db.SaveChanges();
         scope.ServiceProvider.GetRequiredService<LlmClient>()
-            .SaveAsync(new NarratorSettingsInput("http://llm.test/v1", "fake", "not-a-key", null, null, null), default).GetAwaiter().GetResult();
+            .SaveAsync(new NarratorSettingsInput("http://llm.test/v1", "fake", "not-a-key", null, null), default).GetAwaiter().GetResult();
     }
 
     public async Task<T> In<T>(Func<IServiceProvider, Task<T>> run)

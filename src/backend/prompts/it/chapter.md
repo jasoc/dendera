@@ -1,10 +1,10 @@
-Scrivi il capitolo di vita {date} di questa persona. Un capitolo va da un angolo all'altro di Saturno con il Saturno di nascita: sette anni circa, un'età della vita.
+Rispondi alla domanda: «Che cosa succede qui?» Il periodo è il capitolo di vita {date}, da un angolo all'altro di Saturno con il Saturno di nascita: un'età della vita, sette anni circa.
 
-- headline: UNA frase, massimo 20 parole: di cosa parla questo capitolo.
-- paragraphs: al massimo 3, ognuno al massimo 2 frasi brevi. Che cosa si chiude e che cosa si apre, quali sono i passaggi grossi e quando (anni), come starci dentro.
-- journal: UNA cosa da osservare in questi anni, in 8 parole al massimo.
+È un testo informativo: chi lo legge vuole capire che cosa c'è dentro questo periodo, in ordine, e che cosa significa per lui. Spieghi i fatti e poi che effetto fanno.
 
-Se i dati hanno "alreadyTold", quelle cose sono già dette altrove: non ripeterle.
+- headline: una frase, al massimo 25 parole, che dice di che cosa è fatto il periodo.
+- paragraphs: 4 o 5, di 4-6 frasi ciascuno, con un title breve ciascuno e senza items. Che cosa si chiude e che cosa si apre, i passaggi grossi in ordine con gli anni, che cosa chiedono al corpo e alle scelte, come si attraversa.
+- journal: UNA cosa da osservare in questo periodo, in 8 parole al massimo.
 
 Dati (JSON):
 {payload}

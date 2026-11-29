@@ -245,14 +245,14 @@ public static class ApiEndpoints
 
         // Glances: day, week, story, event… Reading is only a database read; freshness computes; POST always writes a new version.
         profiles.MapGet("/{id:int}/glances/{kind}/{subject}", async (int id, string kind, string subject, int? v, string? lang, DenderaDb db,
-            OwnerScope owner, GlanceService glances, NarrationStore store, LlmClient llm, CancellationToken ct) =>
+            OwnerScope owner, GlanceService glances, NarrationStore store, NarrationJobs jobs, LlmClient llm, CancellationToken ct) =>
         {
             if (await Find(db, owner, id) is not { } p) return Results.NotFound();
             if (glances.Normalize(p, kind, subject) is not { } s) return Results.NotFound();
             var loc = Locales.Resolve(lang ?? p.Language);
             return Results.Ok(new
             {
-                enabled = (await llm.SettingsAsync(ct)).Enabled, kind, subject = s,
+                enabled = (await llm.SettingsAsync(ct)).Enabled, kind, subject = s, writing = jobs.Running(id, kind, s, loc),
                 versions = await store.VersionsAsync(id, kind, s, loc, ct), narration = await store.GetAsync(id, kind, s, loc, v, ct),
                 events = NarrationStore.Cited(await store.RowAsync(id, kind, s, loc, v, ct)), period = glances.PeriodOf(p, kind, s),
             });
@@ -265,12 +265,21 @@ public static class ApiEndpoints
             return Results.Ok(await glances.FreshnessAsync(p, kind, s, lang ?? p.Language, ct));
         });
         profiles.MapPost("/{id:int}/glances/{kind}/{subject}", async (int id, string kind, string subject, string? lang, DenderaDb db,
-            OwnerScope owner, GlanceService glances, CancellationToken ct) =>
+            OwnerScope owner, GlanceService glances, NarrationJobs jobs, LlmClient llm, ContentStore content, CancellationToken ct) =>
         {
             if (await Find(db, owner, id) is not { } p) return Results.NotFound();
             if (glances.Normalize(p, kind, subject) is not { } s) return Results.NotFound();
-            try { return Results.Ok(await glances.WriteAsync(p, kind, s, lang ?? p.Language, ct)); }
-            catch (NarratorException ex) { return Results.BadRequest(new { error = ex.Message }); }
+            var loc = Locales.Resolve(lang ?? p.Language);
+            if (!(await llm.SettingsAsync(ct)).Enabled) return Results.BadRequest(new { error = content.For(loc).T("error.narratorOff") });
+            // The writing goes on by itself: the page follows it, and finds it again after a reload.
+            return Results.Accepted(value: jobs.Start(id, kind, s, loc));
+        });
+        profiles.MapGet("/{id:int}/glances/{kind}/{subject}/job", async (int id, string kind, string subject, int? attempt, int? from, string? lang,
+            DenderaDb db, OwnerScope owner, GlanceService glances, NarrationJobs jobs) =>
+        {
+            if (await Find(db, owner, id) is not { } p) return Results.NotFound();
+            if (glances.Normalize(p, kind, subject) is not { } s) return Results.NotFound();
+            return Results.Ok(new { job = jobs.Get(id, kind, s, Locales.Resolve(lang ?? p.Language), attempt ?? 0, from ?? 0) });
         });
 
         // One event by its key (links): whatever window it is asked from.

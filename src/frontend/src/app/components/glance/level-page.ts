@@ -46,8 +46,8 @@ import { MiniOrbit } from './mini-orbit';
     small { color: var(--muted); font-size: 12.5px; }
     .lp-scene { max-width: 420px; }
     app-glance-text { font-size: 15.5px; line-height: 1.65; }
-    app-glance-text ::ng-deep h3 { font: 600 22px/1.4 var(--font-ui); }
-    h4 { margin: 8px 0 0; font: 600 13px var(--font-ui); color: var(--muted); }
+    app-glance-text ::ng-deep h3 { font: var(--title-weight) 22px/1.4 var(--font-title); }
+    h4 { margin: 8px 0 0; font: var(--title-weight) 13px var(--font-title); color: var(--muted); }
     .lp-events { display: grid; }
     .lp-events button { display: grid; text-align: left; padding: 8px 4px; border-top: 1px solid var(--line); }
     .lp-events button:hover b { color: var(--accent); }

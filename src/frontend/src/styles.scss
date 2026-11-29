@@ -2,72 +2,42 @@
 // advanced to us. Flat and quiet; all the atmosphere belongs to the full-screen 3D.
 // Azure = interactive, terracotta = primary and selected, gold = ornament and rarity, white = titles and numbers,
 // crimson = danger and tension. Every colour is a token; canvas and 3D read them through core/theme.ts.
+@use 'sass:map';
+@use 'font' as f;
+@use 'type';
 @use '@angular/material' as mat;
 
 html {
   @include mat.theme((
     color: (theme-type: dark, primary: mat.$azure-palette, tertiary: mat.$orange-palette),
-    typography: (plain-family: 'Space Grotesk', brand-family: 'Unbounded'),
+    typography: (plain-family: map.get(f.$font, family), brand-family: map.get(f.$font, title)),
     density: -1,
   ));
   @include mat.theme-overrides((
-    primary: #d4754f, on-primary: #1a0d07,
-    secondary-container: #18253f, on-secondary-container: #f3efe6,
-    surface: #101a2e, surface-container: #101a2e, surface-container-high: #18253f,
-    on-surface: #f3efe6, on-surface-variant: #a7b0c2, outline: #7c879c, outline-variant: rgba(236, 222, 190, 0.2),
+    primary: var(--primary), on-primary: var(--primary-ink),
+    secondary-container: var(--surface-raised), on-secondary-container: var(--text),
+    surface: var(--surface-solid), surface-container: var(--surface-solid), surface-container-high: var(--surface-raised),
+    on-surface: var(--text), on-surface-variant: var(--muted), outline: var(--faint), outline-variant: var(--line-strong),
   ));
 }
 
 :root {
   color-scheme: dark;
 
-  // Night
-  --bg: #070b14;
-  --bg-2: #0b1322;
-  --surface: rgba(16, 26, 46, 0.88);
-  --surface-solid: #101a2e;
-  --surface-raised: #18253f;
-  --line: rgba(236, 222, 190, 0.1);
-  --line-strong: rgba(236, 222, 190, 0.2);
-
-  // Ink
-  --text: #f3efe6;
-  --muted: #a7b0c2;
-  --faint: #7c879c;
-  --white: #ffffff;
-
-  // Pigments and roles
-  --accent: #8fb3ee;
-  --accent-ink: #0b1322;
-  --accent-soft: rgba(143, 179, 238, 0.12);
-  --primary: #d4754f;
-  --primary-ink: #1a0d07;
-  --primary-soft: rgba(212, 117, 79, 0.18);
-  --gold: #dcb96e;
-  --gold-soft: rgba(220, 185, 110, 0.14);
-  --warn: #dfa055;
-  --danger: #f0616d;
-  --ok: #5fb48a;
+  // Colours and shapes: `theme.css`, a file of its own loaded after this one (exported by /debug/tema).
 
   // Type
-  --font-ui: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-title: 'Unbounded', 'Space Grotesk', sans-serif;
-  --font-display: 'Unbounded', 'Space Grotesk', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
   --font-symbols: 'Segoe UI Symbol', 'Noto Sans Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif;
 
   // Shape and depth: M3 shapes, almost no shadow
-  --r-l: 24px;
-  --r-m: 16px;
-  --r-s: 12px;
-  --blur: none;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 * { box-sizing: border-box; }
-html, body { margin: 0; color: var(--text); font-family: var(--font-ui); font-size: 14px; -webkit-font-smoothing: antialiased; }
-body { min-height: 100dvh; background: var(--bg); }
+html, body { margin: 0; color: var(--text); font: var(--text-weight) var(--text-size)/var(--text-line) var(--font-ui); letter-spacing: var(--text-spacing); -webkit-font-smoothing: antialiased; }
+body { min-height: 100dvh; }
 a { color: var(--accent); }
 ::selection { background: var(--accent-soft); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
@@ -83,13 +53,14 @@ a { color: var(--accent); }
 .glass { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
 
 // ---------- type ----------
-.d-title { margin: 0; font: 600 clamp(26px, 3.4vw, 36px) / 1.15 var(--font-title); letter-spacing: -0.01em; text-wrap: balance; }
-.d-kicker { margin: 0; font: 600 9.5px var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); }
-.d-label { margin: 0; font: 500 9px var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.d-title { margin: 0; font: var(--title-weight) clamp(26px, 3.2vw, 36px) / var(--title-line) var(--font-title); }
+.d-kicker { margin: 0; font: 600 13px var(--font-ui); color: var(--gold); }
+.d-label { margin: 0; font: 500 12.5px var(--font-ui); color: var(--muted); }
 .d-lede { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.65; max-width: 66ch; }
 .d-mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .muted { color: var(--muted); }
 h1, h2, h3, .d-title, .d-mono { color: var(--white); }
+h1, h2, h3, .d-title { font-family: var(--font-title); letter-spacing: var(--title-spacing); text-transform: var(--title-case); text-wrap: balance; }
 
 // ---------- ornament: engraved gold, our own drawing ----------
 // A hairline with 36 ticks (the decans) under a title.
@@ -149,18 +120,19 @@ label { color: var(--muted); }
 }
 // On Oggi the sky runs behind the bar: no surface and no edge, only a soft rounded shade that dies into the universe.
 @media (min-width: 821px) {
-  body:has(app-home) .topbar { background: none; border-bottom: 0; }
-  body:has(app-home) .topbar::before {
+  .topbar { background: none; border-bottom: 0; }
+  .topbar::before {
     content: ''; position: absolute; inset: 0 0 -90px 0; z-index: -1; pointer-events: none;
     background:
       radial-gradient(ellipse 70% 100% at 50% 0%, rgba(7, 11, 20, 0.6), rgba(7, 11, 20, 0.42) 30%, rgba(7, 11, 20, 0.2) 58%, rgba(7, 11, 20, 0.06) 80%, transparent 100%),
       linear-gradient(to bottom, rgba(7, 11, 20, 0.5), rgba(7, 11, 20, 0.3) 25%, rgba(7, 11, 20, 0.13) 50%, rgba(7, 11, 20, 0.04) 74%, transparent);
   }
 }
-.schools-menu.mat-mdc-menu-panel { border-radius: 22px; border: 1px solid var(--line-strong); padding: 2px 6px; }
+.schools-menu.mat-mdc-menu-panel { max-width: min(440px, 94vw); border-radius: 22px; border: 1px solid var(--line-strong); padding: 2px 6px; }
 .schools-menu .mat-mdc-menu-item { border-radius: 999px; margin: 2px 0; }
+.schools-menu .mat-mdc-menu-item-text { flex: 1; min-width: 0; }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; }
-.brand span { font: 700 15px var(--font-display); letter-spacing: 0.32em; text-transform: uppercase; }
+.brand span { font: 700 15px var(--font-display); letter-spacing: 0.2em; text-transform: uppercase; }
 .logo { width: 26px; height: 26px; fill: none; stroke: var(--accent); stroke-width: 1.2; }
 .logo .sun { fill: var(--accent); stroke: none; }
 nav.main-nav { margin: 0 auto; }
@@ -199,11 +171,29 @@ nav.main-nav a.active { color: var(--primary); background: var(--primary-soft); 
   .phone-bar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 48; height: var(--phone-bar); padding-bottom: env(safe-area-inset-bottom); background: var(--bg-2); }
   .phone-bar a, .phone-bar button { flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; border: 0; background: none; color: var(--muted); text-decoration: none; font: 500 11px var(--font-ui); cursor: pointer; }
   .phone-bar .active { color: var(--primary); }
-  main { padding: var(--phone-top) 0 var(--phone-bar); }
+  main { padding: calc(var(--phone-top) + var(--phone-sky)) 0 var(--phone-bar); }
+  main.sky-open { padding-top: var(--phone-top); pointer-events: none; }
+  main.sky-open app-home { height: calc(100dvh - var(--phone-top) - var(--phone-bar)); }
+  .world { top: var(--phone-top); bottom: var(--phone-bar); }
+  .world.small { bottom: auto; height: var(--phone-sky); z-index: 19; border-bottom: 1px solid var(--line); }
   .app-sheet { z-index: 47; bottom: var(--phone-bar); padding-bottom: 18px; }
   .app-scrim { z-index: 46; }
-  .app-sheet .pill { flex-wrap: wrap; justify-content: center; border-radius: 16px; }
 }
+
+// ---------- the 3D, behind everything ----------
+:root { --phone-sky: 84px; --side: clamp(210px, 19vw, 320px); }
+.world { position: fixed; inset: 0; z-index: 0; }
+.world.hidden { visibility: hidden; }
+.world-link { position: absolute; left: 0; top: 0; bottom: 0; width: var(--side); }
+.world.small .world-link { width: 100%; }
+main { position: relative; z-index: 1; }
+main.home { pointer-events: none; }
+// A page is a great tab: it slides in beside the 3D, which shrinks to a narrow column.
+@media (min-width: 821px) {
+  main.sheet-page { position: fixed; top: calc(var(--bar-h, 72px) + 4px); left: var(--side); right: 16px; bottom: 16px; overflow-y: auto; overscroll-behavior: contain;
+    background: var(--surface-solid); border: 1px solid var(--line); border-radius: var(--r-l); --topbar-h: 0px; animation: sheet-in 0.38s var(--ease) both; }
+}
+@keyframes sheet-in { from { transform: translateX(48px); opacity: 0; } to { transform: none; opacity: 1; } }
 
 // ---------- pages ----------
 .page { max-width: 980px; margin: 0 auto; padding: 36px max(18px, env(safe-area-inset-right)) 80px max(18px, env(safe-area-inset-left)); display: grid; gap: 22px; }

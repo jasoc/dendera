@@ -52,7 +52,7 @@ import { schoolColor } from '../core/visuals';
   `,
   styles: `
     .page { max-width: 860px; }
-    h2 { margin: 12px 0 0; font: 600 17px var(--font-ui); }
+    h2 { margin: 12px 0 0; font: var(--title-weight) 17px var(--font-title); }
     .clean { display: flex; gap: 10px; align-items: center; min-height: 44px; }
     .it { border-top: 1px solid var(--line); padding: 10px 0; display: grid; gap: 4px; }
     .it a { display: flex; gap: 12px; align-items: center; color: var(--text); text-decoration: none; min-height: 44px; line-height: 1.5; }

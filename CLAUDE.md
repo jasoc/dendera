@@ -202,9 +202,14 @@ dendera/
   circular shifts of the calendar (beyond the last shift, the Gumbel tail of the shifts). Levels Indizio, Corrispondenza, Solida.
   "Dal diario" turns them into suggestions (`JournalPrediction`), registered before the window and scored after.
 - **Narrator**: optional, user-configured endpoint/model/key (encrypted), `LlmClient`. Documents (`Narration`: day, week, month,
-  year, chapter, self, story, event, suggestions) with append-only versions (`NarrationVersion`). The scheduler only writes
-  missing ones (`EnsureAsync`); nothing is ever rewritten by itself: `GlanceDiff` says why a text is out of date, the person
+  year, chapter, self, story, event, suggestions) with append-only versions (`NarrationVersion`). The scheduler writes by
+  itself only the person (`self`, first) and today (`EnsureCurrentAsync`); everything else is on demand; nothing is ever rewritten by itself: `GlanceDiff` says why a text is out of date, the person
   presses Rifai. `Dendera:NarratorAuto=false` in development. It only cites computed events, by `EventMatch.Key`.
+  Answers are streamed; `NarrationJobs` writes detached from the request, so the page follows a text (`/job`, `partial-json.ts`) and finds it again after a reload.
+  Every request, with exact bodies, tokens and cost, is kept in `LlmCalls` when `Dendera:LlmLog` is on (development) and shown in `/debug/ai`; never the key.
+  Voice (`prompts/it/system.md`): a hero who sees the whole multiverse and helps, clear and informative, never the friend at the bar, never
+  statistics; paragraphs may have a title and a list. `self` is the epic one: `PersonService` gives it the natal and Human Design charts
+  (`HumanDesignType`), every signal at birth and what **all** the schools read in it, plus the chapters of the life and its seasons.
 - **Event identity** (`EventMatch`): same rule and subject, spans overlapping or close. `SpanService` gives events of short windows
   their true span; `Story` rows keep the ids of long stories. **Dev data**: `POST/DELETE /api/dev/mock` (journal, narrations,
   suggestions, all marked mock, no LLM), development only.
@@ -256,11 +261,12 @@ dendera/
   `Dendera.Core` — pass the data in. Inject time (`TimeProvider`), seed randomness.
 - Frontend: standalone components, signals for all async state (the app is zoneless —
   plain field mutation after an `await` will not re-render).
-- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-29): night blue surfaces, **azure** (`--accent`) = interactive,
-  **terracotta** (`--primary`) = primary and selected, **gold** = ornament and rarity, white titles and numbers, crimson =
-  danger and tension. Angular Material M3 (azure, with overrides). Flat: no blur, no glow; ornament is engraved gold
-  (`.d-etched`, `.d-corners`). Canvas and 3D read the tokens through `core/theme.ts`. Type: **Space Grotesk**, **Unbounded**
-  (titles), **JetBrains Mono** (numbers); `/debug/tema` (dev) tries others. Colours only through tokens; valence and
+- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-29): **wisdom** (slabs in three levels of grey floating apart, white words, flat gold engraving, bright blue details; few layers, a box is never
+  inside a box) over the **universe** (the 3D behind everything: pitch black with red, amber, violet, a little green, no blue; a few richer notes for small touches). Gold (`--primary`, `--gold`) = primary, selected, rare; pale blue (`--accent`) = links and the 3D's lines; crimson = danger and tension. Canvas and 3D
+  read the tokens through `core/theme.ts`. Type: **Noto Sans** for text, **Space Grotesk** for titles, all settings in the one line of
+  `src/_font.scss` (read by `_type.scss`; exported by `/debug/font`), **JetBrains Mono** (numbers). Same for the icons (`src/icons.css`, every value; reference looks in `src/themes/icons/`) and the theme: `src/theme.css`, free CSS
+  loaded after styles.scss, tried in `/debug/tema` (examples in `src/themes/`).
+  Colours only through tokens; valence and
   school colours live in `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`…): prefix component classes.
   Every school, influence, signal kind and 3D overlay has its own icon in **Dendera's pack** (`core/glyphs.ts`,
   `<app-glyph key="school:tcm">`): add one for every new kind, influence or school. **Icons are SVG, one source** (2026-11-28):
@@ -271,21 +277,23 @@ dendera/
   (`core/sky-icons.ts`) are the opposite: fully round by gradient (broad light, shade fading slowly into the flat colour,
   darker limb) with one sign in their own hue on true spherical geometry; no white, no halo. `<app-glyph>`, canvas
   (`drawSvg`, which paints large, scales down and repaints once loaded) and 3D textures all come from the same SVG.
-  The look is a profile of `core/icon-tune.ts` (twelve, plainest to richest, with eight sliders): the app uses **Smalto**
-  (glossy enamel, chosen by Paride 2026-11-28). The debug page `/debug/icone`
-  (`pages/debug-icons.ts`, in the menu and in the bundle only in development) shows every icon, tries profiles, sliders and
-  single values on that page only (nothing is kept) and exports the choice; the app always shows the default.
+  The look is `src/icons.css` (now Misurato's values), read by `core/icon-tune.ts` and tried as free CSS in `/debug/icone` (`pages/debug.ts`: Icone, Font,
+  Tema, AI; development only). `src/themes/icons/*.css` are kept for reference, never loaded by the app.
   Only the interface's chrome (arrows, close, fold) uses **Material Symbols** (rounded) by symbol name. `src/index.html` loads only the used glyphs
   (`icon_names=`, sorted list): add every new name there too (`FrontendContractTests` checks it).
 - **Event hierarchy** (`Dendera.Core/Events/Hierarchy.cs`): every event gets a deterministic tier (1 Epoca, 2 Stagione,
   3 Giorni, 4 Dettagli) and a score (rarity, personal, duration, exactness, weight). **Themes** (`Events/Themes.cs`):
-  epoch/season facts sharing a moving body over overlapping spans form a long story (one per slow planet at work),
-  with a stable id; the narrator writes one card per theme (cached by id, `prompts/it/theme.md`), and the daily glance
-  leaves theme members out. The AI never ranks: it only writes.
+  a story is a **crowded season of the life**: the stretch where the slow transits (Saturn–Pluto) to the natal chart, weighed together,
+  stay in the top quarter of the 90 years. One season = one story with everything in it, from `LifeEventsAsync` (true spans, never a
+  window's edges). The daily glance leaves its transits out unless one is exact that day. The AI never ranks: it only writes.
 - **Navigation** (`core/nav.ts`): the URL says everything (place, instant `?t`, version `?v`, timeline window `?da&a`, sheets
   `?foglio`, full screen `?pieno`). One kept route (`homeMatcher`) for `/cielo /corpo /oggi /eventi /tempo`; `go` pushes, `adjust`
   replaces, `over`/`close` open and close things Back can close. Breadcrumb always visible. Phone = ≤ 820 px, the only
   breakpoint: 40 px on top, one bar at the bottom, controls in a floating button's sheet.
+- **The instant** (`instant-pill.ts`): a pill that never changes width; its panel has the draggable strip of days (`day-strip.ts`).
+  `store.settled` is the instant once it stops moving: heavy loads follow that one.
+- **The 3D is one, in `app.ts`**, behind every page (`core/sky-stage.ts` says what it lights and where its centre falls). It opens on the solar system. Whole only in Oggi; the other pages are
+  great tabs sliding in beside it (a narrow column); on a phone it is a small turning solar system on top, always of now (a tap opens `/cielo`).
 - **Oggi**: the 3D beside one panel: the glance board and its levels (`components/glance/`), Dal diario, Eventi
   (`components/events/`, causes through four lenses, `core/events-model.ts`), Tempo, or the detail of what is picked.
   The observatory has eight sections of instruments (`core/instruments.ts`), each signal kind with its own drawing.

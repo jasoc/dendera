@@ -15,7 +15,7 @@ export function nebula(): THREE.Mesh {
         float knots = 0.65 + 0.35 * sin(d.x * 5.0 + sin(d.z * 4.0) * 2.0) * sin(d.y * 6.0 + d.x * 3.0);
         float a = pow(max(dot(d, normalize(vec3(-0.6, 0.35, -0.7))), 0.0), 3.0);
         float b = pow(max(dot(d, normalize(vec3(0.75, -0.2, 0.55))), 0.0), 3.0);
-        vec3 c = vec3(0.10, 0.14, 0.24) * band * knots * 0.55 + vec3(0.03, 0.11, 0.13) * a * 0.6 + vec3(0.11, 0.06, 0.17) * b * 0.55;
+        vec3 c = vec3(0.17, 0.10, 0.09) * band * knots * 0.6 + vec3(0.36, 0.03, 0.05) * b * 0.85 + vec3(0.20, 0.04, 0.22) * a * 0.6 + vec3(0.30, 0.13, 0.02) * pow(max(dot(d, normalize(vec3(0.2, -0.7, -0.6))), 0.0), 5.0) * 0.7 + vec3(0.02, 0.17, 0.13) * pow(max(dot(d, normalize(vec3(-0.3, 0.8, 0.5))), 0.0), 6.0) * 0.6;
         float grain = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
         gl_FragColor = vec4(c + grain / 255.0, 1.0);
       }`,

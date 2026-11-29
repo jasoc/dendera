@@ -98,7 +98,7 @@ const ACTOR_GLYPH: Record<string, string> = { light: 'kind:photoperiod', field: 
     .ev-filters button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border: 1px solid var(--line-strong); border-radius: 999px; padding: 4px 11px; min-height: 32px; font-size: 12px; color: var(--muted); }
     .ev-filters i, .ev-meaning i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
     .ev-filters .on { border-color: var(--primary); color: var(--text); }
-    h3 { margin: 4px 0; font: 600 14px var(--font-ui); }
+    h3 { margin: 4px 0; font: var(--title-weight) 14px var(--font-title); }
     em { font-style: normal; color: var(--gold); margin-right: 4px; }
     .ev-now { display: grid; gap: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
     .ev-lead, .ev-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 4px; min-height: 44px; border-radius: 12px; }

@@ -1,0 +1,45 @@
+/* For reference only: the app never loads it, /debug/tema can start from it. */
+/* Flat gold: black, white, gold. Planes of colour and space, nothing else. */
+:root {
+  /* The canvas and the 3D read these: six-digit colours only. */
+  --bg: #000000;
+  --sky-day: #18253f;
+  --bg-2: #0a0a0a;
+  --surface-solid: #111111;
+  --surface-raised: #1c1c1c;
+  --text: #f2f2f2;
+  --muted: #b0b0b0;
+  --faint: #858585;
+  --white: #ffffff;
+  --accent: #f5dfa6;
+  --accent-ink: #000000;
+  --primary: #d9b45b;
+  --primary-ink: #000000;
+  --gold: #d9b45b;
+  --warn: #e6b04a;
+  --danger: #ef5b5b;
+  --ok: #7fbf8e;
+  --edge: #ffffff;
+  --edge-alpha: 7%;
+  --alpha: 100%;
+  --r-l: 10px;
+  --r-m: 8px;
+  --r-s: 6px;
+  --surface: color-mix(in srgb, var(--surface-solid) var(--alpha), transparent);
+  --line: color-mix(in srgb, var(--edge) var(--edge-alpha), transparent);
+  --line-strong: color-mix(in srgb, var(--edge) calc(var(--edge-alpha) * 2), transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
+  --gold-soft: color-mix(in srgb, var(--gold) 14%, transparent);
+}
+
+/* ":root:root" only outranks the components' own styles. */
+:root:root :is(.sec, .tabs, .schools-btn, .ip-pill, .ip-panel, .fab, .sheet, .app-sheet, .tl-tip, .tl-centre, .tl-background, .tip, .mat-mdc-menu-panel, .card, .ob-card, .ob-section,
+  .gb-day, .gb-self, .gb-level, .gb-story, .jr-text, .jr-cell, .d-chip, .topbar, .sky-overlays button) { box-shadow: none; background-image: none; border-color: transparent; }
+:root:root :is(.gb-day, .gb-self, .gb-level, .gb-story) { background-color: var(--surface-raised); border-radius: var(--r-m); }
+:root:root :is(.d-btn.primary, .tabs button.on, .ev-lenses .on, .d-seg button.on, .main-nav a.active) { background: var(--primary); color: var(--primary-ink); }
+:root:root .d-btn:not(.primary) { border-color: transparent; background: var(--surface-raised); color: var(--white); }
+:root:root .d-btn:not(.primary):hover { background: var(--white); color: var(--bg); }
+:root:root :is(.gb-level, .gb-story, .ob-card, .ob-section):hover { background-color: color-mix(in srgb, var(--gold) 16%, var(--surface-solid)); }
+:root:root .d-etched { padding-bottom: 0; }
+:root:root .d-etched::after { display: none; }

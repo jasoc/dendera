@@ -103,6 +103,8 @@
     "rangeInverted": "La data di fine deve venire dopo quella di inizio.",
     "narratorOff": "Il narratore AI non è configurato: inserisci endpoint, chiave e modello nelle impostazioni.",
     "narratorFailed": "Il narratore AI non ha risposto: {reason}",
+    "narratorLength": "Il narratore AI ha superato la lunghezza massima del modello: il testo è rimasto a metà.",
+    "narratorSilent": "il modello ha smesso di rispondere",
     "narratorEmpty": "risposta vuota",
     "narratorInvalid": "Il narratore AI ha risposto in un formato non valido: riprova.",
     "narratorCap": "Raggiunto il limite mensile di chiamate al narratore ({cap}).",

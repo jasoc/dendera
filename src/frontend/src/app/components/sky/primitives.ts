@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fontOf } from '../../core/theme';
 
 export function line(points: THREE.Vector3[], color: string, opacity: number, group: THREE.Object3D): THREE.Line {
   const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
@@ -61,7 +62,7 @@ export function wideText(text: string, color: string): THREE.Texture {
   c.height = 128;
   const g = c.getContext('2d')!;
   g.fillStyle = color;
-  g.font = '500 54px "Unbounded", "Space Grotesk", sans-serif';
+  g.font = fontOf('ui', 54, 500);
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 256, 66, 500);

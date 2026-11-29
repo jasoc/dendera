@@ -1,5 +1,5 @@
 /** The design tokens (styles.scss) for what is painted: the timeline's canvas and the 3D. */
-export type Ink = 'bg' | 'bg-2' | 'surface-solid' | 'surface-raised' | 'text' | 'muted' | 'faint' | 'accent' | 'primary' | 'gold' | 'white' | 'danger' | 'ok' | 'warn';
+export type Ink = 'bg' | 'bg-2' | 'sky-day' | 'surface-solid' | 'surface-raised' | 'text' | 'muted' | 'faint' | 'accent' | 'primary' | 'gold' | 'white' | 'danger' | 'ok' | 'warn';
 
 const cache = new Map<string, string>();
 
@@ -8,6 +8,7 @@ export function ink(name: Ink): string {
   let c = cache.get(name);
   if (!c) {
     c = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim() || '#ffffff';
+    if (/^#[0-9a-f]{3}$/i.test(c)) c = '#' + [...c.slice(1)].map((x) => x + x).join('');
     cache.set(name, c);
   }
   return c;

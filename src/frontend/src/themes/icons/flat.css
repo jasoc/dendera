@@ -1,0 +1,61 @@
+/* Icons and planets: Flat (colori pieni, nessun bordo); for reference only: the app never loads it, /debug/icone can start from it. Every value of their look; read by core/icon-tune.ts. */
+:root {
+  --icon-angle: 231; /* where the light comes from, in degrees (0 right, 90 below, 231 upper left) */
+
+  /* fill and colour */
+  --icon-fill: 1; /* opacity of the pieces: near 0 only the outline is left */
+  --icon-mono: 0; /* 1 = every piece in the tones of the icon's main material */
+  --icon-saturation: 1;
+  --icon-brightness: 1;
+  --icon-contrast: 0; /* of the gradient across a piece */
+
+  /* edge */
+  --icon-edge: 0.5;
+  --icon-edge-dark: 1; /* 0 = the material's shade, 1 = dark grey */
+  --icon-edge-bright: 0; /* 1 = the material's bright tone (line icons) */
+
+  /* volume */
+  --icon-shade: 0;
+  --icon-shade-reach: 1;
+  --icon-shade-soft: 1;
+  --icon-light: 0;
+  --icon-light-reach: 1;
+  --icon-hair: 0; /* hairline of light on the lit side */
+  --icon-rim: 0; /* back light */
+  --icon-gloss: 0; /* specular reflection */
+  --icon-brushed: 0; /* brushed metal */
+  --icon-shadow: 0; /* cast by the whole icon */
+
+  /* mechanics */
+  --icon-seam: 0;
+  --icon-seam2: 0;
+  --icon-notches: 0;
+  --icon-notch-ink: 0.45;
+  --icon-rivets: 0; /* on every bezel */
+  --icon-joints: 0;
+  --icon-joint-gap: 4;
+  --icon-slots: 0;
+  --icon-wheel-teeth: 2.4; /* traditional astrology */
+  --icon-ring-teeth: 0; /* every bezel */
+  --icon-sun-teeth: 0; /* the Sun of the pack */
+  --icon-plate: 0; /* a medallion behind every icon */
+  --icon-icon-size: 1;
+
+  /* planets */
+  --icon-p-edge: 0;
+  --icon-p-edge-dark: 0.5;
+  --icon-p-edge-bright: 0;
+  --icon-p-fill: 1;
+  --icon-p-light: 0;
+  --icon-p-light-size: 0.52;
+  --icon-p-shade: 0;
+  --icon-p-shade-start: 0.3;
+  --icon-p-shade-dark: 0.25; /* 0 = the planet's own shade, 1 = nearly black */
+  --icon-p-limb: 0.12;
+  --icon-p-limb-start: 0.66;
+  --icon-p-rim: 0; /* back light */
+  --icon-p-detail: 1; /* 0 plain, 1 one sign, 2 more, 3 rich */
+  --icon-p-texture: 0;
+  --icon-p-saturation: 1;
+  --icon-p-brightness: 1;
+}

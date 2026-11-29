@@ -184,10 +184,10 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
     .chip { font: 11px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; border: 1px solid currentColor; border-radius: 4px; padding: 1px 6px; color: var(--muted); }
     .chip.rare { color: var(--warn); }
     .chip.once { color: var(--danger); font-weight: 700; }
-    h2 { margin: 0; font: 500 26px/1.15 var(--font-title); }
+    h2 { margin: 0; font: var(--title-weight) 26px/1.15 var(--font-title); }
     .title { display: flex; align-items: center; gap: 12px; }
     .sky-icon { width: 60px; height: 60px; flex: none; }
-    h3 { margin: 0 0 6px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    h3 { margin: 0 0 6px; font: var(--title-weight) 13.5px var(--font-title); color: var(--accent); }
     .rule { margin: 0; color: var(--muted); }
     .when, .source { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
     .detail { margin: 0; }

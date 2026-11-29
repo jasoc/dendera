@@ -1,0 +1,34 @@
+/* For reference only: the app never loads it, /debug/tema can start from it. */
+/* Night: azure, terracotta, a little gold. */
+:root {
+  /* The canvas and the 3D read these: six-digit colours only. */
+  --bg: #070b14;
+  --sky-day: #18253f;
+  --bg-2: #0b1322;
+  --surface-solid: #101a2e;
+  --surface-raised: #18253f;
+  --text: #f3efe6;
+  --muted: #a7b0c2;
+  --faint: #7c879c;
+  --white: #ffffff;
+  --accent: #8fb3ee;
+  --accent-ink: #0b1322;
+  --primary: #d4754f;
+  --primary-ink: #1a0d07;
+  --gold: #dcb96e;
+  --warn: #dfa055;
+  --danger: #f0616d;
+  --ok: #5fb48a;
+  --edge: #ecdebe;
+  --edge-alpha: 10%;
+  --alpha: 88%;
+  --r-l: 24px;
+  --r-m: 16px;
+  --r-s: 12px;
+  --surface: color-mix(in srgb, var(--surface-solid) var(--alpha), transparent);
+  --line: color-mix(in srgb, var(--edge) var(--edge-alpha), transparent);
+  --line-strong: color-mix(in srgb, var(--edge) calc(var(--edge-alpha) * 2), transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --primary-soft: color-mix(in srgb, var(--primary) 18%, transparent);
+  --gold-soft: color-mix(in srgb, var(--gold) 14%, transparent);
+}

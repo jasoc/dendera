@@ -1,19 +1,31 @@
-import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, isDevMode, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, afterNextRender, computed, effect, inject, isDevMode, untracked, viewChild } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { BodySky } from './components/body-sky';
 import { Icon } from './components/icon';
 import { InstantPill } from './components/instant-pill';
 import { MockBanner } from './components/mock-banner';
 import { I18n, TPipe } from './core/i18n';
 import { HOME_AREAS, Nav } from './core/nav';
+import { KeepScroll } from './core/keep-scroll';
+import { SkyStage } from './core/sky-stage';
 import { Store } from './core/store';
 
 @Component({
   selector: 'app-root',
-  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, Icon, MockBanner, TPipe, InstantPill],
+  imports: [BodySky, KeepScroll, NgTemplateOutlet, RouterOutlet, RouterLink, Icon, MockBanner, TPipe, InstantPill],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <div class="world" [class.small]="stage.mini() === 'solar'" [class.hidden]="stage.covered()">
+      @defer (on immediate) {
+        <app-body-sky #sky [moment]="store.moment()" [selectedEvent]="stage.event()" [selectedNode]="stage.node()" [relations]="store.relations()" [layers]="stage.layers()"
+          [phone]="stage.phone()" [show]="nav.place().query['strato'] ?? null" [paused]="stage.covered()" [focus]="stage.focus()" [mini]="stage.mini()"
+          (closeUp)="stage.closeUp.set($event)" (nodePick)="nav.go(['corpo', $event])" (pick)="nav.sky($event)" />
+      }
+      @if (stage.mini()) { <a class="world-link" [routerLink]="stage.phone() ? '/cielo' : '/oggi'" [queryParams]="keep()" [attr.aria-label]="'nav.openSky' | t"></a> }
+    </div>
+
     <header class="topbar" #topbar>
       <a routerLink="/oggi" class="brand">
         <svg viewBox="0 0 32 32" class="logo" aria-hidden="true">
@@ -28,7 +40,7 @@ import { Store } from './core/store';
         @for (n of main; track n.area) {
           <a [routerLink]="'/' + n.area" [queryParams]="keep()" [class.active]="active() === n.area"><app-icon [name]="n.icon" [size]="19" /><span class="label">{{ 'nav.' + n.key | t }}</span></a>
         }
-        @if (debug) { <a routerLink="/debug/icone"><app-icon name="edit_note" [size]="19" /><span class="label">{{ 'nav.debug' | t }}</span></a> <a routerLink="/debug/tema"><span class="label">{{ 'nav.debugTheme' | t }}</span></a> }
+        @if (debug) { <a routerLink="/debug/icone" [class.active]="active() === 'debug'"><app-icon name="edit_note" [size]="19" /><span class="label">{{ 'nav.debug' | t }}</span></a> }
       </nav>
       <div class="instant-slot"><app-instant /></div>
       <a routerLink="/profilo" [class.active]="active() === 'profilo'" class="who">
@@ -53,7 +65,7 @@ import { Store } from './core/store';
       </nav>
     </ng-template>
 
-    <main [class.home]="isHome()">
+    <main appKeepScroll [class.home]="isHome()" [class.sheet-page]="!isHome()" [class.sky-open]="stage.open()">
       <app-mock-banner />
       @if (store.loaded()) {
         @if (store.error() && !store.catalog()) { <p class="fatal">{{ 'app.offline' | t }}</p> }
@@ -77,7 +89,7 @@ import { Store } from './core/store';
     }
     @if (nav.sheet() === 'data') {
       <div class="app-scrim" (click)="nav.close('foglio')"></div>
-      <div class="app-sheet"><app-instant /></div>
+      <div class="app-sheet"><app-instant [inline]="true" /></div>
     }
   `,
   styles: `
@@ -90,6 +102,8 @@ import { Store } from './core/store';
 export class App {
   protected readonly store = inject(Store);
   protected readonly nav = inject(Nav);
+  protected readonly stage = inject(SkyStage);
+  private readonly skyRef = viewChild<BodySky>('sky');
   private readonly i18n = inject(I18n);
   /** The debug pages exist only in development (`app.routes.ts`). */
   protected readonly debug = isDevMode();
@@ -100,12 +114,13 @@ export class App {
     { area: 'diario', key: 'journal', icon: 'edit_note' },
   ];
   protected readonly bar = [
-    { area: 'cielo', icon: 'explore' }, { area: 'oggi', icon: 'wb_sunny' }, { area: 'eventi', icon: 'format_list_bulleted' }, { area: 'tempo', icon: 'timeline' },
+    { area: 'oggi', icon: 'wb_sunny' }, { area: 'eventi', icon: 'format_list_bulleted' }, { area: 'tempo', icon: 'timeline' },
   ];
   protected readonly more = [
     { path: '/diario', key: 'nav.area.diario', icon: 'edit_note' }, { path: '/oggi/dal-diario', key: 'nav.dalDiario', icon: 'auto_awesome' },
     { path: '/osservatorio', key: 'nav.area.osservatorio', icon: 'satellite_alt' }, { path: '/scuole', key: 'nav.area.scuole', icon: 'menu_book' },
     { path: '/profilo', key: 'nav.area.profilo', icon: 'account_circle' },
+    ...(isDevMode() ? [{ path: '/debug/icone', key: 'nav.area.debug', icon: 'edit_note' }] : []),
   ];
   protected readonly isHome = computed(() => (HOME_AREAS as readonly string[]).includes(this.nav.place().area));
   protected readonly active = computed(() => {
@@ -125,6 +140,20 @@ export class App {
   private readonly navigation = toSignal(this.router.events);
 
   constructor() {
+    effect(() => this.stage.sky.set(this.skyRef() ?? null));
+    // A part of the body was opened: the camera comes down to the person.
+    effect(() => {
+      const { area, parts } = this.nav.place();
+      const sky = this.stage.sky();
+      if (area === 'corpo' && parts.length && sky) untracked(() => sky.view('sky'));
+    });
+    // The 3D is on every page: so is the moment, always of now unless a date is chosen.
+    effect(() => {
+      this.store.profile()?.schools;
+      this.store.at();
+      untracked(() => void this.store.refreshMoment());
+    });
+    setInterval(() => { if (!this.store.at()) void this.store.refreshMoment(); }, 5 * 60000);
     // The sex at birth is required: a profile without it is sent to its page first.
     effect(() => {
       const p = this.store.profile();
@@ -133,7 +162,9 @@ export class App {
     afterNextRender(() => {
       const bar = this.topbar()?.nativeElement;
       if (!bar) return;
-      const set = () => document.documentElement.style.setProperty('--topbar-h', `${bar.getBoundingClientRect().height}px`);
+      const set = () => {
+        for (const v of ['--topbar-h', '--bar-h']) document.documentElement.style.setProperty(v, `${bar.getBoundingClientRect().height}px`);
+      };
       new ResizeObserver(set).observe(bar);
       set();
     });

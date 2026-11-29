@@ -187,6 +187,8 @@ public sealed class RetentionService(IServiceProvider services, TimeProvider clo
             var old = (await db.NarrationVersions.ToListAsync(ct)).Where(x => x.CreatedAt < cut).ToList();
             db.NarrationVersions.RemoveRange(old);
             await db.SaveChangesAsync(ct);
+            var oldCalls = (await db.LlmCalls.Select(x => new { x.Id, x.StartedAt }).ToListAsync(ct)).Where(x => x.StartedAt < cut).Select(x => x.Id).ToList();
+            n += await db.LlmCalls.Where(x => oldCalls.Contains(x.Id)).ExecuteDeleteAsync(ct);
             n += old.Count + await db.Narrations.Where(x => !db.NarrationVersions.Any(v => v.NarrationId == x.Id)).ExecuteDeleteAsync(ct);
         }
         if (r.ReadingsDays > 0)

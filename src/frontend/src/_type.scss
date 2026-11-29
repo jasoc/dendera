@@ -1,0 +1,21 @@
+// The app's type, all from the one line of `_font.scss` (exported by /debug/font).
+@use 'sass:map';
+@use 'font' as f;
+
+$family: map.get(f.$font, family);
+$title: map.get(f.$font, title);
+@import url('https://fonts.googleapis.com/css2?family=#{$family}:wght@#{map.get(f.$font, wght)}&family=#{$title}:wght@#{map.get(f.$font, title-wght)}&display=swap');
+
+:root {
+  --font-ui: '#{$family}', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-title: '#{$title}', var(--font-ui);
+  --font-display: var(--font-title);
+  --text-size: #{map.get(f.$font, size)};
+  --text-weight: #{map.get(f.$font, weight)};
+  --text-line: #{map.get(f.$font, line)};
+  --text-spacing: #{map.get(f.$font, spacing)};
+  --title-weight: #{map.get(f.$font, title-weight)};
+  --title-line: #{map.get(f.$font, title-line)};
+  --title-spacing: #{map.get(f.$font, title-spacing)};
+  --title-case: #{map.get(f.$font, title-case)};
+}

@@ -27,8 +27,8 @@ export const routes: Routes = [
   { path: 'profilo/:section', loadComponent: profile, title: 'Dendera · Profilo' },
   ...(ngDevMode
     ? [
-        { path: 'debug/icone', loadComponent: () => import('./pages/debug-icons').then((m) => m.DebugIcons), title: 'Dendera · Debug' },
-        { path: 'debug/tema', loadComponent: () => import('./pages/debug-theme').then((m) => m.DebugTheme), title: 'Dendera · Debug' },
+        { path: 'debug', pathMatch: 'full' as const, redirectTo: 'debug/icone' },
+        { path: 'debug/:section', loadComponent: () => import('./pages/debug').then((m) => m.Debug), title: 'Dendera · Debug' },
       ]
     : []),
   { path: '**', redirectTo: 'oggi' },

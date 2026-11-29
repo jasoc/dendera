@@ -8,14 +8,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Dendera.Api.Services;
 
-public sealed record LevelView(string Kind, string Subject, DateOnly From, DateOnly To, string? Headline, int? Number, string? Trigger, DateTimeOffset? CreatedAt);
+public sealed record LevelView(string Kind, string Subject, DateOnly From, DateOnly To, string? Headline, int? Number, string? Trigger, DateTimeOffset? CreatedAt, bool Writing);
 
 public sealed record FreshnessView(string State, bool Past, IReadOnlyList<string> Reasons);
 
 /// <summary>What each kind of glance is about: the period, its events, what is told. Dates live in the person's time zone.</summary>
 public sealed class GlanceService(
     ProfileContextFactory factory, TimelineService timeline, FrequencyService frequencies, ContentStore content,
-    NarrationWriter writer, NarrationStore store, NarrationLocks locks, ThemeService themes, SpanService spans, JournalService journal, CorrespondenceService correspondences, TimeProvider clock,
+    NarrationWriter writer, NarrationStore store, NarrationLocks locks, ThemeService themes, SpanService spans, JournalService journal, CorrespondenceService correspondences, PersonService person, NarrationJobs jobs, TimeProvider clock,
     IEphemeris ephemeris, ILogger<GlanceService> log)
 {
     public static readonly IReadOnlySet<string> Kinds = new HashSet<string> { "day", "week", "month", "year", "chapter", "self", "story", "event", "suggestions" };
@@ -69,7 +69,8 @@ public sealed class GlanceService(
             "week" when PeriodOf(p, kind, subject) is { } w => await SpanAsync(ctx, views, w, TimeSpan.FromHours(3), e => true, lang, ct),
             "month" when PeriodOf(p, kind, subject) is { } m => await SpanAsync(ctx, views, m, TimeSpan.FromHours(3), e => e.Tier <= Hierarchy.Days, lang, ct),
             "year" when PeriodOf(p, kind, subject) is { } y => await SpanAsync(ctx, views, y, TimeSpan.FromDays(1), e => e.Tier <= Hierarchy.Season && e.Family == EventFamilies.Fact, lang, ct),
-            "chapter" or "self" when PeriodOf(p, kind, subject) is { } c => await LifeAsync(ctx, views, c, lang, ct),
+            "chapter" when PeriodOf(p, kind, subject) is { } c => await LifeAsync(ctx, views, c, lang, ct),
+            "self" => await SelfAsync(ctx, views, lang, ct),
             "suggestions" when TryDate(subject, out var sd) => await SuggestionsAsync(ctx, sd, lang, ct),
             "story" => await StoryAsync(ctx, subject, lang, ct),
             "event" => await EventAsync(ctx, views, subject, ct),
@@ -82,10 +83,11 @@ public sealed class GlanceService(
         var (from, to) = (ctx.Midnight(date), ctx.Midnight(date.AddDays(1)));
         var result = await timeline.ComputeAsync(ctx, from, to, TimeSpan.FromHours(1), ct);
         var all = result.Events.Select(views.Event).ToList();
-        // The long stories have their own cards: the day's glance leaves them out.
+        // The season has its own text: the day's glance leaves its transits out, unless one is exact today.
         var stories = (await themes.ThemesAsync(ctx.Profile, from.AddHours(12), lang, ct)).SelectMany(t => t.Members)
             .Select(m => (m.RuleKey, m.SubjectKey)).ToHashSet();
-        var told = NarrationWriter.Pick(all.Where(e => e.Tier >= Hierarchy.Days && !stories.Contains((e.RuleKey, e.SubjectKey))));
+        var told = NarrationWriter.Pick(all.Where(e => e.Peaks.Any(x => x >= from && x < to) && e.Tier < Hierarchy.Days
+            || e.Tier >= Hierarchy.Days && !stories.Contains((e.RuleKey, e.SubjectKey))));
         return new GlanceInputs(ctx, Iso(date), from, to, told, all, await JournalAsync(ctx, date, ct), await AlreadyAsync(ctx.Profile, "day", date, lang, ct));
     }
 
@@ -105,9 +107,47 @@ public sealed class GlanceService(
     {
         var (from, to) = (ctx.Midnight(period.From), ctx.Midnight(period.To));
         var all = (await frequencies.LifeEventsAsync(ctx)).Where(e => e.End >= from && e.Start <= to).Select(views.Event).DistinctBy(e => e.Key).ToList();
-        var told = all.OrderBy(e => e.Tier).ThenByDescending(e => e.Score).Take(14).ToList();
-        var label = period.Kind == "self" ? "" : $"{period.From.Year}–{period.To.Year}";
+        var told = Heaviest(all, 20);
+        var label = $"{period.From.Year}–{period.To.Year}";
         return new GlanceInputs(ctx, label, from, to, told, all, [], await AlreadyAsync(ctx.Profile, period.Kind, period.From, lang, ct));
+    }
+
+    /// <summary>The slow transits first (what shapes years), then the rarest of the rest.</summary>
+    private static IReadOnlyList<EventView> Heaviest(IEnumerable<EventView> events, int max) =>
+        events.Select(e => (Event: e, Slow: SlowBodies.Contains(e.Subjects.GetValueOrDefault("transitBody") ?? "") ? 1 : 0))
+            .OrderByDescending(x => x.Slow).ThenByDescending(x => x.Event.Subjects.GetValueOrDefault("aspect") is "conjunction" or "opposition" or "square")
+            .ThenBy(x => x.Event.Tier).ThenByDescending(x => x.Event.Score).Select(x => x.Event).Take(max).ToList();
+
+    private static readonly HashSet<string> SlowBodies = ["saturn", "uranus", "neptune", "pluto"];
+    private const int PerChapter = 4;
+
+    /// <summary>The whole person: the portrait at birth, the chapters of the life with their big passages, the crowded seasons.</summary>
+    private async Task<GlanceInputs> SelfAsync(ProfileContext ctx, ViewBuilder views, string lang, CancellationToken ct)
+    {
+        var p = ctx.Profile;
+        var birth = DateOnly.FromDateTime(p.BirthLocal);
+        var all = (await frequencies.LifeEventsAsync(ctx)).Where(e => Themes.Weight(e) > 0).Select(views.Event).DistinctBy(e => e.Key).ToList();
+        var starts = ChaptersByBirth.GetOrAdd(p.BirthUtc, b => Periods.Chapters(ephemeris, b));
+        var seasons = await themes.LifeAsync(p, lang, ct);
+        var told = new List<EventView>();
+        var chapters = new List<object>();
+        for (var i = 0; i < starts.Count; i++)
+        {
+            var (a, b) = (ctx.Midnight(starts[i]), ctx.Midnight(i + 1 < starts.Count ? starts[i + 1] : birth.AddYears(Periods.LifeYears)));
+            // An event belongs to the chapter of its first peak.
+            var list = Heaviest(all.Where(e => e.Peaks.Count > 0 && e.Peaks[0] >= a && e.Peaks[0] < b), PerChapter);
+            told.AddRange(list);
+            chapters.Add(new { fromAge = starts[i].Year - birth.Year, toAge = b.Year - birth.Year, fromYear = a.Year, toYear = b.Year, events = list.Select(e => e.Key) });
+        }
+        var (data, ids) = await person.PortraitAsync(p, views, ct);
+        var extra = new
+        {
+            portrait = data, chapters,
+            crowdedSeasons = seasons.Select(s => new { from = s.Start.ToString("yyyy-MM"), to = s.End.ToString("yyyy-MM"), what = s.Members.Take(5).Select(m => m.Title) }),
+            today = ctx.LocalDate(clock.GetUtcNow()).ToString("yyyy-MM"),
+        };
+        told = told.DistinctBy(e => e.Key).ToList();
+        return new GlanceInputs(ctx, "", ctx.Midnight(birth), ctx.Midnight(birth.AddYears(Periods.LifeYears)), told, told, [], [], extra, ids);
     }
 
     /// <summary>The headlines of the wider levels: told once, up there.</summary>
@@ -129,7 +169,8 @@ public sealed class GlanceService(
         {
             if (PeriodOf(p, kind, date) is not { } period) continue;
             var n = await store.GetAsync(p.Id, kind, period.Subject, Locales.Resolve(lang), null, ct);
-            list.Add(new LevelView(kind, period.Subject, period.From, period.To, n?.Headline, n?.Number, n?.Trigger, n?.CreatedAt));
+            list.Add(new LevelView(kind, period.Subject, period.From, period.To, n?.Headline, n?.Number, n?.Trigger, n?.CreatedAt,
+                jobs.Running(p.Id, kind, period.Subject, Locales.Resolve(lang))));
         }
         return list;
     }
@@ -138,17 +179,18 @@ public sealed class GlanceService(
     {
         var (list, _, _) = await correspondences.SuggestionsAsync(ctx.Profile, lang, false, ct);
         if (list.Count == 0) return null;
+        list = list.Take(3).ToList();
         var told = list.Select(s => s.Event).DistinctBy(e => e.Key).ToList();
         var from = ctx.Midnight(date);
         return new GlanceInputs(ctx, Iso(date), from, from.AddDays(CorrespondenceService.AheadDays), told, told,
-            list.Select(s => (object)new { what = s.Title, when = s.When, proof = s.Evidence, level = s.LevelName, because = s.Event.Title }).ToList(), []);
+            list.Select(s => (object)new { what = s.Title, when = s.When, howOften = s.Share >= 0.75 ? "quasi sempre" : s.Share >= 0.5 ? "spesso" : "a volte", because = s.Event.Title }).ToList(), []);
     }
 
     private async Task<GlanceInputs?> StoryAsync(ProfileContext ctx, string id, string lang, CancellationToken ct)
     {
-        var story = (await themes.ThemesAsync(ctx.Profile, clock.GetUtcNow(), lang, ct)).FirstOrDefault(t => t.Id == id);
+        var story = (await themes.LifeAsync(ctx.Profile, lang, ct)).FirstOrDefault(t => t.Id == id);
         if (story is null) return null;
-        var told = story.Members.DistinctBy(m => m.Key).Take(10).ToList();
+        var told = story.Members.DistinctBy(m => m.Key).ToList();
         return new GlanceInputs(ctx, $"{story.Start:yyyy-MM-dd} → {story.End:yyyy-MM-dd}", story.Start, story.End, told, story.Members, [], []);
     }
 
@@ -181,28 +223,14 @@ public sealed class GlanceService(
         return Nearest(coarse, 15) is { } far ? (far, coarse) : null;
     }
 
-    /// <summary>Every document the scheduler keeps written: only missing ones, and not those that failed a short time ago.</summary>
-    public async Task EnsureCurrentAsync(Profile p, int windowDays, CancellationToken ct)
+    /// <summary>All the scheduler writes by itself, once: who the person is, then today. Everything else is on demand.</summary>
+    public async Task EnsureCurrentAsync(Profile p, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var today = factory.Create(p).LocalDate(now);
-        var wanted = new List<(string Kind, string Subject)>();
-        var days = Enumerable.Range(-1, windowDays).Select(d => ("day", Iso(today.AddDays(d)))).ToList();
-        // The week: from Sunday, the next one.
-        foreach (var kind in Periods.Kinds.Skip(1))
-            if (PeriodOf(p, kind, Iso(kind == "week" && today.DayOfWeek == DayOfWeek.Sunday ? today.AddDays(1) : today)) is { } period) wanted.Add((kind, period.Subject));
-        wanted.AddRange((await themes.ThemesAsync(p, now, p.Language, ct)).Take(ThemeService.AutoCards).Select(t => ("story", t.Id)));
-        days.Add(("suggestions", Iso(today)));
-        // Wider levels first: the narrower ones know what is already told.
-        wanted.Reverse();
-        foreach (var (kind, subject) in wanted.Concat(days))
+        foreach (var (kind, subject) in new[] { ("self", "io"), ("day", Iso(factory.Create(p).LocalDate(now))) })
         {
             if (locks.Paused(NarrationLocks.Key(p.Id, kind, subject, Locales.Resolve(p.Language)), now)) continue;
-            try
-            {
-                if (kind == "suggestions" && await store.GetAsync(p.Id, kind, subject, Locales.Resolve(p.Language), null, ct) is null && await InputsAsync(p, kind, subject, p.Language, ct) is null) continue;
-                await EnsureAsync(p, kind, subject, p.Language, ct);
-            }
+            try { await EnsureAsync(p, kind, subject, p.Language, ct); }
             catch (NarratorException ex) { log.LogInformation("Narrator skipped {Kind} {Subject}: {Reason}", kind, subject, ex.Message); }
         }
     }
@@ -223,7 +251,7 @@ public sealed class NarratorScheduler(IServiceProvider services, ILogger<Narrato
                 var settings = await scope.ServiceProvider.GetRequiredService<LlmClient>().SettingsAsync(stoppingToken);
                 if (settings.Enabled)
                     foreach (var p in await scope.ServiceProvider.GetRequiredService<DenderaDb>().Profiles.ToListAsync(stoppingToken))
-                        await scope.ServiceProvider.GetRequiredService<GlanceService>().EnsureCurrentAsync(p, settings.WindowDays, stoppingToken);
+                        await scope.ServiceProvider.GetRequiredService<GlanceService>().EnsureCurrentAsync(p, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

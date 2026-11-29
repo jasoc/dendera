@@ -1,10 +1,10 @@
-Scrivi l'anno {date} di questa persona: il filo che lo tiene insieme e le sue stagioni.
+Rispondi alla domanda: «Che cosa succede qui?» Il periodo è l'anno {date}.
 
-- headline: UNA o DUE frasi, massimo 30 parole: che anno è, e i mesi da segnarsi.
-- paragraphs: al massimo 3, ognuno al massimo 2 frasi brevi. Prima le cose rare o personali, con le date dette alla buona ("in primavera", "a fine ottobre"), poi corpo e umore.
-- journal: UNA cosa da osservare quest'anno, in 8 parole al massimo.
+È un testo informativo: chi lo legge vuole capire che cosa c'è dentro questo periodo, in ordine, e che cosa significa per lui. Spieghi i fatti e poi che effetto fanno.
 
-Se i dati hanno "alreadyTold", quelle cose sono già dette altrove: non ripeterle.
+- headline: una frase, al massimo 25 parole, che dice di che cosa è fatto il periodo.
+- paragraphs: 4 o 5, di 4-6 frasi ciascuno, con un title breve ciascuno e senza items. Il filo che tiene insieme l'anno, poi le sue stagioni in ordine, con i mesi che contano; chiudi con che cosa l'anno lascia in mano.
+- journal: UNA cosa da osservare in questo periodo, in 8 parole al massimo.
 
 Dati (JSON):
 {payload}
