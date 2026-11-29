@@ -9,7 +9,25 @@
     "schools": "Scuole",
     "journal": "Diario",
     "debug": "Debug",
-    "profile": "Profilo"
+    "profile": "Profilo",
+    "debugTheme": "Tema",
+    "crumbs": "Dove sei",
+    "more": "Altro",
+    "controls": "Controlli",
+    "dalDiario": "Dal diario",
+    "chiCiAzzecca": "Chi ci azzecca",
+    "area": {
+      "cielo": "Cielo",
+      "corpo": "Corpo",
+      "oggi": "Oggi",
+      "eventi": "Eventi",
+      "tempo": "Tempo",
+      "osservatorio": "Osservatorio",
+      "scuole": "Scuole",
+      "diario": "Diario",
+      "profilo": "Profilo",
+      "debug": "Debug"
+    }
   },
   "locale": {
     "it": "Italiano"
@@ -27,15 +45,12 @@
   "coverage": {
     "none": "non disponibile per queste date"
   },
-  "metric": {
-    "energy": "Energia",
-    "mood": "Umore",
-    "sleep": "Sonno",
-    "focus": "Concentrazione",
-    "stress": "Stress",
-    "gut": "Pancia",
-    "head": "Testa",
-    "body": "Corpo"
+  "version": {
+    "stale": "Non aggiornato",
+    "different": "È andata diversamente",
+    "redo": "Rifai",
+    "today": "oggi",
+    "mock": "prova"
   },
   "home": {
     "resize": "Ridimensiona il pannello",
@@ -60,7 +75,6 @@
     "nothing": "Nessun evento in corso in questo istante.",
     "welcome": "Benvenuto a Dendera",
     "instantTime": "Ora",
-    "aiAgain": "Riscrivi",
     "viewBody": "Corpo",
     "viewEvents": "Eventi",
     "viewTime": "Tempo",
@@ -75,35 +89,7 @@
       "yoga": "Yoga",
       "life": "Vita"
     },
-    "upcoming": "In arrivo",
-    "week": "La settimana",
-    "weekAsk": "Scrivi la settimana con l'AI",
-    "sec": {
-      "glance": "Glance",
-      "events": "Eventi",
-      "time": "Tempo",
-      "sel": "Selezione"
-    },
-    "card": {
-      "day": "Oggi",
-      "theme": "Storia lunga"
-    },
-    "collapse": "Riduci",
-    "tier": {
-      "1": "Epoca",
-      "2": "Stagione",
-      "3": "Giorni",
-      "4": "Dettagli"
-    },
-    "moreReadings": "altre {n} letture",
-    "allCards": "Tutte le schede",
-    "flow": {
-      "facts": "Fatti",
-      "readings": "Letture che ne derivano",
-      "signal": "dai segnali"
-    },
-    "only": "Apri solo questo",
-    "selectHint": "Clicca qualcosa nel 3D (una parte del corpo, un pianeta, una stella, un centro) o un evento: qui vedi i suoi segnali, i fatti e le letture che lo toccano."
+    "collapse": "Riduci"
   },
   "timeline": {
     "fold": "Scala dell'effemeride",
@@ -135,6 +121,8 @@
     "forward": "Avanti",
     "fetchYear": "Carica {year}",
     "natal": "natale",
+    "reveal": "Torna a qualcosa di visibile",
+    "goDay": "Vai a questo giorno",
     "guide": "Come si legge",
     "yourSign": "il tuo Sole",
     "guideItem": {
@@ -142,9 +130,9 @@
       "1": "Dove la linea ha un alone colorato e la scritta “retrogrado”, il pianeta sembra tornare indietro e ripassa sugli stessi gradi.",
       "2": "Le righe tratteggiate dorate sono i tuoi pianeti di nascita.",
       "3": "Un cerchio dorato è un pianeta che passa sopra un tuo punto natale: un transito, cioè un evento personale.",
-      "4": "La fascia dorata è il segno del tuo Sole. La linea verticale è l'istante scelto: clicca altrove per spostarlo.",
+      "4": "La fascia dorata è il segno del tuo Sole. La linea dorata è oggi, quella tratteggiata il giorno scelto.",
       "5": "Le linee piatte (Urano, Nettuno, Plutone) sono i pianeti lenti: un loro transito dura mesi e capita di rado.",
-      "6": "Trascina col tasto sinistro per spostarti nel tempo; col destro disegni un periodo e ci zoomi sopra. Doppio clic: vista di partenza. Alt + rotella zooma, Alt + Shift + rotella allarga l'effemeride.",
+      "6": "Trascina col tasto sinistro per spostarti nel tempo; col destro disegni un periodo e ci zoomi sopra. La barra al centro mostra dove sono i pianeti in quel momento; «Vai a questo giorno» lo sceglie. Doppio clic: torna a qualcosa di visibile. Alt + rotella zooma, Alt + Shift + rotella allarga l'effemeride.",
       "7": "In alto le righe disegnate (effemeride, Luna, curve, diario), sotto gli eventi, dalle righe meno affollate alle più piene: queste partono chiuse. Un clic sul nome chiude o apre una riga, +N la mostra tutta. «Ripristina» torna alla vista di partenza."
     },
     "retrograde": "retrogrado",
@@ -193,7 +181,35 @@
     "silent": "Nessun segnale da questa fonte in questo istante.",
     "kinds": "{n, plural, one {1 tipo di segnale} other {# tipi di segnale}}",
     "facts": "I fatti dell'osservatorio",
-    "factsLede": "Le regole che trasformano i segnali in eventi senza nessuna scuola: veri anche a scuole spente."
+    "factsLede": "Le regole che trasformano i segnali in eventi senza nessuna scuola: veri anche a scuole spente.",
+    "section": {
+      "moti": "Moti",
+      "luna": "Luna",
+      "luce": "Luce e stagioni",
+      "campo": "Campo magnetico",
+      "aria": "Aria",
+      "risonanza": "Risonanza",
+      "calendari": "Calendari",
+      "vita": "Vita",
+      "fonti": "Fonti"
+    },
+    "sectionLede": {
+      "moti": "I pianeti: dove sono, quanto corrono, chi torna indietro.",
+      "luna": "Fase, distanza, stazioni della Luna.",
+      "luce": "Quanto dura il giorno e a che punto è.",
+      "campo": "Quello che il Sole soffia sul campo della Terra.",
+      "aria": "Pressione, temperatura, umidità, vento e polveri dove vivi.",
+      "risonanza": "Il battito della cavità tra terra e ionosfera.",
+      "calendari": "I tempi che le tradizioni contano: ore, termini, porte.",
+      "vita": "I cicli della tua età.",
+      "fonti": "Da dove arriva ogni numero."
+    },
+    "now": "Adesso",
+    "lastDays": "Ultimi giorni",
+    "why": "Perché conta",
+    "source": "Fonte",
+    "see3d": "Vedi nel 3D",
+    "unavailable": "Non disponibile per questa data"
   },
   "schools": {
     "kicker": "Enciclopedia",
@@ -213,16 +229,43 @@
   "journal": {
     "kicker": "Il giudice",
     "title": "Diario",
-    "lede": "Dieci secondi al giorno. Ogni lettura è una previsione registrata prima: il diario dice quali scuole ci prendono, su di te.",
-    "date": "Giorno",
-    "notes": "Note",
-    "onset": "Ora d'inizio di un malessere (decumbitura)",
+    "prevMonth": "Mese prima",
+    "nextMonth": "Mese dopo",
+    "placeholder": "Com'è andata oggi?",
+    "saving": "salvo…",
     "saved": "Salvato.",
-    "trackRecord": "Chi ci prende",
-    "trackLede": "{days} giorni di diario, {predictions} previsioni registrate.",
-    "noFindings": "Ancora niente di significativo.",
-    "history": "Giorni scritti",
-    "empty": "Il diario è vuoto: comincia da oggi."
+    "edit": "Modifica",
+    "reread": "Rileggi",
+    "delete": "Elimina",
+    "deleteAsk": "Elimino questo testo e quello che ci è stato letto?",
+    "read": "letto",
+    "reading": "lo sto leggendo…",
+    "unread": "non letto dall'AI",
+    "values": "Quello che hai detto",
+    "reject": "Non è vero",
+    "accept": "Segnalo come mio parametro",
+    "ignore": "Ignora",
+    "implied": "{n, plural, one {# sintomo non nominato: vale come assente.} other {# sintomi non nominati: valgono come assenti.}}",
+    "onset": "Ora d'inizio di un malessere",
+    "consent": "Lascia che l'AI legga i miei testi (solo il testo, la data e il vocabolario vanno al modello)",
+    "facts": "Cosa succedeva",
+    "chip": {
+      "no": "no",
+      "yes": "sì",
+      "some": "un po'",
+      "strong": "forte"
+    },
+    "scale": {
+      "presence": "c'era",
+      "level": "da 0 a 4",
+      "minutes": "minuti",
+      "hours": "ore",
+      "count": "volte"
+    }
+  },
+  "mock": {
+    "text": "{n, plural, one {# dato di prova} other {# dati di prova}}",
+    "delete": "Elimina"
   },
   "figure": {
     "vesalius": "Figura: da Vesalio, Epitome (ed. Fontanus, Amsterdam 1642), Wellcome Collection, CC BY 4.0 (creativecommons.org/licenses/by/4.0), ritagliata e colorata."
@@ -230,7 +273,11 @@
   "profile": {
     "sex": "Sesso biologico (alla nascita)",
     "sexUnset": "Scegli…",
-    "sexes": { "female": "Femminile", "male": "Maschile", "intersex": "Intersessuale (dalla nascita)" },
+    "sexes": {
+      "female": "Femminile",
+      "male": "Maschile",
+      "intersex": "Intersessuale (dalla nascita)"
+    },
     "sexHint": "Sceglie la figura nel 3D e i cicli del Jing. Per intersessuale: figura femminile, nessun ciclo (il Suwen non ne dà uno).",
     "sexMissing": "Serve per continuare: sceglie la figura nel 3D e i cicli della medicina cinese.",
     "kicker": "Chi sei",
@@ -250,7 +297,13 @@
     "notifyTitle": "Avvisi",
     "notifyLede": "Una notifica quando sta per arrivare qualcosa di raro o di personale (funziona mentre l'app è aperta).",
     "notifyOn": "Avvisami",
-    "notifyOff": "Non avvisarmi più"
+    "notifyOff": "Non avvisarmi più",
+    "section": {
+      "dati": "Dati",
+      "narratore": "Narratore AI",
+      "avvisi": "Avvisi",
+      "archivio": "Archivio"
+    }
   },
   "narrator": {
     "title": "Narratore AI",
@@ -311,7 +364,14 @@
       "stars": "Stelle",
       "constellations": "Costellazioni",
       "equator": "Equatore celeste",
-      "hd": "Human Design"
+      "hd": "Human Design",
+      "magnetic": "Campo magnetico",
+      "light": "Luce",
+      "weather": "Tempo",
+      "clock": "Ore"
+    },
+    "legend": {
+      "magnetic": "Kp {kp} · vento solare {v} km/s"
     }
   },
   "retention": {
@@ -325,5 +385,115 @@
     "clearCache": "Svuota le viste calcolate",
     "saved": "Salvato: {n} righe rimosse.",
     "cleared": "Viste svuotate: {n}."
+  },
+  "glance": {
+    "level": {
+      "day": "Giorno",
+      "week": "Settimana",
+      "month": "Mese",
+      "year": "Anno",
+      "chapter": "Capitolo",
+      "self": "Io"
+    },
+    "story": "Storia",
+    "open": "Apri il giorno",
+    "empty": "Non ancora scritto",
+    "previous": "Precedente",
+    "next": "Successivo",
+    "cited": "Di cosa parla"
+  },
+  "events": {
+    "lens": {
+      "chi": "Chi agisce",
+      "dove": "Dove tocca",
+      "quando": "Quando",
+      "scuole": "Chi lo dice"
+    },
+    "valence": {
+      "tension": "tensione",
+      "support": "sostegno",
+      "fluid": "movimento",
+      "mixed": "misto",
+      "neutral": "neutro"
+    },
+    "personal": "Solo miei",
+    "rare": "Rari",
+    "now": "Adesso conta",
+    "balance": "Tensione e sostegno",
+    "here": "Sei qui",
+    "more": "Altri {n}",
+    "gone": "Questo evento non si trova più.",
+    "meaning": "{n, plural, one {{school}: {valence} {where}} other {# scuole: {valence} {where}}}",
+    "where": {
+      "head": "Testa",
+      "breathing": "Respiro",
+      "heart": "Cuore",
+      "digestion": "Digestione",
+      "fluids": "Liquidi",
+      "structure": "Struttura",
+      "legs": "Gambe",
+      "vitality": "Vitalità",
+      "psyche": "Psiche",
+      "life": "Vita"
+    },
+    "on": {
+      "head": "sulla testa",
+      "breathing": "sul respiro",
+      "heart": "sul cuore",
+      "digestion": "sulla digestione",
+      "fluids": "sui liquidi",
+      "structure": "su ossa e muscoli",
+      "legs": "sulle gambe",
+      "vitality": "sulla vitalità",
+      "psyche": "sulla psiche",
+      "life": "sulla vita"
+    },
+    "when": {
+      "culmine": "Al culmine",
+      "inizia": "Inizia",
+      "finisce": "Finisce",
+      "arrivo": "In arrivo",
+      "sottofondo": "Sottofondo"
+    },
+    "actor": {
+      "light": "Luce",
+      "field": "Campo magnetico",
+      "air": "Aria",
+      "calendars": "Calendari",
+      "life": "Tempi della vita"
+    },
+    "accordo": "Tradizioni diverse, d'accordo",
+    "fatti": "Solo fatti, nessuna lettura",
+    "sentence": {
+      "tension": "{n, plural, one {Una cosa, e tira.} other {# cose, e per lo più tirano.}}",
+      "support": "{n, plural, one {Una cosa, e aiuta.} other {# cose, e per lo più aiutano.}}",
+      "even": "{n, plural, one {Una cosa, in bilico.} other {# cose, in equilibrio.}}",
+      "none": "{n, plural, one {Un fatto.} other {# fatti.}}"
+    },
+    "conflict": "Non sono d'accordo: per {a} tira, per {b} aiuta."
+  },
+  "corr": {
+    "numbers": "I numeri",
+    "episodes": "Quando è successo",
+    "came": "È arrivato.",
+    "didNot": "Non è arrivato.",
+    "tooFew": "Servono almeno {min} giorni di diario (ora {n}): prima di allora non direi niente di serio.",
+    "clean": "Senza i giorni con alcol, viaggi, scadenze e simili ({n})",
+    "you": "Cosa ti succede",
+    "nothing": "Ancora niente che si ripeta abbastanza.",
+    "all": "Tutte e {n}",
+    "schools": "Le scuole",
+    "noSchools": "Nessuna scuola ha ancora abbastanza previsioni alla prova.",
+    "lower": "Punteggio prudente",
+    "line": "dentro {in} giorni ({hit} sì), fuori {out} · episodi {ep} ({eph} sì) · media {mi} contro {mo} · effetto {d} · p {p} · q {q}"
+  },
+  "suggest": {
+    "seen": "visto prima di scrivere",
+    "proof": "Le prove",
+    "event": "L'evento",
+    "tooFew": "Il diario ha {n} giorni: ne servono {min} per cominciare a suggerire qualcosa.",
+    "none": "Niente da segnalare nei prossimi giorni: oggi il diario tace.",
+    "write": "Scrivi nel diario",
+    "score": "Finora: {hits} azzeccati su {all}."
   }
 }

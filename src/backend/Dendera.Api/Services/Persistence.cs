@@ -183,8 +183,11 @@ public sealed class RetentionService(IServiceProvider services, TimeProvider clo
         if (r.NarrationsDays > 0)
         {
             var cut = now.AddDays(-r.NarrationsDays);
-            n += (await db.Narrations.ToListAsync(ct)).Count(x => x.CreatedAt < cut) is var c && c > 0
-                ? await DeleteNarrations(db, cut, ct) : 0;
+            // SQLite cannot compare DateTimeOffset in SQL: filter in memory (the table is small). Documents left without texts go too.
+            var old = (await db.NarrationVersions.ToListAsync(ct)).Where(x => x.CreatedAt < cut).ToList();
+            db.NarrationVersions.RemoveRange(old);
+            await db.SaveChangesAsync(ct);
+            n += old.Count + await db.Narrations.Where(x => !db.NarrationVersions.Any(v => v.NarrationId == x.Id)).ExecuteDeleteAsync(ct);
         }
         if (r.ReadingsDays > 0)
         {
@@ -200,15 +203,6 @@ public sealed class RetentionService(IServiceProvider services, TimeProvider clo
         n += views.Count;
         await db.SaveChangesAsync(ct);
         return n;
-    }
-
-    private static async Task<int> DeleteNarrations(DenderaDb db, DateTimeOffset cut, CancellationToken ct)
-    {
-        // SQLite cannot compare DateTimeOffset in SQL: filter in memory (the table is small).
-        var old = (await db.Narrations.ToListAsync(ct)).Where(x => x.CreatedAt < cut).ToList();
-        db.Narrations.RemoveRange(old);
-        await db.SaveChangesAsync(ct);
-        return old.Count;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

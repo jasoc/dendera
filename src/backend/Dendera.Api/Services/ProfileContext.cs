@@ -9,6 +9,21 @@ public sealed record ProfileContext(Profile Profile, NatalChart Natal, IReadOnly
 {
     public TimeSpan CurrentOffset(DateTimeOffset at) => TimeZones.OffsetAt(Profile.CurrentTimeZone, at);
 
+    /// <summary>The person's data that change a text (birth, place, houses, sex), without the schools.</summary>
+    public string Fingerprint => string.Join('|', Profile.BirthUtc.UtcTicks, Profile.BirthLatitude, Profile.BirthLongitude,
+        Math.Round(Profile.CurrentLatitude, 2), Math.Round(Profile.CurrentLongitude, 2), Profile.HouseSystem, Profile.Sex);
+
+    /// <summary>The day the person is living at an instant.</summary>
+    public DateOnly LocalDate(DateTimeOffset at) => DateOnly.FromDateTime(at.ToOffset(CurrentOffset(at)).DateTime);
+
+    /// <summary>Local midnight of a date, in the person's time zone.</summary>
+    public DateTimeOffset Midnight(DateOnly date)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue);
+        var offset = TimeZones.Find(Profile.CurrentTimeZone)?.GetUtcOffset(local) ?? TimeSpan.Zero;
+        return new DateTimeOffset(local, offset);
+    }
+
     /// <summary>Identity of what a frequency scan depends on: the birth, the current place and the rules.</summary>
     public string ScanKey => string.Join('|', Profile.BirthUtc.UtcTicks, Profile.BirthLatitude, Profile.BirthLongitude,
         Math.Round(Profile.CurrentLatitude, 2), Math.Round(Profile.CurrentLongitude, 2), Profile.HouseSystem, Profile.Sex,

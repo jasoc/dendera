@@ -6,5 +6,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Dendera.Core.Tests/Dendera.Core.Tests.csproj" />
+    <Project Path="tests/Dendera.Api.Tests/Dendera.Api.Tests.csproj" />
   </Folder>
 </Solution>

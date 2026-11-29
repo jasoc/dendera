@@ -3,7 +3,7 @@ import { RouterLink } from '@angular/router';
 import { Api } from '../core/api';
 import { Glyph } from '../components/glyph';
 import { TPipe } from '../core/i18n';
-import { RuleView, TrackRecord } from '../core/models';
+import { CorrespondenceReport, RuleView } from '../core/models';
 import { Store } from '../core/store';
 import { VALENCE_COLORS, schoolColor } from '../core/visuals';
 
@@ -38,7 +38,6 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
       } @else {
         @let s = school()!;
         <header [style.--c]="color(s.id)">
-          <a routerLink="/scuole" class="back">← {{ 'schools.all' | t }}</a>
           <p class="kicker">{{ s.lineageName }}</p>
           <h1 class="school-title"><app-glyph [key]="'school:' + s.id" [size]="56" /> <span>{{ s.name }}</span></h1>
           <p class="trad">{{ s.tradition }}</p>
@@ -50,9 +49,9 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
 
         <section>
           <h2>{{ 'schools.rulesTitle' | t }}</h2>
-          @for (r of s.rules; track r.key) {
+          @for (r of rules(); track r.key) {
             <article class="rule">
-              <h3>{{ r.name }}</h3>
+              <h3><a [routerLink]="['/scuole', s.id, r.id]" queryParamsHandling="preserve">{{ r.name }}</a></h3>
               <div class="flow">
                 <span class="in">{{ reads(r) }}</span>
                 <span class="arrow">→</span>
@@ -64,14 +63,12 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
               </div>
               <p class="why">{{ r.why }}</p>
               <p class="meta">{{ 'detail.source' | t }}: {{ r.source }}</p>
-              @for (f of findingsOf(r.key); track f.metric) {
-                <p class="finding" [class.good]="f.better" [class.strong]="f.evidence === 'strong'">{{ f.text }} ({{ f.evidence }}, q {{ f.q.toFixed(2) }})</p>
-              }
+              @for (f of findingsOf(r.key); track f.id) { <p class="finding"><a [routerLink]="['/diario', 'chi-ci-azzecca', f.id]">{{ f.sentence }}</a> {{ f.levelName }}</p> }
             </article>
           }
         </section>
 
-        @if (s.relations.length) {
+        @if (s.relations.length && !rule()) {
           <section>
             <h2>{{ 'schools.relationsTitle' | t }}</h2>
             @for (rel of s.relations; track rel.id) {
@@ -97,11 +94,13 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
     .kicker { margin: 0; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--c, var(--accent)); }
     h1 { margin: 0; font: 500 clamp(32px, 4.5vw, 44px)/1.05 var(--font-title); letter-spacing: .01em; }
     h2 { margin: 0 0 8px; font: 600 10.5px var(--font-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); }
+    h3 a { color: inherit; text-decoration: none; }
+    h3 a:hover { color: var(--accent); }
     h3 { margin: 0; font: 500 20px/1.2 var(--font-title); }
     .lede { margin: 0; color: var(--muted); max-width: 72ch; line-height: 1.55; }
     .trad { margin: 0; font-style: italic; color: var(--muted); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-    .card { display: grid; gap: 6px; align-content: start; text-decoration: none; color: var(--text); background: var(--marble), var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: var(--r-l); padding: 14px; }
+    .card { display: grid; gap: 6px; align-content: start; text-decoration: none; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c); border-radius: var(--r-l); padding: 14px; }
     .card h2 { color: var(--text); font: 600 17px var(--font-ui); text-transform: none; letter-spacing: 0; margin: 0; }
     .card p { margin: 0; font-size: 13.5px; line-height: 1.45; }
     .meta { margin: 0; font: 12px var(--font-mono); color: var(--muted); }
@@ -111,32 +110,32 @@ import { VALENCE_COLORS, schoolColor } from '../core/visuals';
     .toggle { justify-self: start; background: transparent; color: var(--text); border: 1px solid var(--line-strong); border-radius: 999px; padding: 5px 14px; cursor: pointer; font: inherit; }
     .toggle.on { border-color: var(--c); color: var(--c); }
     section { display: grid; gap: 10px; }
-    .rule { background: var(--marble), var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
+    .rule { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; }
     .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: 12px var(--font-mono); }
     .flow span { border-radius: 4px; padding: 2px 7px; }
     .in { color: var(--warn); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); }
-    .mid { color: var(--lapis); border: 1px solid color-mix(in srgb, var(--lapis) 45%, transparent); }
+    .mid { color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); }
     .out { border: 1px solid currentColor; }
     .arrow { color: var(--muted); padding: 0 !important; }
     .why { margin: 0; line-height: 1.55; }
-    .finding { margin: 0; font-size: 12.5px; color: var(--danger); }
-    .finding.good { color: var(--ok); }
-    .finding.strong { font-weight: 700; }
+    .finding { margin: 0; font-size: 13px; color: var(--muted); }
     ul { margin: 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
   `,
 })
 export class Schools {
   readonly id = input<string>();
+  readonly rule = input<string>();
   protected readonly store = inject(Store);
   private readonly api = inject(Api);
   protected readonly school = computed(() => (this.id() ? this.store.schoolById().get(this.id()!) ?? null : null));
-  private readonly record = signal<TrackRecord | null>(null);
+  protected readonly rules = computed(() => { const all = this.school()?.rules ?? []; return this.rule() ? all.filter((r) => r.id === this.rule()) : all; });
+  private readonly record = signal<CorrespondenceReport | null>(null);
 
   constructor() {
     effect(() => {
       const p = this.store.profile();
       untracked(() => {
-        if (p) this.api.trackRecord(p.id).then((r) => this.record.set(r)).catch(() => undefined);
+        if (p) this.api.correspondences(p.id, false).then((r) => this.record.set(r)).catch(() => undefined);
       });
     });
   }
@@ -164,6 +163,6 @@ export class Schools {
     return zones.join(', ');
   }
   protected findingsOf(key: string) {
-    return (this.record()?.findings ?? []).filter((f) => f.ruleKey === key && f.evidence !== 'none');
+    return (this.record()?.items ?? []).filter((f) => f.ruleKey === key);
   }
 }

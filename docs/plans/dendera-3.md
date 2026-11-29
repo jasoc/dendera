@@ -1,452 +1,132 @@
-# Plan — Dendera 3: versioned glances, human UI, new observatory, spoken journal, Isu theme, navigation, timeline, events
-
-Status: **proposed** (2026-11-28), nothing built. Read `CLAUDE.md` first. Answer Paride in Italian, never commit.
-House rules are unchanged: every string through i18n, Core pure, every step ends with `dotnet test` and `npm run build`
-green, legacy code is deleted.
-
-**To build it, open `docs/plans/dendera-3/00-read-first.md`**: one detailed file per step (data, signatures, algorithms, tests,
-acceptance). This file is the what and the why; where they differ, the step file wins.
-
-## 0. What the code does today (checked on the local DB, read-only)
-
-**The glance is already in the DB, but it is rewritten too easily.** This month: **22 model calls for 14 stored texts**,
-so 8 calls rewrote an existing one (manual clicks included: they are not recorded apart). On 2026-11-28 at 21:28
-yesterday's glance and then today's were rewritten 11 seconds apart, in the scheduler's order.
-
-| # | Cause | Where |
-|---|---|---|
-| 1 | Cache key = hash of the whole JSON payload. It contains forecast-driven event ids, starts, ends and peaks, the frequency label, the rule texts and the last 7 journal days. Anything moving by one hour, or a reworded rule, changes the hash. | `Narrator.cs`, `NarrateAsync`, `Payload` |
-| 2 | The scheduler treats "hash changed" as "write again". It runs 30 s after every API start (and `dotnet watch` restarts at every edit) and then hourly, for yesterday, today, tomorrow and the week. | `NarratorScheduler` |
-| 3 | One row per subject, updated in place: the old text is lost. | `Narrations` unique index |
-| 4 | `Stale` exists but is never true: the GET endpoints pass a null hash. | `ApiEndpoints.cs`, glance and week GET |
-| 5 | No lock: the scheduler and a click on the page can write the same text twice. | `NarrateAsync` |
-| 6 | An answer that fails validation is stored as an empty glance and the call is spent. | `Validate` |
-| 7 | **Theme ids move.** The id contains the month of the first peak found in a window that slides one day at a time. Same Uranus story: one id for 22–27 November, another from the 28th. The card disappears and is paid again. Jupiter's had four ids in two weeks. | `Themes.Build` |
-| 8 | The payload is not stored, so which field changed cannot be known afterwards. | `Narration` |
-
-Found on the way, and needed by this plan:
-
-- **Predictions are duplicated.** Event ids end with the hour of the first peak, which depends on the step of the window.
-  Of 19,032 stored readings, 2,274 overlap another one of the same rule and subject.
-- **The track record shuffles single days.** A retrograde lasts months, so its days are not independent: the p-values of
-  long events are far too good.
-- `Visual.sky` (aurora, mist, clock…) is declared for every kind and **read by nobody**. The 3D draws only a Kp line.
-- The timeline canvas asks for `Inter` and `IBM Plex Mono`, which the app does not load: it shows system fonts.
-- The local **journal is empty (0 days)** and the profile was created on 2026-11-28 16:45: the two real days that
-  `dendera-2.md` mentions are gone from this DB.
-
-## 1. Event identity (foundation)  · size M
-
-Everything below compares events computed at different moments, so identity cannot depend on the hour.
-
-- Core `EventMatch`: two events are the same when rule and subject are equal **and** their spans overlap (or are closer
-  than the rule's `mergeGapDays`). Pure, tested.
-- `SnapshotAsync` uses it: an overlapping prediction keeps its first `CreatedAt` and only gets new edges.
-- **Stories**: new table `Stories` (id, profile, body, start, end). A computed theme is matched to a stored story with the
-  same moving body and an overlapping span; otherwise a new id is minted. Cards hang on that id and survive.
-- **True spans and real links** (found in §11): readings get their fact by shared signals, and `/moment` and the daily
-  payload get the real start, end and peaks of slow events. This also corrects the tiers.
-- New project `Dendera.Api.Tests` (SQLite in memory, fake HTTP handler, fake clock): today only Core is tested.
-
-## 2. Versioned narrations  · size M
-
-### Data
-
-```
-Narration         Id · ProfileId · Kind · Subject · Language            (unique on the last four; the "document")
-NarrationVersion  Id (public, UUID v7) · NarrationId · Number · CreatedAt · Model · PromptVersion
-                  Trigger (first | refresh | manual)  · Json (the text)
-                  InputsJson (the events it was told: rule, subjects, title, start, end, peaks, tier)
-                  ContextJson (schools, birth fingerprint)
-```
-
-Versions are never updated.
-Retention deletes old versions but always keeps the latest one.
-
-### When a text is out of date
-
-No hash. `GlanceDiff.Compare(stored inputs, all events of the period now)`, in Core, tells **what** changed:
-
-- **gone**: an event it told is no longer there;
-- **new**: an event enters the top half of the ranking (not the last places, which flip for nothing);
-- **moved**: start, end or peak moved beyond the tolerance of the level (day 6 h, week 1 day, month 2 days, year 1 week,
-  chapter 1 month);
-- **context**: schools, birth data or current place changed.
-
-Frequency, age, rule texts, journal and the "already told above" context never make a text stale. A past period is
-compared too, in other words ("la giornata è andata diversamente"). A new prompt is only mentioned.
-
-### Who writes
-
-- The **scheduler writes only what does not exist yet**. It never replaces a version.
-- A stale text shows "Non aggiornato" with the reason ("la tempesta magnetica è slittata a venerdì; nuovo: aria umida")
-  and a **Rifai** button, which makes a new version. Rifai without a reason works too (`manual`).
-- A selector "v3 · oggi 14:20 ▾" shows every version, read-only, with trigger, model and what changed from the previous one.
-- One lock per (profile, kind, subject, language), checked again inside it. An invalid answer is retried once, then
-  reported; it is never stored. The scheduler backs off after a failure.
-
-### API
-
-`GET /glances/{kind}/{subject}` answers at once from the DB. `GET …/freshness` computes the diff (the UI asks for it after
-painting). `GET …/versions`, `POST …` (writes a version). Day, week, theme and event endpoints all become this one.
-
-Tests: forecast changes 10 times → 1 call; restart → 0 calls; two parallel requests → 1 call; Rifai → 2 versions;
-a story keeps its id for 60 consecutive days.
-
-## 3. Glance levels  · size M
-
-| Level | Period | What it tells | Automatic |
-|---|---|---|---|
-| **Giorno** | calendar day | tiers 3–4, body, air, Moon | days around today (existing window) |
-| **Settimana** | Monday–Sunday | peaks of the week | this one; the next from Sunday |
-| **Mese** | calendar month | lunations, ingresses, tiers 2–3 beginning or peaking | this one; the next from the 28th |
-| **Anno** | calendar year | tiers 1–2, retrogrades, eclipses, profection | this one; the next from December |
-| **Capitolo** | Saturn's quarter, ~7 years | the epochs of that stretch of life | once |
-| **Io** | the whole life | who this person is for each school, the rarest events of the life, what the journal confirmed | once |
-
-**Capitolo** runs from one quarter of transiting Saturn to natal Saturn (0°, 90°, 180°, 270°; first pass of each) to the
-next. It is pure sky, so it needs no school. Choosing it as the chapter is a "convenzione dello strumento" and says so.
-
-Each level gets the headlines of the levels above as "già detto, non ripetere". Generation goes top-down.
-
-Cost: the life scan already computes 90 years of events and keeps only counts. It will also keep tier 1–2 events, so
-Capitolo and Io need no new scan; the year uses the cached year view. Month/year prompts get a longer length limit.
-Calls per month: about 30 days + 4 weeks + 1 month, plus the long levels once.
-
-Also fixed: `GET /week` picks Monday from UTC instead of the person's time zone.
-
-## 4. Glance UI  · size L (after the theme, §8)
-
-`home.ts` (724 lines) is split: `components/glance/` gets `glance-board`, `period-card`, `story-card`, `version-picker`,
-`mini-orbit`.
-
-- **Top: time.** The day is the big card: headline in title type, two short paragraphs, a small drawing. Beside and below,
-  Settimana, Mese, Anno, Capitolo, Io as smaller cards, each with an animated icon of its own measure of time: the Sun's
-  arc, seven beads, the Moon through its phases, the zodiac ring, Saturn's ring filling by quarters, the person's figure.
-  A click opens the card with prev/next period, versions, and the events it cites as chips.
-- **Bottom: stories.** One wide card per story: the drawing on the left, the text on the right, a thin line of the
-  story's span with its peaks and "sei qui".
-- **The drawing is the real movement**, from a new `GET /ephemeris/path?body&from&to` (apparent longitude, latitude,
-  speed; heliocentric x, y):
-  - transit or station: the planet's **apparent loop** in the sky, its icon travelling along it, the natal point as a gold
-    gem, a spark at each pass;
-  - retrograde: the **orbit** seen from above, Earth overtaking the planet, the line of sight sweeping back;
-  - aspect between planets: both, with the angle closing; eclipse: Sun, Moon and shadow; lunation: the Moon's phase;
-  - a crowd: the small planets in a row with their state.
-- The scene is declared per rule in `visuals.ts`; `FrontendContractTests` fails on a theme rule without a scene.
-- Same icons as the timeline (`sky-icons.ts`). SVG, animated only while visible, still with reduced motion.
-
-## 5. Journal in plain language  · size L
-
-### Entry
-
-A text box (several entries a day, time optional), dictation by the phone's keyboard. The text is **always saved first**;
-the reading by the LLM follows and may fail without losing anything. Without a narrator the parameters can be tapped by
-hand. The first use asks consent: the entry is sent to the configured endpoint. The 1–5 dots disappear.
-
-### Parameters
-
-A **fixed vocabulary** (`journal/parameters.json` + `it` texts, about 80), because free words cannot be counted: sleep
-(duration, latency, awakenings, dreams), energy, mood (joy, sadness, anger, anxiety, calm), mind (focus, confusion,
-drive), pains by place, digestion, skin, breath, heart, cycle, desire, relations, work; and **confounders** (alcohol,
-coffee, training, travel, illness, medicines). Each has a scale (present/absent, 0–4, minutes, count), a body node, a
-direction. What fits nothing goes to "altro" and can be accepted as a personal parameter.
-
-```
-JournalText         day · time? · text
-JournalObservation  day · textId · code · value · onset? · quote (verbatim) · confidence
-                    source (llm | user | implied) · status (proposed | edited | rejected) · extractor version
-```
-
-Rules of the extraction (`prompts/it/journal.md`):
-
-- **Blind**: the model sees the text and the vocabulary only, never events, readings or suggestions. Otherwise it would
-  find what the schools predict and the test would be worthless.
-- Unknown code, value off scale or quote not found in the text → dropped. A user's correction wins for ever.
-- Re-read only when the text changes, or on demand.
-- **Silence is not absence.** Two ways to know a "no": chips for what this person reports often ("mal di testa? no · un
-  po' · forte"), at most six; and acute symptoms marked `absentWhenSilent`, stored as `implied` and shown as such.
-
-### Pages
-
-- **/diario**: today's page on the left, the calendar on the right (month grid, each day with its colour and up to three
-  parameter icons). A day opens its page: text with the quotes underlined, parameters (editable), the day's facts.
-- **/diario/chi-ci-azzecca**: the record. Which facts and which schools match this person, in sentences first
-  ("mal di testa in 7 giorni su 9 con Saturno fermo, 12 su 80 altrimenti"), drawing second, numbers on demand.
-
-## 6. Correspondences and "Dal diario"  · size L
-
-### The test, rewritten
-
-`TrackRecord` → `Correspondences`. Two separate families, each with its own false-discovery correction:
-
-1. **Predictions**: rule → parameter, only where the rule's nodes and valence say so (a throat reading is not tested on
-   digestion). This is the schools' score.
-2. **Explorations**: fact → parameter, no school ("headache when Saturn is retrograde"). Grouped by rule + subject and by
-   rule; same day and the two days after, corrected together.
-
-Significance by **shifting the calendar** (circular shifts of the event days), not by shuffling days, so long events do
-not cheat. Days with a confounder are shown and can be left out.
-
-| Level | Needs | Wording |
-|---|---|---|
-| Indizio | 2 episodes, clear difference | "due volte su due, presto per dirlo" |
-| Corrispondenza | ≥ 3 episodes, q < 0.2 | "torna spesso" |
-| Solida | ≥ 5 episodes, q < 0.05, confirmed on days after its discovery | "a te succede" |
-
-Episodes count, not days. Paride's example is honest but slow: Saturn is retrograde once a year, so it needs about two
-years for an Indizio and three for a Corrispondenza. Moon, pressure and Kp give answers in weeks. With fewer than 10
-written days nothing is shown except how many are missing.
-
-### The tab
-
-New tab **Dal diario** in Oggi. A deterministic service crosses the correspondences with the events active now or coming
-in 14 days:
-
-> **Possibile mal di testa** · da giovedì · *Saturno diventa retrogrado* · dal tuo diario: 7 giorni su 9 (Corrispondenza)
-
-A click opens the event, lights the body node and the ribbon in the 3D, and links to the correspondence. The glance kind
-`suggestions` writes it in words; its inputs are the suggestions, so versions and staleness work as everywhere.
-
-Each suggestion is stored **before** the day (`JournalPrediction`) and later scored hit or miss, also in the record. Days
-on which it had been read before writing are marked: expecting a headache helps having one.
-
-## 7. New observatory and 3D  · size L
-
-Each signal kind declares its **section** and **instrument** in `visuals.ts` (the test covers both; today every kind is
-the same bar).
-
-| Section | Instruments |
-|---|---|
-| **Moti** | small orrery; speed of each planet around zero (retrograde below, stations as knots); aspects of the day |
-| **Luna** | big disc with the true phase, distance as size, mansions ring, next lunations and eclipses |
-| **Luce e stagioni** | globe with day, night and twilight (`earth-land.ts`), the Sun's arc at the person's place, year of daylight, axis tilt, UV |
-| **Sole e campo magnetico** | the wind from the Sun pressing the magnetosphere, Bz as a needle, Kp as 24 h segments, flares on the disc |
-| **Aria** | barograph, thermo-hygrometer, wind rose, humidity, air and pollen as particles |
-| **Risonanza** | Schumann as a live string, marked *derivata* |
-| **Calendari e ore** | organ clock, planetary hours, 24 solar terms wheel, ganzhi, Human Design mandala |
-| **Stagioni di vita** | profection, dasha, septennial, jing as concentric rings with age |
-| **Strumenti e fonti** | sources, licences, coverage, the facts and their why (today's page, at the end) |
-
-Every instrument has the value in words, a "perché conta" line, its last days, and **Vedi nel 3D**. All follow the global
-instant.
-
-**3D.** `body-sky.ts` (1303 lines) is first split, with no visible change, into layers with one interface
-(`build(moment)`, `frame(dt)`, `picks()`, `dispose()`), then gains:
-
-- `magnetic`: in the solar view, particles from the Sun at the measured speed and a magnetosphere squeezed by them, red in
-  a storm; in the sky view, aurora curtains by Kp. At 37° N nobody sees an aurora: the legend says it is a sign, not a view;
-- `light`: the Sun's arc, twilight colours, the terminator and the axis tilt on the Earth;
-- `weather`: mist for humidity, streaks for wind, a slow pressure breath; a flare flashes on the Sun;
-- `clock`: the organ and planetary hour around the person.
-
-`Visual.sky` becomes real: the contract test checks that each declared primitive is drawn. Overlays stay switchable; the
-new ones are on only when something is happening (Kp ≥ 4, a flare, a front).
-
-## 8. Theme and font lab  · size M
-
-**Palette "Isu, notte e terracotta"** (contrast computed on `--surface-solid`, AA needs 4.5):
-
-| Token | Value | Contrast | Use |
-|---|---|---|---|
-| `--bg` / `--surface-solid` / `--surface-raised` | `#070b14` / `#101a2e` / `#18253f` | | night, stone, raised stone |
-| `--text` | `#f3efe6` | 15.1 | warm white, titles |
-| `--muted` / `--faint` | `#a7b0c2` / `#7c879c` | 8.0 / 4.8 | `--faint` not on raised surfaces (4.2) |
-| `--accent` azure | `#8fb3ee` | 8.1 | links, focus, interactive |
-| `--terracotta` | `#d4754f` (dark ink `#1a0d07`: 5.8) | 5.3 | primary buttons, selected, "sei qui" |
-| `--gold` | `#dcb96e` | 9.3 | ornament lines, rarity, natal points |
-| `--danger`, valence *tension* | `#f0616d` | 5.5 | **moves from terracotta to crimson**: otherwise every primary button reads as tension |
-
-Details: hairline gold corners and etched lines on titles and section heads, taken from Dendera's own ceiling (rings, 36
-decan ticks), white inlays on selected things. Our own drawing: the mood of Isu architecture, none of the game's marks.
-Surfaces stay flat and quiet; light belongs to the 3D.
-
-Work: tokens in `styles.scss`, M3 overrides, legacy tokens deleted, the ~60 colours of `body-sky` and `timeline` read from
-tokens through one `core/theme.ts` (icon materials keep their own), and canvas fonts read from the tokens.
-Update `CLAUDE.md`.
-
-**Font lab: `/debug/tema`**, development only, like `/debug/icone`.
-
-- Two slots, **Titoli** and **Paragrafi**. A field takes any Google Fonts name or link; the page loads it at run time,
-  says if it does not exist and which weights it has, and **checks the glyphs we need** (àèéìòù, digits, °, ′).
-- Sliders per slot: size, weight, spacing, line height, case, variable axes (width, optical size), OpenType features.
-- CSS treatments for titles: plain, engraved, gold inlay (gradient clipped to text), thin outline, wide small caps.
-- Live sample of the real thing: glance card, story, kicker, timeline labels, long paragraph, numbers, phone width; up to
-  four combinations side by side; "prova in tutta l'app" for this browser session; **Esporta** gives the SCSS.
-- Started with a shortlist. Titles: Marcellus, Cinzel, Forum, Philosopher, Aboreto, Julius Sans One, Tenor Sans, Michroma,
-  Syncopate, Federo. Paragraphs: Alegreya Sans, Commissioner, Figtree, Sora, Outfit, Mulish, Spectral, Source Sans 3.
-- The current fonts stay until Paride chooses.
-
-Recommendation: a **real font plus a light CSS treatment**, not a manipulated system font. Try first Marcellus (engraved,
-inscriptional) with Commissioner.
-
-## 9. Navigation, deep links, mobile  · size L
-
-Today Oggi on a phone stacks up to six bars: the date pill, the panel's tabs, the section head, the timeline toolbar (which
-wraps), the view switch and the app's navigation. Every state (tab, selection, open card, full screen) is a component
-signal, so Back leaves the page.
-
-### One shell, real routes
-
-A `HomeShell` route owns the 3D and stays alive; what is in the panel is its child route. `KeepHome` keeps the shell.
-
-| Route | Shows |
-|---|---|
-| `/cielo`, `/cielo/:body`, `/corpo/:node` | the 3D; a planet or a node selected |
-| `/oggi`, `/oggi/giorno/2026-11-28`, `…/settimana/2026-W48`, `…/mese/2026-11`, `…/anno/2026`, `…/capitolo/:n`, `…/io` | glances; `?v=3` a version |
-| `/oggi/storia/:id` | a story |
-| `/oggi/dal-diario`, `/oggi/dal-diario/:id` | suggestions |
-| `/eventi?vista=…`, `/eventi/:key` | events, an event |
-| `/tempo?da=…&a=…` | timeline |
-| `/diario`, `/diario/:date`, `/diario/chi-ci-azzecca`, `…/:id` | journal, record |
-| `/osservatorio/:section/:instrument` | observatory |
-| `/scuole/:id/:rule`, `/profilo/:section` | encyclopedia, profile |
-
-- `?t=` carries the chosen instant everywhere; without it, now. No profile id and no natal data in a URL: an event's
-  `:key` is an opaque hash of its §1 identity plus its date, resolved by `GET /events/{key}`, so a link opens on any day.
-- **Push** for going somewhere, **replace** for adjusting (filters, zoom, pan, playback). Back closes a sheet first.
-- Scroll position is kept per URL. Old addresses (`/`) redirect.
-- **The "Selezione" tab goes away**: a detail is one level deeper in the place it was opened from, and Back returns there.
-  On desktop the panel does the same.
-- **Breadcrumb**, always visible, phone and desktop: `Eventi › Saturno › Saturno opposto alla Luna`. Every step is a link;
-  on a phone the middle collapses to `…`.
-
-### Phone: two bars, no more
-
-- **Top, 40 px**: breadcrumb on the left, date chip on the right. The chip opens a sheet with the picker, the time, ±1 day,
-  playback and missing sources.
-- **Bottom, one bar, five places**: **Cielo** (the 3D) · **Oggi** · **Eventi** · **Tempo** · **Altro**. Altro opens a sheet
-  with Diario, Dal diario, Osservatorio, Scuole, Profilo. Tapping the current place goes back to its root. On a page
-  reached from Altro, the fifth slot shows that page's icon and name.
-- Diario is daily, so Oggi also has "Scrivi la pagina di oggi".
-- Controls of a page (timeline zoom, event filters, 3D overlays, schools) live in one floating button that opens a sheet.
-- Panels are **edge to edge**: no outer margin, border, radius or gap; text keeps 16 px. Same for desktop full screen.
-- Targets ≥ 44 px, safe areas, the 16 px at the screen edges left to the system's back gesture (not to the 3D).
-
-Desktop keeps the topbar, with the same routes; the panel's tabs are links: Oggi, Dal diario, Eventi, Tempo.
-
-Tests: every route opens directly; Back and Forward through a fixed path return to the same screens; a contract test lists
-the routes and their breadcrumb keys.
-
-## 10. Timeline  · size M
-
-### The bug that drags the view
-
-- `home.ts` passes `[at]="store.instant()"`, which is a **new `Date` at every change detection**. The timeline's effect runs
-  each time and, when now is out of view, moves the view back to it. Panning into another year starts loading it, which
-  re-renders Oggi, which snaps the view back.
-- **Phone only**: there is no `pointercancel` handler. When the browser takes a vertical scroll, the finger stays in the
-  `pinch` map; the next touch counts as a two-finger pinch and the view leaps.
-- The zoom buttons recentre on the instant instead of keeping the place.
-- Rows come and go while panning, so the canvas changes height and the page jumps vertically.
-
-### Rule: the view moves only when asked
-
-Pan, zoom, *Oggi*, "Torna a qualcosa di visibile", and opening a link. Nothing else, not even choosing another date. The
-height of the rows is frozen during a gesture and the row under the finger is kept in place. Zoom keeps the centre
-(pointer or fingers when there are some).
-
-**"Torna a qualcosa di visibile"**: in the controls, and floating when the view is empty or the instant is out of it (with
-an arrow towards it). It keeps the zoom and goes to the nearest of: selected event, chosen instant, loaded data. If all
-open rows are off screen it also scrolls to the nearest one.
-
-**Double click or double tap does the same**, anywhere, events included; the two old behaviours (open and leave full
-screen; back to ±) are deleted. The single click on an event waits 220 ms, otherwise it would open the event first.
-
-### The centre bar
-
-Besides *Oggi* (gold, at its date) there is a bar **fixed at the centre of the plot**, azure. On it stands a full set of
-planets, at the positions of the instant under the bar, interpolated between samples: scrolling, they ride their own lines
-in real time.
-
-- Label on top: date (and time when zoomed in), with "Vai a questo giorno", which sets the global instant. The bar does not
-  change it by itself: each change asks the server for a moment.
-- Near conjunctions spread sideways with a thin lead; a retrograde planet has its halo and ℞; a spark when a planet crosses
-  a natal line.
-- The fixed copies (about one every 300 px) fade near the bar. The Moon shows its phase; every curve shows its value there,
-  and the events under the bar are brighter.
-- Bar and planets are drawn on their own small canvas. Canvas fonts and colours come from the tokens (§8).
-
-## 11. Events screen  · size L
-
-### Why it does not work today (checked on the live API, 2026-11-28)
-
-260 events at one instant: 53 facts and 207 readings.
-
-- **Facts and readings are never joined.** The page joins them by `factIds`, which is empty on **all 207** readings. So
-  every fact stands alone and the readings follow as one long list. By shared signal, 112 of 207 do have their fact;
-  the other 95 read a signal directly.
-- **Durations are cut.** `/moment` computes ±36 h, so 197 of 260 events have neither start nor end, and none appears longer
-  than six months. The tier uses the duration, so "Epoca / Stagione / Giorni" is partly wrong. The daily glance is fed the
-  same cut spans.
-- 37 of the 65 touched nodes get both tension and support, and the screen does not say so.
-
-First fix the data (part of step 1): `SignalKeys` join, and true spans from a second, coarse pass on the slow sources.
-
-### One tree, four lenses
-
-The same rows and the same data, grouped by a switch (in the URL):
-
-| Lens | Groups | Answers |
-|---|---|---|
-| **Chi agisce** (default) | Saturno, Giove, Luna, Sole… Aria, Luce, Campo magnetico, Calendari, Stagioni di vita | who is at work? |
-| **Dove tocca** | the body hierarchy: system → organ → part, then psyche, domains | what do I feel it in? |
-| **Quando** | al culmine oggi · sta iniziando · sta finendo · sottofondo · in arrivo | what is changing? |
-| **Chi lo dice** | schools, with the lineage; then "d'accordo fra loro" | who says it, who agrees? |
-
-Importance (tier) is the **order** inside every lens, not a grouping.
-
-- **Top: "Adesso conta"**, three to five events: peak within a day, rare, personal. Enough for most days.
-- **A group** is a band with its icon (the planet itself), the sentence "Saturno: 37 cose, pesa su ossa e stomaco", a
-  **tension ↔ support balance**, and its strength over the next 7 days with "adesso".
-- **Inside**: the fact with its true span drawn as a thin line (peaks, "sei qui"), and below it what the schools make of it,
-  **merged by meaning**: "3 scuole: tensione sulla gola", opening into the three. Readings without a fact hang on their
-  signal, shown as a value ("umidità 86 %").
-- Only the first groups are open; a "mostra tutto" tells how many are hidden. Filters: valence, school, personal only, rare.
-- **Dove tocca** shows conflicts in words: "Gola: Marte la irrita, Giove la calma".
-
-### Full screen: the two lenses together
-
-A **matrix**: who acts (rows, about 15) by where it touches (columns, body systems, about 10). A cell's size is the weight,
-its colour the prevailing valence, split when they disagree. A click on a cell, a row or a column filters the tree beside
-it and lights the same planet, nodes and ribbons in the 3D. Not a Sankey: that was retired with Adesso.
-
-On a phone: the tree only. A group opens as its own page (`/eventi?vista=chi&gruppo=saturno`), so there is never more than
-one level of indentation.
-
-## 12. Mock data (asked by Paride)
-
-The local DB is a test DB. A development-only endpoint fills about 500 days of journal with planted effects, plus versions of every glance
-level and past suggestions, so every screen that waits for data can be judged. No model call, everything marked `mock`,
-removable in one click, real pages never touched. Details: `dendera-3/03-journal.md` E, `06` D, `09` D.
-
-## Order
-
-| Step | What | Why here |
-|---|---|---|
-| 1 | §1 identity, links and spans + §2 versions | stops the wasted calls; events, stories, deep links stand on it |
-| 2 | §10 timeline | the bugs are small and hurt every day |
-| 3 | §5 journal: storage, extraction, a plain /diario | **days start accumulating now**; §6 needs them |
-| 4 | §8 theme + font lab | before the new UIs, so they are built once |
-| 5 | §9 shell, routes, breadcrumb, phone bars | every next screen is born with its address and its phone layout |
-| 6 | §3 levels + §4 glance UI | |
-| 7 | §11 events | |
-| 8 | §7 layers split, then observatory and 3D | independent, can go in parallel with 6 and 7 |
-| 9 | §6 correspondences, record page, Dal diario; §5 calendar page finished | by then there is something to count |
-
-Steps 2–9 each end with a screenshot check by Paride, **phone and desktop**.
-
-**Database**: rebuilt from zero by Paride, migrations flattened into one `Initial` (steps 1 and 3). No data migration.
-
-## Defaults taken (change them before the step)
-
-1. A stale text is never rewritten alone: only proposed.
-2. The level above the year is **Capitolo** (Saturn's quarters); the personal one is **Io**.
-3. Month and year are calendar ones (not from birthday to birthday).
-4. The 1–5 dots disappear from the journal; chips stay as a quick way.
-5. Crimson replaces terracotta as the colour of tension.
-6. The "Selezione" tab disappears: details are one level deeper, with breadcrumb and Back.
-7. Phone bar: Cielo, Oggi, Eventi, Tempo, Altro.
-8. The timeline never moves by itself, not even when another date is chosen.
-9. The centre bar does not change the global instant: a button does.
-10. Events open on **Chi agisce**.
+# Dendera: list of changes
+
+Ordinary edits to an existing app. Work alone, in this chat, one item at a time, top to bottom. **No subagents, no parallel work, no plan mode.**
+Tick `[x]` as you go; a new chat starts from the first unticked box. Do not read the code upfront: use
+`graphify query "..."` for what the item touches, then open only those lines.
+
+- House rules are in `CLAUDE.md` (i18n, pure Core, zoneless signals, tokens). Never commit, push, checkout, stash, reset.
+- Change only what the item needs; delete what you replace. If the code disagrees with this list, take the simplest fix that gives the result.
+- After each item: `dotnet test` (`src/backend`, dotnet in `~/.dotnet`), `npx ng build` (`src/frontend`, Node 24.22.3 via nvm). Red = fix it before going on.
+  After each numbered section: look at it in the browser at 390×844 and desktop, or say it was not checked.
+- Never call the real model: tests use a fake HTTP handler, the UI uses the mock data of 3.8. Never print the narrator key.
+- Schema: one migration `Initial`, regenerated only in 1.7 and 3.2 (delete `Data/Migrations/*.cs`, `dotnet ef migrations add Initial
+  --project Dendera.Api --output-dir Data/Migrations`). No data migration. Then, API stopped: move `dendera.db*` to `~/dendera-backups/` (never
+  delete), start once, copy back only `Profiles` and the `Settings` rows `narrator.*` and `retention`. Do not touch the `keys` folder.
+- Answer Paride in Italian, short.
+
+## 1. Glance: stop rewriting, keep versions
+
+Today the cache key is a hash of the whole payload (forecast, journal, texts), so the hourly scheduler keeps rewriting in place.
+
+- [x] 1.1 `Program.cs`: register `NarratorScheduler` only if `Dendera:NarratorAuto` (default true); false in `appsettings.Development.json`.
+- [x] 1.2 Core `EventMatch`: `Same(a, b, gap)` = same `RuleKey` and `SubjectKey`, spans overlapping or closer than gap. `Pair` one-to-one (largest overlap,
+  then nearest start). `Key` = FNV-1a 64 hex of `ruleKey|subjectKey` + `-` + first peak (else start) `yyyyMMdd`. Add `SubjectKey`, `Key` to `EventView` and `DEvent`.
+- [x] 1.3 True spans: `/moment` (±36 h) and the day payload cut long events, so durations and tiers are wrong. New `SpanService`: coarse pass, step 12 h, month −400 d…+431 d,
+  the sources of `FrequencyService.ScanSources`, spans ≥ 2 days, kept in `ViewCache` 30 days. In `TimelineService.ComputeAsync`, when step ≤ 3 h, an event open at an edge takes
+  start, end, outer peaks and open flags from its coarse span; rebuild its id and remap `FactIds`.
+- [x] 1.4 Link facts and readings: `FactIds` is empty on all readings. At the end of `ComputeAsync` fill it with the facts sharing a `SignalKeys` entry and overlapping (max 3, largest overlap).
+- [x] 1.5 `SnapshotAsync`: store a reading only if step ≤ 3 h or duration ≥ 4 steps; if `Same` (gap = step) as a stored one, widen that row and keep `CreatedAt`. Add `ReadingSnapshot.SubjectKey`.
+- [x] 1.6 Story ids change with the window. New table `Story` (Id, ProfileId, Bodies, MembersJson, Start, End, UpdatedAt). A theme takes the id of the stored story sharing a body and at least
+  half of the members of the smaller set (`Same`, gap 10 d); else a new id.
+- [x] 1.7 `Narration` = document (ProfileId, Kind, Subject, Language). `NarrationVersion`: Id, NarrationId, Number, Trigger (first/refresh/manual/mock), Model, PromptVersion, Json, InputsJson
+  (events told: rule, subject, title, start, end, peaks, tier), ContextJson (schools, profile fingerprint), CreatedAt. Append only. Kinds: day, week, month, year, chapter, self, story, event,
+  suggestions. Prompts: `glance.md`→`day.md`, `theme.md`→`story.md`. Regenerate `Initial`.
+- [x] 1.8 `EnsureAsync` (writes only when no version exists; all the scheduler uses) and `WriteAsync` (always a new version). Lock per profile+kind+subject+language, check again inside.
+  Invalid answer: one retry, then error, nothing stored. Scheduler skips a failed key for 6 h.
+- [x] 1.9 Core `GlanceDiff` instead of the hash: told events vs all events of the period → `gone`, `new` (in the first half of today's ranking), `moved` (edge or peak inside the period), plus schools/profile
+  changed. Max 5. Move tolerance / match gap: day 6 h/36 h, week 24 h/72 h, month 48 h/5 d, year, story, event 7 d/15 d, chapter, self 30 d/60 d. Frequency, age, rule texts and journal
+  never count. Wait for both life and climate tables first.
+- [x] 1.10 API replacing glance, week, theme-POST, event narration: `GET /profiles/{id}/glances/{kind}/{subject}?v=` (DB only: version and list), `GET …/freshness` (fresh/stale/none, past,
+  reasons in words), `POST …`. Dates in the person's time zone. Events by `Key`.
+- [x] 1.11 `version-picker` on the cards: "v3 · oggi 14:20", "Non aggiornato" with the reasons ("È andata diversamente" if past), **Rifai**. Never rewritten automatically.
+- [x] 1.12 `Dendera.Api.Tests` (in-memory SQLite, fake HTTP, fake clock): scheduler ×10 with moving forecast = 1 call; two parallel = 1 call; POST twice = 2 versions; invalid twice = none;
+  peak +2 h fresh, +9 h stale; story id stable over 60 days.
+
+## 2. Timeline (`components/timeline.ts`)
+
+- [x] 2.1 Jumps: `[at]="store.instant()"` is a new Date each time and an effect snaps the view to it. Pass `store.at()` (null = now), delete the effect. The view moves only for pan, zoom, Oggi, "Torna", links.
+- [x] 2.2 Handle `pointercancel`: clear pinch, drag, brush, press. After a pinch, the remaining finger starts a new drag. Pinch keeps the time under the midpoint.
+- [x] 2.3 Zoom buttons keep the centre. During a gesture row heights are frozen; on settling the row under the pointer stays where it was.
+- [x] 2.4 `reveal()`: button "Torna a qualcosa di visibile", and a floating pill when no data or the instant is out of view. Keeps zoom, goes to the selected event, else the instant, else the nearest
+  loaded data. Double click anywhere = `reveal()`; remove the old double click and `focusEvent`. Single click on an event waits 220 ms.
+- [x] 2.5 Centre bar on an overlay canvas: fixed at the centre of the plot, with all planets (and Moon) at the longitudes interpolated at that time, on their lines, following the scroll. Close ones
+  spread sideways in planet order with a lead; ℞ and halo if retrograde; spark on natal crossings; curve values; date label; button "Vai a questo giorno". Fixed copies fade near it. It does not set the instant.
+- [x] 2.6 Canvas fonts: Inter and IBM Plex Mono are not loaded; use the app's. Update the guide texts.
+
+## 3. Journal
+
+- [x] 3.1 Vocabulary `src/backend/journal/parameters.json` + `locales/it/journal.json`, validated. Fields: code, group, scale (presence, level 0–4, minutes, hours, count), body node, worse (+, −, 0), absentWhenSilent, confounder.
+  sleep: sleep-quality, sleep-hours, sleep-latency, awakenings, insomnia, dreams-vivid, nightmares · energy: energy, fatigue, restlessness, heaviness · mood: mood, joy, sadness, anger, irritability,
+  anxiety, worry, calm, crying, euphoria, stress · mind: focus, confusion, memory, motivation, creativity, rumination, intuition · pain: headache, migraine, eye-strain, ear-ringing, neck-pain,
+  shoulder-pain, back-pain, joint-pain, knee-pain, muscle-pain, cramps, tooth-pain, foot-pain · gut: digestion, nausea, acidity, bloating, diarrhea, constipation, appetite · breath: congestion, sore-throat,
+  cough, allergy · heart: palpitations, dizziness · skin: skin-irritation · fluids: swelling, thirst, feeling-cold, feeling-hot · body: body-comfort, head-comfort · cycle (female, intersex): menstruation,
+  menstrual-pain · desire: libido · social: sociability, conflict, loneliness · work: productivity · event: illness, accident · confounder: alcohol, coffee, heavy-meal, training, travel, late-night, medicine, deadline.
+  Symptoms are absentWhenSilent; general levels are not.
+- [x] 3.2 Tables: `JournalDay` (Date, IllnessOnset), `JournalText` (Date, At?, Text, Source user/mock, ExtractedAt?, ExtractError?), `JournalObservation` (Date, TextId?, Code, Value, Onset?, Quote?, Confidence,
+  Source llm/user/chip/implied/mock, Status proposed/edited/rejected, ExtractorVersion), `JournalCustom` (Code, Name, Scale), `JournalPrediction` (CorrespondenceId, EventKey, Code, From, To,
+  Level, CreatedAt, FirstShownAt?, Outcome?, Mock). Regenerate `Initial`. Until section 6, `TrackRecord` reads 8 codes (value + 1).
+- [x] 3.3 `JournalReader`: text saved at once, read in background with the narrator's endpoint, after consent (`journal.llm`). Extract the HTTP call to `LlmClient`. The model sees only text, date and vocabulary, never events.
+- [x] 3.4 Prompt `journal.md`: only what the person says of themselves that day; code, value, exact quote, onset, confidence; negation = 0; no causes; JSON `{observations, other}`.
+  Drop unknown codes, bad values, quotes not in the text, confidence < 0.4. Texts ≥ 12 words: missing absentWhenSilent codes = 0, `implied`. User edits and rejections survive re-reading.
+- [x] 3.5 API: days list (date, tone, 3 codes), day page, texts CRUD, observation edit/reject, re-read, onset, consent, vocabulary.
+- [x] 3.6 `/diario`: day page (autosave box, underlined quotes, editable parameters, six chips "mal di testa? no · un po' · forte" for the most reported, facts of the day) and month calendar (colour by tone, group icons).
+- [x] 3.7 Accept an "altro" as a personal parameter. Timeline journal row coloured by tone.
+- [x] 3.8 Dev only: `POST/DELETE /api/dev/mock?profile=&days=500&what=journal,narrations,suggestions`. No LLM, seeded, all marked mock, idempotent, never on a day with user text. Italian template sentences, 85 % of days, 10 %
+  confounders. Planted (in/out): pressure-swing→headache .75/.10, full-moon ±1 d→insomnia .65/.12, geomagnetic-storm→anxiety .55/.15, humid-air→heaviness .6/.2, retrograde saturn→headache .45/.18, retrograde
+  mercury→confusion .5/.2, mars transits→anger .5/.15, noise: knee-pain 5 %. Backdated snapshots (`RuleVersion` ending `+mock`). Banner with "Elimina". Run it and leave it.
+
+## 4. Theme and font lab
+
+- [x] 4.1 Tokens: bg `#070b14`, bg-2 `#0b1322`, surface `rgba(16,26,46,.88)`, surface-solid `#101a2e`, surface-raised `#18253f`, line `rgba(236,222,190,.10)`, line-strong `.20`, text `#f3efe6`, muted `#a7b0c2`,
+  faint `#7c879c`, accent azure `#8fb3ee`, primary terracotta `#d4754f` (ink `#1a0d07`), gold `#dcb96e`, white for titles and numbers, crimson `#f0616d` = danger and valence tension. Remove `--isu*`, `--marble`, `--panel*`,
+  `--hud-glass*`, `--violet`, `--carnelian`. M3 azure with overrides. Azure = interactive, terracotta = primary/selected, gold = ornament and rarity.
+- [x] 4.2 `core/theme.ts` reads tokens for canvas and 3D; replace literals in `timeline.ts` and `body-sky.ts` (not icon materials).
+- [x] 4.3 Ornament: `.d-etched` (gold hairline, 36 ticks), `.d-corners` (gold corner lines). Isu mood, our own drawing. No blur or glow.
+- [x] 4.4 `/debug/tema` (dev): two slots, titles and paragraphs; any Google Font by name or link, loaded at run time, with available weights and missing glyphs (àèéìòù°′); sliders for size, weight, spacing, line, case,
+  axes; title effects (inciso, oro, contorno, maiuscoletto); real sample at phone and full width, up to 4 side by side; "prova in tutta l'app"; export SCSS. Keep current fonts.
+
+## 5. Navigation and phone
+
+- [x] 5.1 One kept route (custom `UrlMatcher`, no nested outlet) for `/cielo[/body]`, `/corpo/:node`, `/oggi[/giorno|settimana|mese|anno|capitolo|io/subject]`, `/oggi/storia/:id`, `/oggi/dal-diario[/id]`, `/eventi[/key]`,
+  `/tempo`; plus `/osservatorio/:section/:instrument`, `/scuole/:id/:rule`, `/diario/chi-ci-azzecca[/id]`, `/diario/:date`, `/profilo/:section`. `?t=` instant, `?v=` version, `?da&a` timeline.
+- [x] 5.2 `core/nav.ts`: `parsePlace(url)`, `place`, `crumbs`, `go` (push), `adjust` (replace: filters, zoom, playback), sheets in the URL so Back closes them. Home's tab, selection, open card and full screen
+  derive from it. "Selezione" tab removed: detail is one level deeper. Scroll kept per URL. `GET /profiles/{id}/events/{key}` for opened links.
+- [x] 5.3 Breadcrumb always visible; on a phone the middle collapses to `…`.
+- [x] 5.4 Phone (≤ 820 px, the only breakpoint): top 40 px = breadcrumb + date chip (opens a sheet); one bottom bar = Cielo, Oggi, Eventi, Tempo, Altro (sheet: Diario, Dal diario, Osservatorio, Scuole, Profilo). Page
+  controls in one floating button → sheet. Every other bar goes. Panels edge to edge, no margin, border or radius; same in desktop full screen. Targets 44 px, safe areas, 3D ignores the 16 px side edges and pauses when hidden.
+
+## 6. Glance levels and board
+
+- [x] 6.1 Core `Periods`: day, week, month, year, chapter (between Saturn's quarters to natal Saturn, first crossing, ≥ 5 years apart), self. Prompts `month, year, chapter, self`. Higher levels' headlines passed as
+  "già detto" (not an input). Keep tier 1–2 events of the life scan for chapter and self. Scheduler ensures each current period. `GET …/glances/board`.
+- [x] 6.2 Board: day card big, five level cards with a small animated icon each, then story cards. Level page with ‹ ›, versions, cited events. Split out of `home.ts` into `components/glance/`.
+- [x] 6.3 `GET /api/ephemeris/path?body&from&to&n` (apparent lon, lat, speed; helio body and Earth). `mini-orbit` SVG, animated only while visible: loop (transit, station, ingress, fixed-star), orbit (retrograde), pair
+  (sky-aspect), eclipse, phase (lunations, perigee), crowd (clusters). `STORY_SCENES` in `visuals.ts`, contract test. Reduced motion: still.
+- [x] 6.4 Mock narrations: 3 versions per level and for 3 stories; day stale, week fresh; skip documents with real versions.
+
+## 7. Events
+
+- [x] 7.1 `core/events-model.ts`: cause = a fact with its linked readings, or readings without a fact grouped by signals. Inside, readings merged by valence + body column ("3 scuole: tensione sulla gola").
+- [x] 7.2 Lenses (in the URL): **chi agisce** (slower planet; else Luna, Luce, Campo, Aria, Calendari, Vita), **dove tocca** (testa, respiro, cuore, digestione, liquidi, struttura, gambe, vitalità, psiche, vita; by node, else parent,
+  else seat; contract test), **quando** (culmine, inizia, finisce, sottofondo, in arrivo), **chi lo dice** (schools, then agreement across lineages). Order: tier, then weight.
+- [x] 7.3 "Adesso conta" on top (max 5: peak ≤ 24 h, once in a life, tier, personal). Group = icon, sentence, tension/support balance. Row = title, true span with peaks and "sei qui", meanings. First 3 groups open; on a
+  phone a group is a page. Filters: valence, school, personal, rare. Conflict sentence in "dove". Hover lights the 3D.
+- [x] 7.4 Desktop full screen: matrix who × where, click filters the tree. No Sankey. Remove the old flow code.
+
+## 8. Observatory and 3D
+
+- [x] 8.1 Move `body-sky.ts` layers to `components/sky/*` (`build`, `frame`, `picks`, `dispose`), same picture.
+- [x] 8.2 New layers: magnetic (aurora by Kp; in the solar view wind particles and a magnetosphere, nose ∝ (v/400)^(−1/3)), light (Sun's arc, twilight, terminator), weather (mist, wind), clock (organ and planetary hours). Default on
+  only when active (Kp ≥ 4, wind ≥ 500, flare ≥ M, weather fact). Short legend. `Visual.sky` is read by nobody: make it the layer key, with a test.
+- [x] 8.3 `visuals.ts`: section and instrument per kind (test). Sections: moti, luna, luce e stagioni, campo magnetico, aria, risonanza, calendari, vita, fonti (today's page). Each instrument has its own drawing, value in words, last days,
+  "perché conta", source, **Vedi nel 3D**. No data = "Non disponibile per questa data".
+
+## 9. Correspondences and Dal diario
+
+- [x] 9.1 Core `Correspondences` replaces `TrackRecord`. Two families, separate Benjamini–Hochberg: predictions (rule → codes on its nodes, only days after the prediction was registered), explorations (fact by rule+subject and by rule → every
+  non-confounder code). Lags 0–2, max |d| (difference of means / sd). p by circular shifts of the in/out calendar (7…N−7, max 400), never shuffling days. ≥ 10 days, 3 in, 3 out, 2 episodes.
+- [x] 9.2 Levels: Indizio (2 episodes, |d| ≥ .4, hits ≥ 75 %), Corrispondenza (≥ 3, q < .2), Solida (≥ 5, q < .05, same sign with |d| ≥ .2 on the last 40 % of days). Tests: noise ≤ 10 % with q < .05; a 2-episode block never above Indizio.
+- [x] 9.3 `/diario/chi-ci-azzecca`: what happens to you, then schools (Wilson lower bound), in sentences; numbers closed; toggle without confounded days; detail with episodes and quotes.
+- [x] 9.4 Suggestions: correspondences × facts active or within 14 days → "Possibile mal di testa" + when + event + "7 giorni su 9" + level, max 8. Saved before the window, scored after, marked if seen before writing.
+- [x] 9.5 Tab Dal diario in Oggi with its own glance (`suggestions`) and honest empty states; a click lights node and event in the 3D. Mock: at least 3 suggestions visible now.
+- [x] 9.6 Update `CLAUDE.md` and `docs/rules-and-events.md`; delete `TrackRecord`.

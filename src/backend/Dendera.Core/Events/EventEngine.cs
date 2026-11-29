@@ -34,7 +34,7 @@ public sealed record Event(
     string? Valence,
     string? Quality,
     double Weight,
-    IReadOnlyList<string> Zones)
+    IReadOnlyList<string> Zones) : IMatchable
 {
     public string RuleKey => $"{Owner}/{Rule}";
     public string? School => Family == EventFamilies.Reading ? Owner : null;
@@ -156,7 +156,7 @@ public sealed class EventSession
         var days = r.Event.Merge switch
         {
             "passes" => PassGapDays(tags.GetValueOrDefault("transitBody") ?? tags.GetValueOrDefault("body")
-                ?? Slower(tags.GetValueOrDefault("bodyA"), tags.GetValueOrDefault("bodyB"))),
+                ?? Faster(tags.GetValueOrDefault("bodyA"), tags.GetValueOrDefault("bodyB"))),
             "days" => r.Event.MergeDays,
             _ => 0,
         };
@@ -164,10 +164,12 @@ public sealed class EventSession
         return gap > frames ? gap : frames;
     }
 
-    private static string? Slower(string? a, string? b)
+    /// <summary>The passes of an aspect between two moving bodies are the loops of the faster one (the Sun and the Moon never loop).</summary>
+    private static string? Faster(string? a, string? b)
     {
         var order = new[] { "moon", "sun", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto" };
-        return Array.IndexOf(order, a) >= Array.IndexOf(order, b) ? a : b;
+        if (a is null || b is null) return a ?? b;
+        return Array.IndexOf(order, a) <= Array.IndexOf(order, b) ? a : b;
     }
 
     private IEnumerable<Event> Build(Tracker tr)
@@ -200,6 +202,9 @@ public sealed class EventSession
             tr.Ticks[from] <= _first!.Value.UtcTicks, tr.Ticks[to] >= _last.UtcTicks,
             tr.Keys.ToList(), [], valence, quality, weight, zones);
     }
+
+    /// <summary>The event's id for its present peaks and start (after its span changed).</summary>
+    public static string IdOf(Event e) => $"{e.RuleKey}|{e.SubjectKey}|{Anchor(e.Peaks, e.Start)}";
 
     private static string Anchor(IReadOnlyList<DateTimeOffset> peaks, DateTimeOffset start) =>
         (peaks.Count > 0 ? peaks[0] : start).ToString("yyyyMMddHH");

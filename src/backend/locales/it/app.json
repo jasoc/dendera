@@ -88,15 +88,14 @@
     "decumbiture-moon": "Luna della decumbitura",
     "illness-day": "Giorno di malattia"
   },
-  "metric": {
-    "energy": "Energia",
-    "mood": "Umore",
-    "sleep": "Sonno",
-    "focus": "Concentrazione",
-    "stress": "Stress",
-    "gut": "Pancia",
-    "head": "Testa",
-    "body": "Corpo"
+  "glance": {
+    "reason": {
+      "gone": "Non c'è più: {title}",
+      "new": "Nuovo: {title}",
+      "moved": "Si è spostato: {title} ({at})",
+      "schools": "Hai cambiato le scuole attive",
+      "profile": "Hai cambiato i dati del profilo"
+    }
   },
   "error": {
     "profileNotFound": "Profilo non trovato.",
@@ -104,6 +103,8 @@
     "rangeInverted": "La data di fine deve venire dopo quella di inizio.",
     "narratorOff": "Il narratore AI non è configurato: inserisci endpoint, chiave e modello nelle impostazioni.",
     "narratorFailed": "Il narratore AI non ha risposto: {reason}",
+    "narratorEmpty": "risposta vuota",
+    "narratorInvalid": "Il narratore AI ha risposto in un formato non valido: riprova.",
     "narratorCap": "Raggiunto il limite mensile di chiamate al narratore ({cap}).",
     "eventNotFound": "Evento non trovato in questa finestra.",
     "unknownTimeZone": "Fuso orario sconosciuto: {tz}"
@@ -118,9 +119,18 @@
     "metric": "I valori del diario vanno da 1 a 5.",
     "notes": "Le note sono troppo lunghe."
   },
-  "trackRecord": {
-    "tooFew": "Servono almeno {min} giorni di diario scritti dopo le previsioni (ora: {n}).",
-    "better": "{metric}: meglio nei giorni con questa lettura",
-    "worse": "{metric}: peggio nei giorni con questa lettura"
+  "correspondence": {
+    "more": "{lag, plural, =0 {Con} one {Il giorno dopo} other {Due giorni dopo}} «{title}» c'è più {code}: {hits} giorni su {days}.",
+    "less": "{lag, plural, =0 {Con} one {Il giorno dopo} other {Due giorni dopo}} «{title}» c'è meno {code}: {hits} giorni su {days}.",
+    "school": "Ci ha preso {hits} volte su {tests} ({percent}%).",
+    "level": { "hint": "Indizio", "match": "Corrispondenza", "solid": "Solida" }
+  },
+  "suggestion": {
+    "more": "Possibile: {code}",
+    "less": "Possibile calo: {code}",
+    "today": "oggi",
+    "until": "da oggi al {to}",
+    "from": "dal {from} al {to}",
+    "evidence": "{hits} giorni su {days}"
   }
 }

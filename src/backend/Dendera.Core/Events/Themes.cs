@@ -1,7 +1,7 @@
 namespace Dendera.Core.Events;
 
 /// <summary>A long story made of several big facts that share planets or natal points over the same months.</summary>
-/// <param name="Id">Stable while its members stay the same (their rules and subjects, and the month it starts).</param>
+/// <param name="Id">A proposal: a stored story keeps its own (<see cref="Themes.Continues"/>).</param>
 public sealed record Theme(string Id, IReadOnlyList<Event> Members, DateTimeOffset Start, DateTimeOffset End, double Score);
 
 /// <summary>
@@ -21,7 +21,7 @@ public static class Themes
             .ToList();
         var parent = Enumerable.Range(0, big.Count).ToArray();
         int Find(int i) => parent[i] == i ? i : parent[i] = Find(parent[i]);
-        var tokens = big.Select(x => Tokens(x.Event)).ToList();
+        var tokens = big.Select(x => BodiesOf(x.Event)).ToList();
         var gap = TimeSpan.FromDays(30);
         for (var i = 0; i < big.Count; i++)
         for (var j = i + 1; j < big.Count; j++)
@@ -40,14 +40,15 @@ public static class Themes
                 var first = events.SelectMany(e => e.Peaks).DefaultIfEmpty(events.Min(e => e.Start)).Min();
                 var key = string.Join(';', events.Select(e => $"{e.RuleKey}|{e.SubjectKey}").Order(StringComparer.Ordinal)) + "@" + first.ToString("yyyyMM");
                 var score = members.Take(3).Sum(m => m.Score) + (members.Any(m => m.Tier == Hierarchy.Epoch) ? 50 : 0);
-                return new Theme("theme-" + Fnv(key), events, events.Min(e => e.Start), events.Max(e => e.End), Math.Round(score, 1));
+                return new Theme("theme-" + EventMatch.Fnv(key), events, events.Min(e => e.Start), events.Max(e => e.End), Math.Round(score, 1));
             })
             .OrderByDescending(t => t.Score)
             .Take(max)
             .ToList();
     }
 
-    private static HashSet<string> Tokens(Event e)
+    /// <summary>The moving bodies a fact is about (what glues a story).</summary>
+    public static HashSet<string> BodiesOf(Event e)
     {
         var set = new HashSet<string>();
         // Facts about several planets at once (a sky aspect, the stations cluster) would bridge every story: alone.
@@ -59,10 +60,18 @@ public static class Themes
         return set;
     }
 
-    private static string Fnv(string s)
+    /// <summary>
+    /// The stored story a theme continues: it shares a body and at least half of the members of the smaller set. The
+    /// window moves every day and cuts members, so ids computed from the members alone would change with it.
+    /// </summary>
+    public static string? Continues(Theme theme, IEnumerable<(string Id, IReadOnlyList<string> Bodies, IReadOnlyList<ToldEvent> Members)> stored)
     {
-        var h = 14695981039346656037UL;
-        foreach (var c in s) h = (h ^ c) * 1099511628211UL;
-        return h.ToString("x16");
+        var bodies = theme.Members.SelectMany(BodiesOf).ToHashSet();
+        var members = theme.Members.ToList();
+        return stored.Where(s => bodies.Overlaps(s.Bodies) || bodies.Count == 0 && s.Bodies.Count == 0)
+            .Select(s => (s.Id, shared: EventMatch.Pair(members, s.Members, TimeSpan.FromDays(10)).Count, smaller: Math.Min(members.Count, s.Members.Count)))
+            .Where(x => x.smaller > 0 && x.shared * 2 >= x.smaller)
+            .OrderByDescending(x => x.shared).ThenBy(x => x.Id, StringComparer.Ordinal)
+            .Select(x => x.Id).FirstOrDefault();
     }
 }

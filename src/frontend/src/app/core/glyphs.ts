@@ -236,6 +236,10 @@ const glyphs = (): Record<string, string> => ({
     `<path d="M24 7C16 14 16 34 24 41M24 7C32 14 32 34 24 41" fill="none" stroke="${INK}" stroke-width="1.2" opacity=".6"/>` +
     tube('M5 24A19 7 0 0 0 43 24', 4.4, 'gold') +
     tube('M24 3V7M24 41V45', 3, 'steel'),
+  'overlay:magnetic': ball(24, 24, 9, 'azure') + tube('M24 15C10 2 2 16 4 24S10 46 24 33', 3, 'teal') + tube('M24 15C38 2 46 16 44 24S38 46 24 33', 3, 'violet'),
+  'overlay:light': halfSun(24, 32, 12) + tube('M4 33H44', 3.4, 'steel') + tube(arc(24, 32, 19, 190, 350), 2.6, 'gold'),
+  'overlay:weather': wind('azure', 'steel'),
+  'overlay:clock': clock(24, 24, 19, 'gold', 0, 120),
   'overlay:hd': shape(hex(24, 24, 21), 'violet') + well(hex(24, 24, 16), 'violet') + shape('M24 11L31 21H17Z', 'gold') + shape('M24 22.5L31 29.5 24 36.5 17 29.5Z', 'amber'),
 });
 

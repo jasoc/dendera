@@ -4,8 +4,15 @@ import { firstValueFrom } from 'rxjs';
 import { I18n } from './i18n';
 import {
   Catalog,
-  GlanceState,
-  JournalDay,
+  DEvent,
+  Freshness,
+  GlanceDoc,
+  GlanceLevel,
+  PathPoint,
+  JournalDayPage,
+  JournalDaySummary,
+  JournalParameter,
+  JournalText,
   Moment,
   Narration,
   NarratorSettings,
@@ -13,7 +20,9 @@ import {
   Profile,
   ProfileInput,
   Timeline,
-  TrackRecord,
+  CorrespondenceDetail,
+  CorrespondenceReport,
+  SuggestionState,
   Upcoming,
   Retention,
   RetentionState,
@@ -56,10 +65,24 @@ export class Api {
   moment = (id: number, at: string) => this.get<Moment>(`/profiles/${id}/moment`, { at });
   timeline = (id: number, from: string, to: string) => this.get<Timeline>(`/profiles/${id}/timeline`, { from, to });
 
-  journal = (id: number, from?: string, to?: string) => this.get<JournalDay[]>(`/profiles/${id}/journal`, { from, to });
-  saveJournal = (id: number, d: JournalDay) => this.send<JournalDay>('PUT', `/profiles/${id}/journal/${d.date}`, d);
-  deleteJournal = (id: number, date: string) => this.send<void>('DELETE', `/profiles/${id}/journal/${date}`);
-  trackRecord = (id: number) => this.get<TrackRecord>(`/profiles/${id}/track-record`);
+  journalDays = (id: number, from?: string, to?: string) => this.get<JournalDaySummary[]>(`/profiles/${id}/journal/days`, { from, to });
+  journalDay = (id: number, date: string) => this.get<JournalDayPage>(`/profiles/${id}/journal/days/${date}`);
+  journalVocabulary = (id: number) => this.get<JournalParameter[]>(`/profiles/${id}/journal/vocabulary`);
+  journalAddText = (id: number, date: string, text: string) => this.send<JournalText>('POST', `/profiles/${id}/journal/days/${date}/texts`, { text });
+  journalSaveText = (id: number, textId: number, text: string) => this.send<JournalText>('PUT', `/profiles/${id}/journal/texts/${textId}`, { text });
+  journalDeleteText = (id: number, textId: number) => this.send<void>('DELETE', `/profiles/${id}/journal/texts/${textId}`);
+  journalReread = (id: number, textId: number) => this.send<void>('POST', `/profiles/${id}/journal/texts/${textId}/read`);
+  journalObserve = (id: number, date: string, code: string, value: number) =>
+    this.send<JournalDayPage>('POST', `/profiles/${id}/journal/days/${date}/observations`, { code, value });
+  journalEdit = (id: number, obs: number, e: { value?: number; rejected?: boolean }) => this.send<JournalDayPage>('PUT', `/profiles/${id}/journal/observations/${obs}`, e);
+  journalAccept = (id: number, obs: number) => this.send<JournalDayPage>('POST', `/profiles/${id}/journal/observations/${obs}/accept`, {});
+  journalOnset = (id: number, date: string, time: string | null) => this.send<void>('PUT', `/profiles/${id}/journal/days/${date}/onset`, { time });
+  journalConsent = (llm: boolean) => this.send<{ llm: boolean }>('PUT', '/settings/journal', { llm });
+  mock = (id: number) => this.get<{ count: number }>('/dev/mock', { profile: id });
+  deleteMock = (id: number) => this.send<{ count: number }>('DELETE', '/dev/mock', null, { profile: id });
+  correspondences = (id: number, clean: boolean) => this.get<CorrespondenceReport>(`/profiles/${id}/journal/correspondences`, { clean });
+  correspondence = (id: number, corr: string, clean: boolean) => this.get<CorrespondenceDetail>(`/profiles/${id}/journal/correspondences/${corr}`, { clean });
+  suggestions = (id: number) => this.get<SuggestionState>(`/profiles/${id}/journal/suggestions`);
 
   retention = () => this.get<RetentionState>('/settings/retention');
   saveRetention = (r: Retention) => this.send<{ settings: Retention; removed: number }>('PUT', '/settings/retention', r);
@@ -69,17 +92,13 @@ export class Api {
   saveNarratorSettings = (s: Partial<NarratorSettings> & { apiKey?: string; clearKey?: boolean }) =>
     this.send<NarratorSettings>('PUT', '/settings/narrator', s);
   themes = (id: number, at: string) => this.get<ThemeView[]>(`/profiles/${id}/themes`, { at });
-  writeTheme = (id: number, themeId: string, at: string, force = false) =>
-    this.send<Narration>('POST', `/profiles/${id}/themes/${themeId}`, null, { at, force });
   upcoming = (id: number) => this.get<Upcoming[]>(`/profiles/${id}/upcoming`, {});
-  week = (id: number) => this.get<GlanceState>(`/profiles/${id}/week`, {});
-  writeWeek = (id: number, force = false) => this.send<Narration>('POST', `/profiles/${id}/week`, null, { force });
-  glance = (id: number, date: string) => this.get<GlanceState>(`/profiles/${id}/glance`, { date });
-  writeGlance = (id: number, date: string, force = false) => this.send<Narration>('POST', `/profiles/${id}/glance`, null, { date, force });
-  eventNarration = (id: number, eventId: string) =>
-    this.get<{ narration: Narration | null }>(`/profiles/${id}/events/narration`, { eventId });
-  narrateEvent = (id: number, eventId: string, from: string, to: string, force = false) =>
-    this.send<Narration>('POST', `/profiles/${id}/events/narrate`, null, { eventId, from, to, force });
+  glance = (id: number, kind: string, subject: string, v?: number | null) => this.get<GlanceDoc>(`/profiles/${id}/glances/${kind}/${subject}`, { v });
+  glanceBoard = (id: number, at: string) => this.get<{ enabled: boolean; levels: GlanceLevel[] }>(`/profiles/${id}/glances/board`, { at });
+  path = (body: string, from: string, to: string, n: number) => this.get<PathPoint[]>('/ephemeris/path', { body, from, to, n });
+  glanceFreshness = (id: number, kind: string, subject: string) => this.get<Freshness>(`/profiles/${id}/glances/${kind}/${subject}/freshness`);
+  writeGlance = (id: number, kind: string, subject: string) => this.send<Narration>('POST', `/profiles/${id}/glances/${kind}/${subject}`);
+  event = (id: number, key: string) => this.get<DEvent>(`/profiles/${id}/events/${key}`);
 }
 
 /** The message of an API error (the backend sends localized { error } or { errors: [] }). */

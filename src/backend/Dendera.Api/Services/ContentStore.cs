@@ -1,6 +1,7 @@
 using Dendera.Core;
 using Dendera.Core.Events;
 using Dendera.Core.I18n;
+using Dendera.Core.Journal;
 using Dendera.Core.Signals;
 
 namespace Dendera.Api.Services;
@@ -16,7 +17,10 @@ public sealed class ContentStore
 
     public RuleBook Book { get; }
 
-    public ContentStore(string rulesDirectory, string localesDirectory, IEnumerable<InfluenceInfo> influences, ILogger<ContentStore> log)
+    /// <summary>What the journal can record (<c>journal/parameters.json</c>).</summary>
+    public JournalVocabulary Journal { get; }
+
+    public ContentStore(string rulesDirectory, string localesDirectory, string journalDirectory, IEnumerable<InfluenceInfo> influences, ILogger<ContentStore> log)
     {
         var infos = influences.ToList();
         var observatory = RuleJson.ParseObservatory(File.ReadAllText(Path.Combine(rulesDirectory, "observatory.json")));
@@ -26,6 +30,8 @@ public sealed class ContentStore
             .Select(f => RuleJson.ParseSchool(File.ReadAllText(f)))
             .ToList();
         Book = new RuleBook(observatory, schools);
+
+        Journal = JournalVocabulary.Parse(File.ReadAllText(Path.Combine(journalDirectory, "parameters.json")));
 
         var errors = Book.Validate(infos).ToList();
 
@@ -40,6 +46,7 @@ public sealed class ContentStore
                 bundle.AddJson(File.ReadAllText(f));
             _localizers[locale] = new Localizer(bundle, locale);
 
+            errors.AddRange(Journal.Validate(bundle).Select(e => $"[{locale}] {e}"));
             errors.AddRange(Book.MissingTexts(bundle).Select(k => $"[{locale}] missing text '{k}'"));
             errors.AddRange(infos.SelectMany(i => new[] { $"influence.{i.Id}.name", $"influence.{i.Id}.description" })
                 .Where(k => !bundle.TryGet(k, out _)).Select(k => $"[{locale}] missing text '{k}'"));

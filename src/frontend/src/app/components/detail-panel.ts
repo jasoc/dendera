@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal } from '@angular/core';
-import { Api, errorText } from '../core/api';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { I18n, TPipe } from '../core/i18n';
-import { DEvent, Narration, SignalView } from '../core/models';
+import { GlanceText } from './glance/glance-text';
+import { DEvent, SignalView } from '../core/models';
 import { bodyUrl } from '../core/sky-icons';
 import { Store } from '../core/store';
 import { Glyph } from './glyph';
@@ -23,7 +23,7 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
 
 @Component({
   selector: 'app-detail',
-  imports: [TPipe, Glyph],
+  imports: [GlanceText, TPipe, Glyph],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (sel()?.type) {
@@ -74,18 +74,7 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
 
         <section class="ai">
           <h3>{{ 'detail.ai' | t }}</h3>
-          @if (narration(); as n) {
-            @if (n.headline) { <p class="headline">{{ n.headline }}</p> }
-            @for (p of n.paragraphs; track $index) { <p>{{ p.text }}</p> }
-            @for (j of n.journal; track $index) { <p class="journal">✎ {{ j }}</p> }
-            <p class="source">{{ 'detail.aiWritten' | t: { model: n.model } }}</p>
-          } @else {
-            <p class="muted">{{ 'detail.aiNone' | t }}</p>
-          }
-          @if (aiError()) { <p class="error">{{ aiError() }}</p> }
-          <button type="button" class="d-btn primary" (click)="narrate()" [disabled]="aiBusy()">
-            {{ (aiBusy() ? 'detail.aiBusy' : narration() ? 'detail.aiAgain' : 'detail.aiAsk') | t }}
-          </button>
+          <app-glance-text kind="event" [subject]="e.key" />
         </section>
       }
 
@@ -206,7 +195,7 @@ const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature
     .headline { font-weight: 600; }
     .journal { color: var(--accent); }
     section { display: grid; gap: 6px; }
-    .related { display: grid; gap: 2px; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-left: 3px solid; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; }
+    .related { display: grid; gap: 2px; text-align: left; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-left: 3px solid; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; }
     .related:has(> app-glyph) { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
     .related > app-glyph { grid-row: 1 / span 2; align-self: center; }
     .related span { font-size: 12px; color: var(--muted); }
@@ -228,7 +217,6 @@ export class DetailPanel {
   readonly select = output<Selection>();
 
   protected readonly store = inject(Store);
-  private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
 
   protected readonly event = computed(() => { const s = this.sel(); return s?.type === 'event' ? s.event : null; });
@@ -262,10 +250,6 @@ export class DetailPanel {
   protected glyphOf(id: string): string {
     return glyph(id);
   }
-  protected readonly narration = signal<Narration | null>(null);
-  protected readonly aiBusy = signal(false);
-  protected readonly aiError = signal<string | null>(null);
-
   protected readonly related = computed(() => {
     const e = this.event();
     if (!e) return [];
@@ -282,34 +266,6 @@ export class DetailPanel {
     const id = this.node()?.id;
     return id ? this.events().filter((e) => e.family === 'reading' && e.zones.includes(id)).slice(0, 12) : [];
   });
-
-  constructor() {
-    effect(() => {
-      const e = this.event();
-      const p = this.store.profile();
-      this.narration.set(null);
-      this.aiError.set(null);
-      if (e && p) this.api.eventNarration(p.id, e.id).then((r) => this.narration.set(r.narration)).catch(() => undefined);
-    });
-  }
-
-  protected async narrate(): Promise<void> {
-    const e = this.event();
-    const p = this.store.profile();
-    if (!e || !p) return;
-    this.aiBusy.set(true);
-    this.aiError.set(null);
-    try {
-      // The event's own span (plus a margin): the server recomputes it there, whatever the timeline shows now.
-      const from = new Date(new Date(e.start).getTime() - 2 * 86400000);
-      const to = new Date(Math.max(new Date(e.end).getTime(), new Date(e.start).getTime() + 86400000) + 2 * 86400000);
-      this.narration.set(await this.api.narrateEvent(p.id, e.id, from.toISOString(), to.toISOString(), !!this.narration()));
-    } catch (err) {
-      this.aiError.set(errorText(err));
-    } finally {
-      this.aiBusy.set(false);
-    }
-  }
 
   protected dates(e: DEvent): string {
     const s = this.i18n.date(e.start);

@@ -28,6 +28,7 @@
   <ItemGroup>
     <None Include="..\rules\*.json" Link="rules\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\locales\**\*.json" Link="locales\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\journal\*.json" Link="journal\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\prompts\**\*.md" Link="prompts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

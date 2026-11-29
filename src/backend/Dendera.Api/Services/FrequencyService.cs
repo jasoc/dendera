@@ -19,7 +19,7 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, Vie
     /// The influences worth a lifetime scan: the slow facts (transits, stations, ingresses, gates, times of life).
     /// Hourly things (planetary hours, lunar mansions) are too fast for a two-day step and use their known period.
     /// </summary>
-    private static readonly IReadOnlySet<string> ScanSources = new HashSet<string> { "ephemeris", "life-times", "human-design" };
+    public static readonly IReadOnlySet<string> ScanSources = new HashSet<string> { "ephemeris", "life-times", "human-design" };
 
     private readonly ConcurrentDictionary<string, Task<FrequencyTable>> _scans = new();
     private readonly IReadOnlyList<ISignalProvider> _pure =
@@ -46,6 +46,14 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, Vie
         var life = await _scans.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ScanAsync(ctx)));
         var climate = _climates.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ClimateAsync(ctx)));
         return climate.IsCompletedSuccessfully ? life.WithClimate(climate.Result) : life;
+    }
+
+    /// <summary>Waits for both tables: what decides tiers and texts must not change when the climate arrives.</summary>
+    public async Task<FrequencyTable> GetCompleteAsync(ProfileContext ctx)
+    {
+        var life = _scans.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ScanAsync(ctx)));
+        var climate = _climates.GetOrAdd(ctx.ScanKey, _ => Task.Run(() => ClimateAsync(ctx)));
+        return (await life).WithClimate(await climate);
     }
 
     /// <summary>The last <see cref="ClimateYears"/> of weather and Kp at the person's place, in 90-day chunks (archives).</summary>
@@ -80,10 +88,29 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, Vie
         }
     }
 
-    private static string RulesHash(ProfileContext ctx) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
+    public static string RulesHash(ProfileContext ctx) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
         System.Text.Encoding.UTF8.GetBytes(string.Join(',', ctx.Rules.Select(r => r.Key)))))[..12];
 
     private sealed record Stored(Dictionary<string, int> Counts, double Years);
+
+    /// <summary>The facts of epoch and season of the whole life (with the life scan), for the chapter and the self.</summary>
+    public async Task<IReadOnlyList<Event>> LifeEventsAsync(ProfileContext ctx)
+    {
+        await GetAsync(ctx);
+        var key = LifeEventsKey(ctx);
+        if (_life.TryGetValue(key, out var list)) return list;
+        if (await cache.GetAsync(key, CancellationToken.None) is { } json) list = System.Text.Json.JsonSerializer.Deserialize<List<Event>>(json, Json.Options)!;
+        else
+        {
+            // The table was kept but its events were cleaned away: scan again.
+            await ScanNowAsync(ctx);
+            list = _life.GetValueOrDefault(key) ?? [];
+        }
+        return _life[key] = list;
+    }
+
+    private static string LifeEventsKey(ProfileContext ctx) => $"freq:events2:{ctx.ScanKey}:{RulesHash(ctx)}";
+    private readonly ConcurrentDictionary<string, IReadOnlyList<Event>> _life = new();
 
     /// <summary>A table from SQLite if it was computed before (life: years; climate: a month), else computed and stored.</summary>
     private async Task<FrequencyTable> PersistedAsync(string key, TimeSpan life, Func<Task<FrequencyTable>> compute)
@@ -97,7 +124,7 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, Vie
     }
 
     private Task<FrequencyTable> ScanAsync(ProfileContext ctx) =>
-        PersistedAsync($"freq:life:{ctx.ScanKey}:{RulesHash(ctx)}", TimeSpan.FromDays(3650), () => ScanNowAsync(ctx));
+        PersistedAsync($"freq:life2:{ctx.ScanKey}:{RulesHash(ctx)}", TimeSpan.FromDays(3650), () => ScanNowAsync(ctx));
 
     private Task<FrequencyTable> ClimateAsync(ProfileContext ctx) =>
         PersistedAsync($"freq:climate:{ctx.ScanKey}:{RulesHash(ctx)}:{DateTime.UtcNow:yyyyMM}", TimeSpan.FromDays(40), () => ClimateNowAsync(ctx));
@@ -120,7 +147,12 @@ public sealed class FrequencyService(IEnumerable<ISignalProvider> providers, Vie
                 foreach (var frame in samples.GroupBy(s => s.At).OrderBy(g => g.Key))
                     session.Push(frame.Key, frame.ToList());
             }
-            var table = FrequencyTable.From(session.Finish(), LifeYears);
+            var events = session.Finish();
+            var table = FrequencyTable.From(events, LifeYears);
+            var rules = ctx.Rules.DistinctBy(r => r.Key).ToDictionary(r => r.Key);
+            var big = events.Where(e => e.Family == EventFamilies.Fact && Hierarchy.Rank(e, table.Of(e, rules.GetValueOrDefault(e.RuleKey))).Tier <= Hierarchy.Season).ToList();
+            _life[LifeEventsKey(ctx)] = big;
+            await cache.SetAsync(LifeEventsKey(ctx), System.Text.Json.JsonSerializer.Serialize(big, Json.Options), TimeSpan.FromDays(3650), CancellationToken.None);
             log.LogInformation("Frequency scan for profile {Id}: {Keys} event kinds in {Ms} ms", p.Id, table.Size, sw.ElapsedMilliseconds);
             return table;
         }

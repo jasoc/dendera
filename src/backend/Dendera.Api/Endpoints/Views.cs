@@ -11,7 +11,7 @@ namespace Dendera.Api.Endpoints;
 public sealed record FrequencyView(int Count, double Years, double? EveryDays, string? Label, bool Once);
 
 public sealed record EventView(
-    string Id, string Family, string Rule, string RuleKey, string Owner, string? School, string Kind,
+    string Id, string Key, string SubjectKey, string Family, string Rule, string RuleKey, string Owner, string? School, string Kind,
     string Title, string Name, string Why, string Detail, string Source,
     IReadOnlyDictionary<string, string> Subjects,
     DateTimeOffset Start, DateTimeOffset End, IReadOnlyList<DateTimeOffset> Peaks, string? PassesLabel,
@@ -92,7 +92,7 @@ public sealed class ViewBuilder(Localizer l, RuleBook book, FrequencyTable frequ
         var freq = frequencies.Of(e, rule);
         var (tier, score) = Hierarchy.Rank(e, freq);
         return new EventView(
-            e.Id, e.Family, e.Rule, e.RuleKey, e.Owner, e.School, e.Kind, title, name, l.T($"{key}.why", args), detail,
+            e.Id, EventMatch.Key(e), e.SubjectKey, e.Family, e.Rule, e.RuleKey, e.Owner, e.School, e.Kind, title, name, l.T($"{key}.why", args), detail,
             rule?.Source ?? "", e.Subjects, e.Start, e.End, e.Peaks,
             e.Peaks.Count > 1 ? l.T("passes", ("n", e.Peaks.Count)) : null,
             e.MaxIntensity, e.Value, e.Unit, e.OpenStart, e.OpenEnd,
@@ -213,12 +213,10 @@ public sealed record LayerView(string Id, string Name);
 
 public sealed record LineageView(string Id, string Name, string Description);
 
-public sealed record MetricView(string Id, string Name);
-
 public sealed record CatalogView(
     string Locale, IReadOnlyList<string> Locales, IReadOnlyList<InfluenceView> Influences, IReadOnlyList<RuleView> Observatory,
     IReadOnlyList<SchoolView> Schools, IReadOnlyList<LayerView> Layers, IReadOnlyList<BodyNodeView> Body,
-    IReadOnlyList<LineageView> Lineages, IReadOnlyList<MetricView> Metrics);
+    IReadOnlyList<LineageView> Lineages);
 
 public static class CatalogBuilder
 {
@@ -252,7 +250,6 @@ public static class CatalogBuilder
             BodyLayers.All.Select(id => new LayerView(id, l.TryT($"layer.{id}") ?? id)).ToList(),
             BodyZones.Nodes.Select(n => new BodyNodeView(n.Id, n.Layer, n.Seat, n.Parent,
                 l.TryT($"body.{n.Id}.name") ?? n.Id, l.TryT($"body.{n.Id}.description") ?? "")).ToList(),
-            Lineages.All.Select(x => new LineageView(x.Id, l.T($"lineage.{x.Id}.name"), l.T($"lineage.{x.Id}.description"))).ToList(),
-            Dendera.Core.Journal.JournalMetrics.All.Select(m => new MetricView(m, l.T($"metric.{m}"))).ToList());
+            Lineages.All.Select(x => new LineageView(x.Id, l.T($"lineage.{x.Id}.name"), l.T($"lineage.{x.Id}.description"))).ToList());
     }
 }

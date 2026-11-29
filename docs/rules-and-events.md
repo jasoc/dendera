@@ -74,20 +74,29 @@ Relations between body nodes belong to schools (Fegato ↔ collera is Chinese me
 2. Register it in `Dendera.Api/Program.cs` and in `tests/Dendera.Core.Tests/Influences.cs`.
 3. Texts: `locales/it/influences.json` (`influence.<id>.name|description`, `kindinfo.<kind>`), `locales/it/lexicon.json`
    (`kind.<kind>`), `locales/it/app.json` (`signal.<kind>`, the label template over its tags).
-4. A visual for each kind in `src/frontend/src/app/core/visuals.ts` (lane, colour, icon, 3D primitive);
+4. A visual for each kind in `src/frontend/src/app/core/visuals.ts` (lane, colour, 3D layer, observatory section, instrument);
    `FrontendContractTests` fails otherwise. New Material Symbols go in `src/index.html` (`icon_names`, sorted).
 5. If it is computed and slow-moving, add it to the life scan (`FrequencyService.ScanSources`).
 
 ## The journal's verdict
 
-Readings that touch today or later are stored the first time they are computed (`ReadingSnapshot`). `TrackRecord`
-compares the journal metrics on the days inside a rule's readings, counting only readings registered before the
-day, with the other days: permutation test, Benjamini–Hochberg across rules and metrics. The encyclopedia and the
-journal show each school's record.
+Readings that touch today or later are stored the first time they are computed (`ReadingSnapshot`); the same reading computed
+again widens its row and keeps its first date. `Correspondences` compares the journal days inside an exposure with the others,
+with a delay of 0–2 days. Predictions (a rule → the vocabulary codes on its nodes, only days after it was registered) and
+explorations (a fact, by rule and by rule and subject → every code) are corrected separately. A school's score is the prudent
+(Wilson) share of its tension/support readings that went the way they said. Levels: Indizio, Corrispondenza, Solida.
+
+Adding something to the journal's vocabulary: a line in `src/backend/journal/parameters.json` (code, group, scale, body node,
+worse, absentWhenSilent, confounder) and its name in `locales/it/journal.json`. Both are validated at startup.
 
 ## The narrator
 
-`NarratorService` sends an OpenAI-compatible chat completion with the prompts in `src/backend/prompts/<lang>/` and a
-payload of computed events (no name, birth date or place). It must answer JSON with paragraphs citing event ids;
-paragraphs citing anything else are dropped. Glances are written automatically for a few days around today
-(`NarratorScheduler`), on demand for any other date; event descriptions on demand. Everything is cached per payload.
+`LlmClient` sends an OpenAI-compatible chat completion; the prompts are in `src/backend/prompts/<lang>/`, one per kind of document
+(day, week, month, year, chapter, self, story, event, suggestions) plus `journal.md` for the reader. The model must cite the event
+keys it was given: anything else is dropped, and an answer with nothing left is retried once, then refused. Texts are append-only
+versions; `NarratorScheduler` writes only documents that do not exist yet. `GlanceDiff` says why a text is out of date.
+
+## The 3D and the observatory
+
+Every kind declares in `visuals.ts` its timeline lane, its 3D layer (`sky`, a key of `components/sky/layer.ts`), its observatory
+section and its drawing (`core/instruments.ts`). `FrontendContractTests` checks all four.

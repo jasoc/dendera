@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, afterNextRender, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Api, errorText } from '../core/api';
 import { Sex, figureFor } from '../core/figures';
@@ -25,7 +25,7 @@ import { Store } from '../core/store';
         <button type="button" class="tab" [class.on]="!form().id" (click)="newProfile()">+ {{ 'profile.new' | t }}</button>
       </section>
 
-      <section class="card">
+      <section class="card" id="dati">
         <label>{{ 'profile.name' | t }} <input [ngModel]="form().name" (ngModelChange)="set({ name: $event })" /></label>
         <div class="two">
           <label>{{ 'profile.birthDate' | t }} <input type="datetime-local" [ngModel]="form().birthLocal" (ngModelChange)="set({ birthLocal: $event }); refreshOffset()" /></label>
@@ -79,7 +79,7 @@ import { Store } from '../core/store';
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" id="narratore">
         <h2>{{ 'narrator.title' | t }}</h2>
         <p class="lede">{{ 'narrator.lede' | t }}</p>
         <label>{{ 'narrator.endpoint' | t }} <input [(ngModel)]="endpoint" placeholder="https://openrouter.ai/api/v1" /></label>
@@ -103,13 +103,13 @@ import { Store } from '../core/store';
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" id="avvisi">
         <h2>{{ 'profile.notifyTitle' | t }}</h2>
         <p class="muted">{{ 'profile.notifyLede' | t }}</p>
         <button type="button" class="d-btn" (click)="toggleNotify()">{{ (notify() ? 'profile.notifyOff' : 'profile.notifyOn') | t }}</button>
       </section>
 
-      <section class="card">
+      <section class="card" id="archivio">
         <h2>{{ 'retention.title' | t }}</h2>
         <p class="muted">{{ 'retention.lede' | t }}</p>
         @if (retention(); as r) {
@@ -137,7 +137,7 @@ import { Store } from '../core/store';
     .row { display: flex; gap: 6px; flex-wrap: wrap; }
     .tab { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 5px 12px; cursor: pointer; font: inherit; }
     .tab.on { border-color: var(--accent); color: var(--accent); }
-    .card { background: var(--marble), var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; display: grid; gap: 10px; }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px; display: grid; gap: 10px; }
     label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
     input, select { background: rgba(255, 248, 232, 0.04); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: 14px var(--font-ui); color-scheme: dark; }
     .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
@@ -155,6 +155,8 @@ import { Store } from '../core/store';
   `,
 })
 export class ProfilePage {
+  /** A link to one part of the page. */
+  readonly section = input<string>();
   protected readonly retention = signal<RetentionState | null>(null);
   protected readonly retentionMsg = signal<string | null>(null);
   protected readonly retentionKeys = ['signalsDays', 'narrationsDays', 'readingsDays', 'cacheDays'] as const;
@@ -223,6 +225,7 @@ export class ProfilePage {
       const p = this.store.profile();
       untracked(() => (p ? this.choose(p) : this.newProfile()));
     });
+    afterNextRender(() => { const id = this.section(); if (id) document.getElementById(id)?.scrollIntoView(); });
     void this.api.narratorSettings().then((s) => this.applyNarrator(s));
   }
 

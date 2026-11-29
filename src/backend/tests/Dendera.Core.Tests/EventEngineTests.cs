@@ -1,6 +1,5 @@
 using Dendera.Core.Astro;
 using Dendera.Core.Events;
-using Dendera.Core.Journal;
 using Dendera.Core.Signals;
 
 namespace Dendera.Core.Tests;
@@ -71,31 +70,6 @@ public class EventEngineTests
         Assert.Equal([fact.Id], reading.FactIds);
         Assert.Equal("s", reading.School);
         Assert.Null(fact.School);
-    }
-
-    [Fact]
-    public void Track_record_compares_days_inside_predictions_with_the_others()
-    {
-        var start = new DateOnly(2026, 1, 1);
-        var journal = Enumerable.Range(0, 30).Select(i =>
-        {
-            var day = start.AddDays(i);
-            var inside = i % 3 == 0;
-            return new JournalEntry(day, new Dictionary<string, int> { ["sleep"] = inside ? 1 : 4, ["mood"] = 3 });
-        }).ToList();
-        var registered = new DateTimeOffset(2025, 12, 31, 0, 0, 0, TimeSpan.Zero);
-        var predictions = Enumerable.Range(0, 10)
-            .Select(i => new PredictedReading("s/full-moon", "s", start.AddDays(i * 3), start.AddDays(i * 3), registered, "fluid"))
-            .Append(new PredictedReading("s/late", "s", start, start.AddDays(29), new DateTimeOffset(2026, 3, 1, 0, 0, 0, TimeSpan.Zero), "tension"))
-            .ToList();
-
-        var findings = TrackRecord.Analyze(journal, predictions);
-        var sleep = findings.Single(f => f.RuleKey == "s/full-moon" && f.Metric == "sleep");
-        Assert.Equal("strong", sleep.Evidence);
-        Assert.False(sleep.Better);
-        Assert.Equal(-3, sleep.Difference, 6);
-        // Readings registered after the days are explanations, not predictions: they never count.
-        Assert.DoesNotContain(findings, f => f.RuleKey == "s/late");
     }
 }
 

@@ -6,9 +6,15 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
 {
     public DbSet<Profile> Profiles => Set<Profile>();
     public DbSet<JournalDay> Journal => Set<JournalDay>();
+    public DbSet<JournalText> JournalTexts => Set<JournalText>();
+    public DbSet<JournalObservation> Observations => Set<JournalObservation>();
+    public DbSet<JournalCustom> JournalCustoms => Set<JournalCustom>();
+    public DbSet<JournalPrediction> Predictions => Set<JournalPrediction>();
     public DbSet<StoredSample> Samples => Set<StoredSample>();
     public DbSet<ReadingSnapshot> Readings => Set<ReadingSnapshot>();
     public DbSet<Narration> Narrations => Set<Narration>();
+    public DbSet<NarrationVersion> NarrationVersions => Set<NarrationVersion>();
+    public DbSet<Story> Stories => Set<Story>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<SampleDay> SampleDays => Set<SampleDay>();
     public DbSet<CachedView> Views => Set<CachedView>();
@@ -35,6 +41,7 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.HasOne<Profile>().WithMany().HasForeignKey(r => r.ProfileId).OnDelete(DeleteBehavior.Cascade);
             e.Property(r => r.EventId).HasMaxLength(300);
             e.Property(r => r.RuleKey).HasMaxLength(150);
+            e.Property(r => r.SubjectKey).HasMaxLength(200);
             e.Property(r => r.School).HasMaxLength(60);
             e.Property(r => r.RuleVersion).HasMaxLength(30);
             e.Property(r => r.Valence).HasMaxLength(20);
@@ -48,8 +55,23 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
             e.Property(n => n.Kind).HasMaxLength(20);
             e.Property(n => n.Subject).HasMaxLength(300);
             e.Property(n => n.Language).HasMaxLength(10);
-            e.Property(n => n.PayloadHash).HasMaxLength(64);
-            e.Property(n => n.Model).HasMaxLength(200);
+        });
+
+        b.Entity<NarrationVersion>(e =>
+        {
+            e.HasIndex(v => new { v.NarrationId, v.Number }).IsUnique();
+            e.HasOne<Narration>().WithMany().HasForeignKey(v => v.NarrationId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(v => v.Trigger).HasMaxLength(10);
+            e.Property(v => v.Model).HasMaxLength(200);
+            e.Property(v => v.PromptVersion).HasMaxLength(16);
+        });
+
+        b.Entity<Story>(e =>
+        {
+            e.HasKey(s => new { s.ProfileId, s.Id });
+            e.HasOne<Profile>().WithMany().HasForeignKey(s => s.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(s => s.Id).HasMaxLength(60);
+            e.Property(s => s.Bodies).HasMaxLength(200);
         });
 
         b.Entity<SampleDay>(e =>
@@ -75,7 +97,43 @@ public sealed class DenderaDb(DbContextOptions<DenderaDb> options) : DbContext(o
         {
             e.HasIndex(j => new { j.ProfileId, j.Date }).IsUnique();
             e.HasOne<Profile>().WithMany().HasForeignKey(j => j.ProfileId).OnDelete(DeleteBehavior.Cascade);
-            e.Property(j => j.Notes).HasMaxLength(4000);
+        });
+
+        b.Entity<JournalText>(e =>
+        {
+            e.HasIndex(t => new { t.ProfileId, t.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(t => t.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(t => t.Text).HasMaxLength(20000);
+            e.Property(t => t.Source).HasMaxLength(10);
+        });
+        b.Entity<JournalObservation>(e =>
+        {
+            e.HasIndex(o => new { o.ProfileId, o.Date });
+            e.HasOne<Profile>().WithMany().HasForeignKey(o => o.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<JournalText>().WithMany().HasForeignKey(o => o.TextId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(o => o.Code).HasMaxLength(60);
+            e.Property(o => o.Quote).HasMaxLength(1000);
+            e.Property(o => o.Source).HasMaxLength(10);
+            e.Property(o => o.Status).HasMaxLength(10);
+            e.Property(o => o.ExtractorVersion).HasMaxLength(60);
+        });
+        b.Entity<JournalCustom>(e =>
+        {
+            e.HasIndex(c => new { c.ProfileId, c.Code }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(c => c.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.Code).HasMaxLength(60);
+            e.Property(c => c.Name).HasMaxLength(100);
+            e.Property(c => c.Scale).HasMaxLength(10);
+        });
+        b.Entity<JournalPrediction>(e =>
+        {
+            e.HasIndex(x => new { x.ProfileId, x.CorrespondenceId, x.EventKey }).IsUnique();
+            e.HasOne<Profile>().WithMany().HasForeignKey(x => x.ProfileId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.CorrespondenceId).HasMaxLength(100);
+            e.Property(x => x.EventKey).HasMaxLength(40);
+            e.Property(x => x.Code).HasMaxLength(60);
+            e.Property(x => x.Level).HasMaxLength(20);
+            e.Property(x => x.Outcome).HasMaxLength(20);
         });
 
         b.Entity<StoredSample>(e =>
@@ -140,24 +198,77 @@ public sealed class Profile
         TimeSpan.FromMinutes(BirthUtcOffsetMinutes)).ToUniversalTime();
 }
 
-/// <summary>One journal day. Metrics are 1..5, null when not recorded.</summary>
+/// <summary>What belongs to a whole journal day.</summary>
 public sealed class JournalDay
 {
     public int Id { get; set; }
     public int ProfileId { get; set; }
     public DateOnly Date { get; set; }
-    public int? Energy { get; set; }
-    public int? Mood { get; set; }
-    public int? Sleep { get; set; }
-    public int? Focus { get; set; }
-    public int? Stress { get; set; }
-    public int? Gut { get; set; }
-    public int? Head { get; set; }
-    public int? Body { get; set; }
-    public string? Notes { get; set; }
     /// <summary>Local time a malaise began that day (decumbiture, Culpeper): the onset of an illness episode.</summary>
     public TimeOnly? IllnessOnset { get; set; }
-    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+/// <summary>Something the person wrote about a day, in their own words.</summary>
+public sealed class JournalText
+{
+    public long Id { get; set; }
+    public int ProfileId { get; set; }
+    public DateOnly Date { get; set; }
+    /// <summary>Local time, when it matters.</summary>
+    public TimeOnly? At { get; set; }
+    public string Text { get; set; } = "";
+    /// <summary>user, mock.</summary>
+    public string Source { get; set; } = "user";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ExtractedAt { get; set; }
+    public string? ExtractError { get; set; }
+}
+
+/// <summary>One value of the vocabulary on a day: read from a text, or given by the person.</summary>
+public sealed class JournalObservation
+{
+    public long Id { get; set; }
+    public int ProfileId { get; set; }
+    public DateOnly Date { get; set; }
+    public long? TextId { get; set; }
+    /// <summary>A vocabulary code, a personal one ("x-…"), or "other" (the reader's proposal, in the quote).</summary>
+    public string Code { get; set; } = "";
+    public double Value { get; set; }
+    public TimeOnly? Onset { get; set; }
+    public string? Quote { get; set; }
+    public double Confidence { get; set; } = 1;
+    /// <summary>llm, user, chip, implied (silent in a long text), mock.</summary>
+    public string Source { get; set; } = "";
+    /// <summary>proposed, edited, rejected.</summary>
+    public string Status { get; set; } = "proposed";
+    public string ExtractorVersion { get; set; } = "";
+}
+
+/// <summary>A parameter the person added to their own vocabulary.</summary>
+public sealed class JournalCustom
+{
+    public int Id { get; set; }
+    public int ProfileId { get; set; }
+    public string Code { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Scale { get; set; } = "level";
+}
+
+/// <summary>A suggestion made before its window ("possible headache"), scored after it.</summary>
+public sealed class JournalPrediction
+{
+    public long Id { get; set; }
+    public int ProfileId { get; set; }
+    public string CorrespondenceId { get; set; } = "";
+    public string EventKey { get; set; } = "";
+    public string Code { get; set; } = "";
+    public DateOnly From { get; set; }
+    public DateOnly To { get; set; }
+    public string Level { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? FirstShownAt { get; set; }
+    public string? Outcome { get; set; }
+    public bool Mock { get; set; }
 }
 
 /// <summary>
@@ -186,12 +297,13 @@ public sealed class StoredSample
 /// A reading as it was predicted: stored the first time a window touching a day was computed, so the journal can test
 /// predictions made before the day (a reading counts only for journal days after <see cref="CreatedAt"/>).
 /// </summary>
-public sealed class ReadingSnapshot
+public sealed class ReadingSnapshot : Dendera.Core.Events.IMatchable
 {
     public long Id { get; set; }
     public int ProfileId { get; set; }
     public string EventId { get; set; } = "";
     public string RuleKey { get; set; } = "";
+    public string SubjectKey { get; set; } = "";
     public string School { get; set; } = "";
     /// <summary>Version of the school file the reading came from.</summary>
     public string RuleVersion { get; set; } = "";
@@ -204,22 +316,49 @@ public sealed class ReadingSnapshot
     public DateTimeOffset CreatedAt { get; set; }
 }
 
-/// <summary>A text written by the LLM narrator (an event's description or a day's glance), cached.</summary>
+/// <summary>Something the narrator writes about (a day, a week, a story, an event…): its texts are the versions.</summary>
 public sealed class Narration
 {
     public long Id { get; set; }
     public int ProfileId { get; set; }
-    /// <summary>"glance" or "event".</summary>
+    /// <summary>day, week, month, year, chapter, self, story, event, suggestions.</summary>
     public string Kind { get; set; } = "";
-    /// <summary>The date (yyyy-MM-dd) of a glance, or the event id.</summary>
+    /// <summary>The date (yyyy-MM-dd) of a day or of the Monday of a week, a story id, an event key…</summary>
     public string Subject { get; set; } = "";
     public string Language { get; set; } = "it";
-    /// <summary>Hash of the payload it was written from: a changed payload makes it stale.</summary>
-    public string PayloadHash { get; set; } = "";
+}
+
+/// <summary>One text of a <see cref="Narration"/>. Append only: a new one never replaces the old.</summary>
+public sealed class NarrationVersion
+{
+    public long Id { get; set; }
+    public long NarrationId { get; set; }
+    public int Number { get; set; }
+    /// <summary>first, refresh (it was out of date), manual, mock.</summary>
+    public string Trigger { get; set; } = "";
     public string Model { get; set; } = "";
-    /// <summary>The structured answer (JSON: paragraphs with their citations).</summary>
+    /// <summary>Hash of the prompt files it was written with.</summary>
+    public string PromptVersion { get; set; } = "";
+    /// <summary>The structured answer (paragraphs with their citations).</summary>
     public string Json { get; set; } = "";
+    /// <summary>The events told (<see cref="Dendera.Core.Events.ToldEvent"/>), to say later what changed.</summary>
+    public string InputsJson { get; set; } = "[]";
+    /// <summary>The schools and the person's fingerprint when it was written.</summary>
+    public string ContextJson { get; set; } = "{}";
     public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>A long story already met: it keeps its id while the window moves over its members.</summary>
+public sealed class Story
+{
+    public string Id { get; set; } = "";
+    public int ProfileId { get; set; }
+    /// <summary>The bodies it is about, comma-separated.</summary>
+    public string Bodies { get; set; } = "";
+    public string MembersJson { get; set; } = "[]";
+    public DateTimeOffset Start { get; set; }
+    public DateTimeOffset End { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 /// <summary>Instance settings (narrator endpoint, model, encrypted key…), key → value.</summary>

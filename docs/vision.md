@@ -36,10 +36,10 @@ Dendera follows the same method:
 2. **Schools** — each school (medical astrology, biometeorology, Chinese medicine, Human
    Design…) maps signals to body zones and qualities with its own correspondences. Schools
    are explicit, versioned JSON files and can be switched on and off at any time.
-3. **Journal** — the person records energy, mood, sleep, focus, stress, gut, head and body
+3. **Journal** — the person writes a few lines a day in their own words, read into energy, mood, sleep, pains, gut
    on a 1–5 scale, in ten seconds a day.
 4. **Correspondences** — the correlation engine tests every signal and every body zone
-   against the journal, with permutation tests and false-discovery control, and reports
+   against the journal, with circular-shift tests and false-discovery control, and reports
    which ones actually move *this* person.
 
 Rules that never find a match in the journal can be down-weighted or dropped; new schools

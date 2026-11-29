@@ -104,7 +104,7 @@ to build history is a planned follow-up. The UI always marks it as *derivata*.
 
 `rules/observatory.json` holds the facts (events with no school). Texts live in `rules/<file>.it.json`. Eight more
 schools are parked in `rules/parked/` (v1 format) and will be ported. Toggle schools from the chips on the home
-page; the journal's track record says which one describes you. See
+page; the journal (Chi ci azzecca) says which one describes you. See
 [docs/rules-and-events.md](docs/rules-and-events.md) to add an influence, a fact or a school.
 
 ## AI narrator (optional)

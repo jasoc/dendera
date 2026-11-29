@@ -23,7 +23,7 @@ public sealed record TimelineResult(
 /// window, so events crossing the edges keep their real start, end and peaks), keep the curves worth drawing, say
 /// which influences cover the window, and snapshot the readings that touch today or later (predictions).
 /// </summary>
-public sealed class TimelineService(SignalHub hub, DenderaDb db, TimeProvider clock, ContentStore content)
+public sealed class TimelineService(SignalHub hub, DenderaDb db, TimeProvider clock, ContentStore content, SpanService spans)
 {
     /// <summary>Kinds drawn as curves in the timeline; the others are shown as events (transits, gates…).</summary>
     public static readonly IReadOnlySet<string> CurveKinds = new HashSet<string>
@@ -79,11 +79,15 @@ public sealed class TimelineService(SignalHub hub, DenderaDb db, TimeProvider cl
             await IllnessOnsets(ctx, ct));
         var active = bundle.ActiveAt();
         var events = EventSession.Run(ctx.Rules, ctx.Schools, step, frames.Select(t => (t, active(t))));
+        // A fine window cuts the long events: they take their real edges from the coarse pass.
+        if (step <= TimeSpan.FromHours(3))
+            events = Spans.Widen(events, await spans.GetAsync(ctx, from + (to - from) / 2), frames[0], frames[^1], SpanService.Step);
+        events = Spans.Link(events);
 
         var visible = events.Where(e => e.End >= from && e.Start <= to).ToList();
         var tracks = Tracks.From(bundle.All.Where(s => CurveKinds.Contains(s.Kind) && s.At >= from && s.At <= to));
         var now = clock.GetUtcNow();
-        await SnapshotAsync(ctx, visible, now, ct);
+        await SnapshotAsync(ctx, visible, step, now, ct);
 
         // Active signals at any instant of the window: the nearest frame at or before it.
         IReadOnlyList<Signal> ActiveAt(DateTimeOffset t)
@@ -110,26 +114,39 @@ public sealed class TimelineService(SignalHub hub, DenderaDb db, TimeProvider cl
 
     /// <summary>
     /// Stores the readings that touch today or the future the first time they are computed: those are predictions.
-    /// A reading recomputed later keeps its first <see cref="ReadingSnapshot.CreatedAt"/>.
+    /// The same reading computed again widens its row and keeps its first <see cref="ReadingSnapshot.CreatedAt"/>.
+    /// A coarse step stores only what it sees well (four frames or more).
     /// </summary>
-    private async Task SnapshotAsync(ProfileContext ctx, IReadOnlyList<Event> events, DateTimeOffset now, CancellationToken ct)
+    private async Task SnapshotAsync(ProfileContext ctx, IReadOnlyList<Event> events, TimeSpan step, DateTimeOffset now, CancellationToken ct)
     {
         var today = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
-        var readings = events.Where(e => e.Family == EventFamilies.Reading && e.End >= today && !e.OpenStart).ToList();
+        var readings = events.Where(e => e.Family == EventFamilies.Reading && e.End >= today && !e.OpenStart
+            && (step <= TimeSpan.FromHours(3) || e.End - e.Start >= step * 4)).DistinctBy(r => r.Id).ToList();
         if (readings.Count == 0) return;
-        var ids = readings.Select(r => r.Id).ToList();
-        var known = (await db.Readings.Where(r => r.ProfileId == ctx.Profile.Id && ids.Contains(r.EventId))
-            .Select(r => r.EventId).ToListAsync(ct)).ToHashSet();
-        foreach (var r in readings.Where(r => !known.Contains(r.Id)).DistinctBy(r => r.Id))
+        var rules = readings.Select(r => r.RuleKey).Distinct().ToList();
+        var stored = (await db.Readings.Where(r => r.ProfileId == ctx.Profile.Id && rules.Contains(r.RuleKey)).ToListAsync(ct))
+            .ToLookup(r => (r.RuleKey, r.SubjectKey));
+        var ids = stored.SelectMany(g => g).Select(r => r.EventId).ToHashSet();
+        var added = new List<ReadingSnapshot>();
+        foreach (var r in readings)
         {
-            db.Readings.Add(new ReadingSnapshot
+            var known = stored[(r.RuleKey, r.SubjectKey)].Concat(added).FirstOrDefault(s => EventMatch.Same(s, r, step));
+            if (known is not null)
             {
-                ProfileId = ctx.Profile.Id, EventId = r.Id, RuleKey = r.RuleKey, School = r.Owner,
-                RuleVersion = content.Book.School(r.Owner)?.Version ?? "", Start = r.Start, End = r.End,
-                Valence = r.Valence ?? "", Zones = string.Join(',', r.Zones), Weight = r.Weight, CreatedAt = now,
-            });
+                if (r.Start < known.Start) known.Start = r.Start;
+                if (r.End > known.End) known.End = r.End;
+            }
+            else if (ids.Add(r.Id))
+                added.Add(new ReadingSnapshot
+                {
+                    ProfileId = ctx.Profile.Id, EventId = r.Id, RuleKey = r.RuleKey, SubjectKey = r.SubjectKey, School = r.Owner,
+                    RuleVersion = content.Book.School(r.Owner)?.Version ?? "", Start = r.Start, End = r.End,
+                    Valence = r.Valence ?? "", Zones = string.Join(',', r.Zones), Weight = r.Weight, CreatedAt = now,
+                });
         }
-        await db.SaveChangesAsync(ct);
+        db.Readings.AddRange(added);
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); } // another request stored the same readings first
     }
 
     /// <summary>Onsets of malaise recorded in the journal (local time of the current place → UTC), for the decumbiture.</summary>

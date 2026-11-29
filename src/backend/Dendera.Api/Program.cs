@@ -30,6 +30,7 @@ services.AddSingleton<IEphemeris, AstronomyEngineEphemeris>();
 services.AddSingleton(sp => new ContentStore(
     Path.Combine(AppContext.BaseDirectory, builder.Configuration["Dendera:RulesDirectory"] ?? "rules"),
     Path.Combine(AppContext.BaseDirectory, builder.Configuration["Dendera:LocalesDirectory"] ?? "locales"),
+    Path.Combine(AppContext.BaseDirectory, "journal"),
     sp.GetServices<ISignalProvider>().Select(p => p.Info),
     sp.GetRequiredService<ILogger<ContentStore>>()));
 services.AddSingleton<InfluenceStatusBoard>();
@@ -38,13 +39,23 @@ services.AddSingleton<FrequencyService>();
 services.AddSingleton<OwnerScope>();
 services.AddScoped<SignalHub>();
 services.AddScoped<TimelineService>();
-services.AddScoped<NarratorService>();
+services.AddSingleton<SpanService>();
+services.AddSingleton<NarrationLocks>();
+services.AddScoped<LlmClient>();
+services.AddScoped<JournalService>();
+services.AddScoped<CorrespondenceService>();
+services.AddSingleton<JournalReadQueue>();
+services.AddHostedService<JournalReaderWorker>();
+services.AddScoped<JournalReader>();
+services.AddScoped<DevMock>();
+services.AddScoped<NarrationStore>();
+services.AddScoped<NarrationWriter>();
 services.AddScoped<GlanceService>();
 services.AddScoped<ThemeService>();
-services.AddHostedService<NarratorScheduler>();
+if (builder.Configuration.GetValue("Dendera:NarratorAuto", true)) services.AddHostedService<NarratorScheduler>();
 // A failing background job (narrator, sample collector) must never take the API down.
 services.Configure<HostOptions>(o => o.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.Ignore);
-services.AddHttpClient(NarratorService.HttpClient, c => c.Timeout = TimeSpan.FromSeconds(120));
+services.AddHttpClient(LlmClient.HttpClient, c => c.Timeout = TimeSpan.FromSeconds(120));
 // The narrator's API key is encrypted at rest; the keys live next to the database (a volume in the container).
 services.AddDataProtection()
     .SetApplicationName("Dendera")
@@ -127,6 +138,8 @@ using (var scope = app.Services.CreateScope())
 
 app.UseCors();
 app.MapDenderaApi();
+app.MapJournalApi();
+if (app.Environment.IsDevelopment()) app.MapDevMock();
 
 // Serve the built Angular app (src/frontend → wwwroot) when present, for single-process self-hosting.
 app.UseDefaultFiles();

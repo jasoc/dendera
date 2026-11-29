@@ -48,6 +48,9 @@ export type Valence = 'tension' | 'support' | 'fluid' | 'mixed' | 'neutral';
 
 export interface DEvent {
   id: string;
+  /** Short stable key for links (rule, subject and day). */
+  key: string;
+  subjectKey: string;
   family: Family;
   rule: string;
   ruleKey: string;
@@ -265,46 +268,116 @@ export interface Catalog {
   layers: { id: string; name: string }[];
   body: BodyNode[];
   lineages: { id: string; name: string; description: string }[];
-  metrics: { id: string; name: string }[];
 }
 
-export interface JournalDay {
+export interface JournalDaySummary {
   date: string;
-  energy: number | null;
-  mood: number | null;
-  sleep: number | null;
-  focus: number | null;
-  stress: number | null;
-  gut: number | null;
-  head: number | null;
-  body: number | null;
-  notes: string | null;
-  illnessOnset: string | null;
+  /** −1 (bad) … +1 (good); null when nothing is said. */
+  tone: number | null;
+  codes: { code: string; value: number }[];
+  groups: string[];
+  mock: boolean;
+}
+export interface JournalParameter {
+  code: string;
+  name: string;
+  group: string;
+  groupName: string;
+  scale: 'presence' | 'level' | 'minutes' | 'hours' | 'count';
+  node: string;
+  worse: number;
+  confounder: boolean;
+}
+export interface JournalText {
+  id: number;
+  date: string;
+  at: string | null;
+  text: string;
+  source: 'user' | 'mock';
+  extractedAt: string | null;
+  extractError: string | null;
+}
+export interface JournalObservation {
+  id: number;
+  textId: number | null;
+  code: string;
+  value: number;
+  onset: string | null;
+  quote: string | null;
+  confidence: number;
+  source: 'llm' | 'user' | 'chip' | 'implied' | 'mock';
+  status: 'proposed' | 'edited' | 'rejected';
+  /** The one that counts for its code that day. */
+  counts: boolean;
+}
+export interface JournalDayPage {
+  date: string;
+  texts: JournalText[];
+  observations: JournalObservation[];
+  onset: string | null;
+  tone: number | null;
+  chips: string[];
+  consent: boolean;
 }
 
-export interface RuleFinding {
+export interface CorrespondenceItem {
+  id: string;
+  family: 'prediction' | 'exploration';
   ruleKey: string;
-  school: string;
-  ruleName: string;
-  metric: string;
-  metricName: string;
+  subject: string | null;
+  school: string | null;
+  title: string;
+  code: string;
+  codeName: string;
+  node: string;
+  lag: number;
+  effect: number;
+  worse: boolean;
+  level: 'hint' | 'match' | 'solid';
+  levelName: string;
+  sentence: string;
   daysIn: number;
+  daysHit: number;
   daysOut: number;
+  episodes: number;
+  episodesHit: number;
   meanIn: number;
   meanOut: number;
-  difference: number;
   p: number;
   q: number;
-  evidence: 'strong' | 'hint' | 'none';
-  better: boolean;
-  text: string;
 }
-
-export interface TrackRecord {
-  journalDays: number;
+export interface CorrespondenceReport {
+  days: number;
+  needed: number;
   predictions: number;
-  message: string | null;
-  findings: RuleFinding[];
+  confounded: number;
+  items: CorrespondenceItem[];
+  schools: { school: string; hits: number; tests: number; lower: number; sentence: string }[];
+}
+export interface CorrespondenceDetail {
+  item: CorrespondenceItem;
+  episodes: { from: string; to: string; mean: number; hit: boolean; quotes: { date: string; quote: string; value: number }[] }[];
+}
+export interface Suggestion {
+  id: string;
+  title: string;
+  when: string;
+  from: string;
+  to: string;
+  event: DEvent;
+  code: string;
+  node: string;
+  evidence: string;
+  level: string;
+  levelName: string;
+  mock: boolean;
+  seenBeforeWriting: boolean;
+}
+export interface SuggestionState {
+  list: Suggestion[];
+  score: { hits: number; misses: number };
+  days: number;
+  needed: number;
 }
 
 export interface NarratorSettings {
@@ -321,9 +394,10 @@ export interface Narration {
   kind: string;
   subject: string;
   language: string;
+  number: number;
+  trigger: string;
   model: string;
   createdAt: string;
-  stale: boolean;
   headline: string;
   paragraphs: { text: string; cites: string[] }[];
   journal: string[];
@@ -359,8 +433,44 @@ export interface RetentionState {
   stored: { samples: number; sampleDays: number; narrations: number; readings: number; views: number };
 }
 
-export interface GlanceState {
+export interface GlanceVersion {
+  number: number;
+  trigger: string;
+  model: string;
+  createdAt: string;
+}
+/** A document of the narrator: its versions and the one asked for. */
+export interface GlanceDoc {
   enabled: boolean;
-  auto: boolean;
+  kind: string;
+  subject: string;
+  versions: GlanceVersion[];
   narration: Narration | null;
+  /** The events the text was written from. */
+  events: { key: string; ruleKey: string; title: string; start: string; end: string; tier: number }[];
+  period: { kind: string; subject: string; from: string; to: string; previous: string | null; next: string | null } | null;
+}
+export interface GlanceLevel {
+  kind: string;
+  subject: string;
+  from: string;
+  to: string;
+  headline: string | null;
+  number: number | null;
+  trigger: string | null;
+  createdAt: string | null;
+}
+/** A point of a body's path: as seen from the Earth, and around the Sun (AU). */
+export interface PathPoint {
+  at: string;
+  lon: number;
+  lat: number;
+  speed: number;
+  helio: [number, number] | null;
+  earth: [number, number] | null;
+}
+export interface Freshness {
+  state: 'fresh' | 'stale' | 'none';
+  past: boolean;
+  reasons: string[];
 }

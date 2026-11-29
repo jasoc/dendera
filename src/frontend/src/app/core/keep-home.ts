@@ -7,7 +7,7 @@ import { ActivatedRouteSnapshot, BaseRouteReuseStrategy, DetachedRouteHandle } f
 export class KeepHome extends BaseRouteReuseStrategy {
   private home: DetachedRouteHandle | null = null;
   private isHome(route: ActivatedRouteSnapshot): boolean {
-    return route.routeConfig?.path === '';
+    return route.routeConfig?.data?.['home'] === true;
   }
   override shouldDetach(route: ActivatedRouteSnapshot): boolean {
     return this.isHome(route);

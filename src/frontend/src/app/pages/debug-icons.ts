@@ -145,21 +145,21 @@ const GROUNDS = ['#06080b', '#131920', '#2f477e', '#7a3a2a', '#e9e2d2'];
     .dbg-cards { display: grid; gap: 4px; max-height: 296px; overflow: auto; padding-right: 4px; }
     .dbg-card { display: grid; gap: 4px; text-align: left; padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 11.5px var(--font-ui); cursor: pointer; }
     .dbg-card b { color: var(--text); font-size: 12.5px; margin-right: 4px; }
-    .dbg-card:hover { background: var(--isu-soft); }
-    .dbg-card.on { border-color: var(--accent); background: var(--isu-soft); }
+    .dbg-card:hover { background: var(--accent-soft); }
+    .dbg-card.on { border-color: var(--primary); background: var(--primary-soft); }
     .dbg-card.on b { color: var(--accent); }
     .dbg-pics { display: flex; gap: 10px; }
     .dbg-row { display: grid; grid-template-columns: minmax(0, 1fr) 68px; gap: 0 8px; align-items: center; padding: 3px 0; }
     .dbg-row > span { color: var(--muted); }
     .dbg-row output { text-align: right; font: 12px var(--font-mono); color: var(--muted); }
     .dbg-row.changed > span, .dbg-row.changed output { color: var(--gold); }
-    .dbg-row input[type='range'] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--isu); height: 20px; }
+    .dbg-row input[type='range'] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: var(--accent); height: 20px; }
     .dbg-row input[type='number'] { background: var(--bg); color: var(--text); border: 1px solid var(--line-strong); border-radius: 6px; padding: 2px 5px; font: 12px var(--font-mono); width: 100%; box-sizing: border-box; }
     .dbg-sheet { padding: 16px 24px 80px; min-height: calc(100dvh - var(--topbar-h, 67px)); box-sizing: border-box; }
     .dbg-sheet.pale { color: #222; }
     .dbg-tools { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; font: 12.5px var(--font-ui); color: var(--muted); }
     .dbg-tools label, .dbg-tools span { display: inline-flex; align-items: center; gap: 8px; }
-    .dbg-tools input { accent-color: var(--isu); width: 160px; }
+    .dbg-tools input { accent-color: var(--accent); width: 160px; }
     .dbg-ground { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-strong); cursor: pointer; padding: 0; }
     .dbg-ground.on { outline: 2px solid var(--accent); outline-offset: 2px; }
     h2 { margin: 22px 0 10px; font: 600 15px var(--font-title); color: inherit; }

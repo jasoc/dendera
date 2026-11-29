@@ -1,25 +1,25 @@
 import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, computed, effect, inject, signal, untracked } from '@angular/core';
-import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatMenuModule } from '@angular/material/menu';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { BodySky, SkyPick } from '../components/body-sky';
 import { DetailPanel, Selection } from '../components/detail-panel';
 import { Glyph } from '../components/glyph';
+import { EventsPanel } from '../components/events/events-panel';
+import { GlanceBoard } from '../components/glance/board';
+import { Suggestions } from '../components/glance/suggestions';
+import { LevelPage } from '../components/glance/level-page';
 import { Icon } from '../components/icon';
 import { TimelineView } from '../components/timeline';
 import { Api, errorText } from '../core/api';
 import { I18n, TPipe } from '../core/i18n';
-import { DEvent, GlanceState, JournalDay, ThemeView, Timeline, Track, Upcoming } from '../core/models';
+import { DEvent, JournalDaySummary, ThemeView, Timeline, Track, Upcoming } from '../core/models';
+import { KeepScroll } from '../core/keep-scroll';
+import { HOME_AREAS, LEVELS, Nav } from '../core/nav';
 import { Store, TimelineState } from '../core/store';
-import { VALENCE_COLORS, schoolColor, visualOf } from '../core/visuals';
+import { schoolColor } from '../core/visuals';
 
-/**
- * Oggi: the body inside its sky at the chosen instant. The day in words on the left (the AI's glance, or the static
- * summary), the events going on at that instant in a panel on the right (facts first, then the readings of each
- * school; one click opens its detail in the same panel), the timeline below, full screen on demand.
- */
 const SPLIT_KEY = 'dendera.home.split';
 function savedSplit(): number {
   try {
@@ -29,20 +29,27 @@ function savedSplit(): number {
   return 56;
 }
 
+/**
+ * Oggi: the body inside its sky, always alive, and one panel beside it (over it on a phone) for what the URL says: the
+ * glance and its levels, the events, the timeline, or the detail of something picked.
+ */
 @Component({
   selector: 'app-home',
-  imports: [BodySky, TimelineView, DetailPanel, TPipe, Icon, Glyph, RouterLink, MatButtonModule, MatButtonToggleModule, MatChipsModule, MatMenuModule],
+  imports: [BodySky, TimelineView, DetailPanel, GlanceBoard, LevelPage, Suggestions, EventsPanel, KeepScroll, TPipe, Icon, Glyph, RouterLink, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="stage" [attr.data-view]="view()" [class.has-full]="!!full()" [style.--split]="split() + '%'">
-      <app-body-sky
+    <div class="stage" [class.has-full]="!!full()" [class.phone]="nav3d().phone" [class.covered]="nav3d().phone && section() !== null" [style.--split]="split() + '%'">
+      <app-body-sky #sky
         [moment]="store.moment()"
-        [selectedEvent]="selectedEvent()"
-        [selectedNode]="selectedNode()"
+        [selectedEvent]="lit()"
+        [selectedNode]="litNode()"
         [relations]="store.relations()"
         [layers]="layerIds()"
+        [phone]="nav3d().phone"
+        [show]="nav.place().query['strato'] ?? null"
+        [paused]="!!full() || (nav3d().phone && section() !== null)"
         (closeUp)="onCloseUp($event)"
-        (nodePick)="open({ type: 'node', id: $event })"
+        (nodePick)="nav.go(['corpo', $event])"
         (pick)="onSkyPick($event)" />
 
       <button type="button" class="schools-btn" [matMenuTriggerFor]="schoolsMenu">
@@ -75,180 +82,83 @@ function savedSplit(): number {
         (keydown.arrowLeft)="setSplit(split() + 2)" (keydown.arrowRight)="setSplit(split() - 2)"></div>
 
       <aside class="panel">
-        <nav class="tabs" role="tablist">
-          @for (t of tabs; track t) {
-            <button type="button" role="tab" [attr.aria-selected]="tab() === t" [class.on]="tab() === t" (click)="showTab(t)">{{ 'home.sec.' + t | t }}</button>
-          }
-        </nav>
-        <!-- 1. Glance: the day, the week, the long stories (one card each) -->
-        <section class="sec sec-glance" role="tabpanel" [class.off]="tab() !== 'glance'" [class.full]="full() === 'glance'">
-          <header class="sec-head">
-            <span class="d-kicker">{{ 'home.sec.glance' | t }}</span>
-            <span class="sec-sub">{{ dayLabel() }}</span>
-            <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="toggleFull('glance')" [attr.aria-label]="'timeline.full' | t"><app-icon [name]="full() === 'glance' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
-            </span>
-          </header>
-          <div class="sec-body cards" [class.focus]="!!openCard()">
-            <article class="card day" [class.open]="openCard() === 'day'" (click)="openCard.set('day')">
-              @if (openCard() === 'day') { <button type="button" class="card-back" (click)="$event.stopPropagation(); openCard.set(null)"><app-icon name="chevron_left" [size]="18" /> {{ 'home.allCards' | t }}</button> }
-              <p class="d-label">{{ 'home.card.day' | t }}</p>
-              @if (glance()?.narration; as n) {
-                <h3>{{ n.headline }}</h3>
-                @for (p of n.paragraphs; track $index) { <p>{{ p.text }}</p> }
-                <button type="button" matButton="tonal" class="small" (click)="$event.stopPropagation(); writeGlance(true)" [disabled]="glanceBusy()">{{ (glanceBusy() ? 'home.aiBusy' : 'home.aiAgain') | t }}</button>
-              } @else {
-                <h3>{{ staticHeadline() }}</h3>
-                @if (glance()?.enabled) {
-                  <button type="button" matButton="tonal" class="small" (click)="$event.stopPropagation(); writeGlance()" [disabled]="glanceBusy()"><app-icon name="auto_awesome" [size]="15" /> {{ (glanceBusy() ? 'home.aiBusy' : 'home.aiAsk') | t }}</button>
-                } @else {
-                  <a routerLink="/profilo" matButton="tonal" class="small">{{ 'home.aiSetup' | t }}</a>
-                }
-              }
-              @if (glanceError()) { <p class="error">{{ glanceError() }}</p> }
-            </article>
-            @for (t of themes(); track t.id) {
-              <article class="card theme" [class.open]="openCard() === t.id" (click)="openCard.set(t.id)" [style.--i]="$index + 1">
-                @if (openCard() === t.id) { <button type="button" class="card-back" (click)="$event.stopPropagation(); openCard.set(null)"><app-icon name="chevron_left" [size]="18" /> {{ 'home.allCards' | t }}</button> }
-                <p class="d-label">{{ 'home.card.theme' | t }} · {{ span(t.start, t.end) }}</p>
-                @if (t.narration; as n) {
-                  <h3>{{ n.headline }}</h3>
-                  @for (p of n.paragraphs; track $index) { <p>{{ p.text }}</p> }
-                } @else {
-                  <h3>{{ t.title }}</h3>
-                }
-                <mat-chip-set class="members">
-                  @for (m of t.members.slice(0, 5); track m.id) {
-                    <mat-chip (click)="$event.stopPropagation(); open({ type: 'event', event: m })">{{ m.title }}</mat-chip>
-                  }
-                </mat-chip-set>
-                @if (glance()?.enabled) {
-                  <button type="button" matButton="tonal" class="small" (click)="$event.stopPropagation(); writeTheme(t.id, !!t.narration)" [disabled]="themeBusy() === t.id">
-                    {{ (themeBusy() === t.id ? 'home.aiBusy' : t.narration ? 'home.aiAgain' : 'home.aiAsk') | t }}
-                  </button>
-                }
-              </article>
+        @if (!nav3d().phone) {
+          <nav class="tabs" role="tablist">
+            @for (t of tabs; track t.key) {
+              <button type="button" role="tab" [attr.aria-selected]="tab() === t.key" [class.on]="tab() === t.key" (click)="nav.go(t.path)">{{ t.label | t }}</button>
             }
-            @if (week()?.narration; as w) {
-              <article class="card" [class.open]="openCard() === 'week'" (click)="openCard.set('week')">
-                @if (openCard() === 'week') { <button type="button" class="card-back" (click)="$event.stopPropagation(); openCard.set(null)"><app-icon name="chevron_left" [size]="18" /> {{ 'home.allCards' | t }}</button> }
-                <p class="d-label">{{ 'home.week' | t }}</p>
-                <h3>{{ w.headline }}</h3>
-                @for (p of w.paragraphs; track $index) { <p>{{ p.text }}</p> }
-              </article>
+            <button type="button" class="tab-full" (click)="toggleFull()" [attr.aria-label]="'timeline.full' | t"><app-icon [name]="full() ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
+          </nav>
+        }
+        <section class="sec" [class.off]="section() !== 'oggi'">
+          <div class="sec-body" appKeepScroll>
+            @if (level(); as l) {
+              <app-level-page [kind]="l.kind" [subject]="l.subject" [story]="story()" />
+            } @else {
+              <app-glance-board [stories]="themes()" [fallback]="staticHeadline()" />
             }
           </div>
         </section>
-
-        <!-- 2. Selection: what is picked (in the 3D, an event, a node) with its relations -->
-        <section class="sec sec-sel" role="tabpanel" [class.off]="tab() !== 'sel'" [class.full]="full() === 'sel'">
-            <header class="sec-head">
-              <span class="d-kicker">{{ 'home.sec.sel' | t }}</span>
-              <span class="sec-actions">
-                <button matIconButton class="icon-btn" (click)="toggleFull('sel')"><app-icon [name]="full() === 'sel' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
-                <button matIconButton class="icon-btn" (click)="selection.set(null)" [attr.aria-label]="'common.close' | t"><app-icon name="close" [size]="16" /></button>
-              </span>
-            </header>
-            <div class="sec-body list">
-              @if (selection(); as sel) {
-                <app-detail [sel]="sel" [events]="allEvents()" [window]="tlWindow()" (select)="open($event)" />
-              } @else {
-                <p class="muted">{{ 'home.selectHint' | t }}</p>
-              }
-            </div>
-          </section>
-
-        <!-- 3. Events now: the facts on the left, the readings they cause on the right -->
-        <section class="sec sec-events" role="tabpanel" [class.off]="tab() !== 'events'" [class.full]="full() === 'events'">
-          <header class="sec-head">
-            <span class="d-kicker">{{ 'home.sec.events' | t }}</span>
-            <span class="sec-sub">{{ 'home.eventsTitle' | t: { n: active().length } }}</span>
-            <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="toggleFull('events')"><app-icon [name]="full() === 'events' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
-            </span>
-          </header>
-          <div class="sec-body flow">
-            @if (upcoming().length) {
-              <p class="d-label group">{{ 'home.upcoming' | t }}</p>
-              @for (u of upcoming(); track u.event.id) {
-                <button type="button" class="row" (click)="open({ type: 'event', event: u.event })">
-                  <app-glyph [key]="'kind:' + u.event.kind" [size]="30" />
-                  <span class="row-main"><b>{{ u.event.title }}</b><span>{{ u.inDays }}@if (u.event.frequency?.label) { · {{ u.event.frequency?.label }} }</span></span>
-                </button>
-              }
-            }
-            <div class="flow-cols"><span class="d-label">{{ 'home.flow.facts' | t }}</span><span></span><span class="d-label">{{ 'home.flow.readings' | t }}</span></div>
-            @for (g of tiers(); track g.tier) {
-              <button type="button" class="tier-head" (click)="toggleTier(g.tier)">
-                <span class="d-label">{{ 'home.tier.' + g.tier | t }}</span><span class="count">{{ g.items.length + g.loose.length }}</span>
-                <app-icon [name]="tierOpen(g.tier) ? 'expand_more' : 'chevron_right'" [size]="16" />
-              </button>
-              @if (tierOpen(g.tier)) {
-                @for (it of g.items; track it.fact.id) {
-                  <div class="flow-row" [class.alone]="!it.readings.length">
-                    <button type="button" class="node fact" [class.on]="selectedEvent()?.id === it.fact.id" (click)="open({ type: 'event', event: it.fact })" [style.--c]="kindColor(it.fact)">
-                      <app-glyph [key]="'kind:' + it.fact.kind" [size]="28" /><b>@if (it.fact.frequency?.once) { <span class="once">★</span> }{{ it.fact.title }}</b><span>{{ sub(it.fact) }}</span>
-                    </button>
-                    <span class="wire"></span>
-                    <div class="outs">
-                      @for (r of it.readings.slice(0, openFacts().has(it.fact.id) ? 99 : 3); track r.id) {
-                        <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                          <app-glyph [key]="'school:' + r.school" [size]="28" /><b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
-                        </button>
-                      }
-                      @if (it.readings.length > 3 && !openFacts().has(it.fact.id)) {
-                        <button type="button" class="more" (click)="openFact(it.fact.id)">{{ 'home.moreReadings' | t: { n: it.readings.length - 3 } }}</button>
-                      }
-                    </div>
-                  </div>
-                }
-                @for (r of g.loose; track r.id) {
-                  <div class="flow-row">
-                    <span class="node source"><app-glyph [key]="'kind:' + r.kind" [size]="28" /><b>{{ r.title }}</b><span>{{ 'home.flow.signal' | t }}</span></span>
-                    <span class="wire"></span>
-                    <div class="outs">
-                      <button type="button" class="node reading" [class.on]="selectedEvent()?.id === r.id" (click)="open({ type: 'event', event: r })" [style.--c]="valence(r)">
-                        <app-glyph [key]="'school:' + r.school" [size]="28" /><b>{{ r.name }}</b><span><em class="fam" [style.color]="color(r.school ?? '')">{{ store.schoolName(r.school) }}</em> {{ r.valenceLabel }}</span>
-                      </button>
-                    </div>
-                  </div>
-                }
-              }
-            }
-            @if (!active().length) { <p class="muted">{{ 'home.nothing' | t }}</p> }
+        <section class="sec" [class.off]="section() !== 'dal-diario'">
+          <div class="sec-body" appKeepScroll>@if (section() === 'dal-diario') { <app-suggestions (light)="lighted.set($event)" /> }</div>
+        </section>
+        <section class="sec" [class.off]="section() !== 'detail'">
+          <div class="sec-body" appKeepScroll>
+            @if (selection(); as sel) { <app-detail [sel]="sel" [events]="allEvents()" [window]="tlWindow()" (select)="open($event)" /> }
+            @else if (missing()) { <p class="muted">{{ missing() }}</p> }
           </div>
         </section>
-
-        <!-- 3. Timeline -->
-        <section class="sec sec-time" role="tabpanel" [class.off]="tab() !== 'time'" [class.full]="full() === 'time'">
-          <header class="sec-head">
-            <span class="d-kicker">{{ 'home.sec.time' | t }}</span>
-            <span class="sec-actions">
-              <button matIconButton class="icon-btn" (click)="toggleFull('time')"><app-icon [name]="full() === 'time' ? 'close_fullscreen' : 'open_in_full'" [size]="16" /></button>
-            </span>
-          </header>
+        <section class="sec" [class.off]="section() !== 'eventi'">
+          <div class="sec-body" appKeepScroll>
+            <app-events [events]="active()" [upcoming]="upcomingEvents()" [selectedId]="selectedEvent()?.id ?? null" [full]="full() && !nav3d().phone" [phone]="nav3d().phone"
+              (pick)="open({ type: 'event', event: $event })" (hover)="hovered.set($event)" />
+          </div>
+        </section>
+        <section class="sec" [class.off]="section() !== 'tempo'">
           <div class="sec-body tl">
             <app-timeline
               [data]="merged()"
               [journal]="journal()"
-              [at]="store.instant()"
+              [at]="store.at()"
+              [start]="tlStart()"
+              [phone]="nav3d().phone"
+              [tools]="nav.sheet() === 'controlli'"
               [loadedYears]="loadedYears()"
               [loadingYears]="tl.loadingYears()"
               [selectedId]="selectedEvent()?.id ?? null"
               (pick)="open({ type: 'event', event: $event })"
-              (focusEvent)="full.set(null); open({ type: 'event', event: $event })"
+              (windowChange)="onWindow($event)"
               (setAt)="store.at.set($event)"
               (fetchYear)="fetchYear($event)" />
           </div>
         </section>
       </aside>
 
-      <nav class="m-switch d-seg">
-        <button type="button" [class.on]="view() === 'body'" (click)="view.set('body')"><app-icon name="accessibility_new" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'glance'" (click)="view.set('glance'); showTab('glance')"><app-icon name="auto_awesome" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'events'" (click)="view.set('events'); showTab('events')"><app-icon name="menu_book" [size]="17" /></button>
-        <button type="button" [class.on]="view() === 'time'" (click)="view.set('time'); showTab('time')"><app-icon name="timeline" [size]="17" /></button>
-      </nav>
+      @if (nav3d().phone && (section() === null || section() === 'tempo')) {
+        <button type="button" class="fab" (click)="nav.sheet() ? nav.close('foglio') : nav.openSheet('controlli')" [attr.aria-label]="'nav.controls' | t"><app-icon name="tune" [size]="22" /></button>
+      }
+      @if (nav3d().phone && nav.sheet() === 'controlli' && section() === null) {
+        <div class="scrim" (click)="nav.close('foglio')"></div>
+        <div class="sheet">
+          <div class="sheet-row">
+            <button type="button" [class.on]="!sky.solarView()" (click)="sky.view('sky')">{{ 'sky.view.sky' | t }}</button>
+            <button type="button" [class.on]="sky.solarView()" (click)="sky.view('solar')">{{ 'sky.view.solar' | t }}</button>
+          </div>
+          <div class="sheet-grid">
+            @for (o of sky.overlayDefs; track o.key) {
+              <button type="button" [class.on]="sky.overlayList().includes(o.key)" (click)="sky.toggleOverlay(o.key)"><app-glyph [key]="'overlay:' + o.key" [size]="28" />{{ 'sky.overlay.' + o.key | t }}</button>
+            }
+          </div>
+          @if (closeUp()) {
+            <div class="sheet-row">@for (l of layerGroups; track l.key) { <button type="button" [class.on]="layer() === l.key" (click)="layer.set(l.key)">{{ 'home.layer.' + l.key | t }}</button> }</div>
+          }
+          <div class="sheet-grid">
+            @for (s of store.catalog()?.schools ?? []; track s.id) {
+              <button type="button" [class.on]="store.profile()?.schools?.includes(s.id)" (click)="store.toggleSchool(s.id)"><app-glyph [key]="'school:' + s.id" [size]="28" />{{ s.name }}</button>
+            }
+          </div>
+        </div>
+      }
 
       @if (store.loaded() && !store.profile()) {
         <div class="empty">
@@ -279,7 +189,7 @@ function savedSplit(): number {
     .school-row.off .switch::after { right: 14px; }
     .groups { position: absolute; top: 50%; transform: translateY(-50%); right: calc(var(--panel-w) + var(--gap)); z-index: 4; display: grid; gap: 4px; animation: rise-in 0.3s var(--ease) both; }
     .groups button { background: var(--surface); border: 1px solid var(--line); border-radius: 999px; color: var(--muted); padding: 7px 14px; cursor: pointer; font: 600 12.5px var(--font-ui); }
-    .groups button.on { color: var(--text); background: var(--isu-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+    .groups button.on { color: var(--text); background: var(--primary-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
     @keyframes rise-in { from { opacity: 0; } to { opacity: 1; } }
     .splitter { position: absolute; top: var(--head); bottom: var(--gap); right: calc(var(--panel-w) - 9px); width: 10px; z-index: 6; cursor: col-resize; touch-action: none; }
     .splitter::after { content: ''; position: absolute; left: 3px; top: 50%; height: 56px; width: 4px; transform: translateY(-50%); border-radius: 2px; background: var(--line-strong); transition: background 0.2s, height 0.2s; }
@@ -287,99 +197,37 @@ function savedSplit(): number {
     .stage.has-full .schools-btn, .stage.has-full .groups, .stage.has-full .splitter { display: none; }
 
     .panel { position: absolute; top: calc(var(--head) + 4px); right: var(--gap); bottom: var(--gap); width: calc(var(--panel-w) - var(--gap)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
-    .stage.has-full .panel { left: var(--gap); width: auto; }
+    .stage.has-full .panel { left: 0; right: 0; bottom: 0; top: var(--head); width: auto; gap: 0; }
+    .stage.has-full .sec, .stage.phone .sec { border: 0; border-radius: 0; background: var(--bg); }
+    .stage.has-full .tabs { border-radius: 0; border-width: 0 0 1px; }
     .tabs { flex: 0 0 auto; display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
-    .tabs button { flex: 1; background: transparent; border: 0; border-radius: 999px; padding: 8px 6px; color: var(--muted); cursor: pointer;
-      font: 700 10px var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; transition: background 0.2s var(--ease), color 0.2s; }
+    .tabs button { flex: 1; background: transparent; border: 0; border-radius: 999px; padding: 8px 6px; color: var(--muted); cursor: pointer; font: 600 13px var(--font-ui); }
     .tabs button:hover { color: var(--text); }
-    .tabs button.on { background: var(--isu-soft); color: var(--accent); }
+    .tabs button.on { background: var(--primary-soft); color: var(--primary); }
+    .tabs .tab-full { flex: 0 0 40px; }
     .sec { flex: 1 1 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
     .sec.off { display: none; }
-    .sec-body { animation: rise 0.35s var(--ease) both; }
-    .sec-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line); }
-    .sec-sub { font-size: 12.5px; color: var(--muted); }
-    .sec-actions { margin-left: auto; display: flex; gap: 2px; }
-    .icon-btn { color: var(--muted); --mat-icon-button-state-layer-size: 34px; padding: 5px; }
-    .sec-body { flex: 1; min-height: 0; overflow: auto; }
+    .sec-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
+    .sec-body.tl { padding: 0; display: flex; overflow: hidden; }
+    .tl app-timeline { flex: 1; min-width: 0; min-height: 0; }
 
-    /* Glance: a grid of compact cards (mobile first); one click opens a card on its own. */
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; padding: 12px; align-content: start; overflow-y: auto; }
-    .card { background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--r-m); padding: 14px 16px; display: grid; gap: 8px; align-content: start;
-      cursor: pointer; transition: border-color 0.25s var(--ease), transform 0.25s var(--ease); animation: rise 0.4s var(--ease) both; animation-delay: calc(var(--i, 0) * 45ms); }
-    .card:hover { border-color: color-mix(in srgb, var(--accent) 45%, transparent); transform: translateY(-2px); }
-    .card.theme { border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
-    .card:not(.open) p:not(.d-label) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-    .card:not(.open) p:not(.d-label) ~ p:not(.d-label), .card:not(.open) .members, .card:not(.open) .d-btn { display: none; }
-    .cards.focus { grid-template-columns: 1fr; }
-    .cards.focus .card:not(.open) { display: none; }
-    .card.open { cursor: default; transform: none; max-width: 70ch; }
-    .card-back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; background: transparent; border: 0; color: var(--accent); cursor: pointer; font: 600 12.5px var(--font-ui); padding: 0; }
-    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-    .card h3 { margin: 0; font: 500 15px/1.4 var(--font-title); letter-spacing: -0.01em; }
-    .card p { margin: 0; line-height: 1.6; font-size: 14px; }
-    .card .d-btn { justify-self: start; }
-    .members { display: flex; flex-wrap: wrap; gap: 6px; }
-    .members mat-chip { cursor: pointer; }
-    .small { justify-self: start; }
-    .error { color: var(--danger) !important; font-size: 13px; }
-
-    .list { padding: 8px 12px 14px; display: grid; gap: 2px; align-content: start; }
-    .group { margin: 10px 4px 4px; }
-    .tier-head { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 6px 4px; background: transparent; border: 0; border-top: 1px solid var(--line); color: var(--muted); cursor: pointer; text-align: left; }
-    .tier-head .count { font: 12px var(--font-mono); color: var(--faint); }
-    .tier-head app-icon { margin-left: auto; }
-    .fact { display: grid; gap: 1px; }
-    .row { animation: rise 0.3s var(--ease) both; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; background: transparent; border: 0; border-radius: var(--r-s); padding: 7px 8px 7px 6px; color: var(--text); cursor: pointer; font: inherit; transition: background 0.2s var(--ease); }
-    .row:hover { background: var(--surface-raised); }
-    .row.reading { margin-left: 18px; padding-top: 4px; padding-bottom: 4px; }
-    .row.reading b { font-size: 12.5px; font-weight: 500; }
-    .row.loose { margin-left: 0; }
-    .row-main { display: grid; gap: 1px; min-width: 0; }
-    .row-main b { font-weight: 600; font-size: 13.5px; }
-    .row-main span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .fam { font-style: normal; font: 700 8.5px var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; margin-right: 4px; color: var(--accent); }
-    .more { margin-left: 24px; justify-self: start; background: transparent; border: 0; color: var(--accent); font: 600 12px var(--font-ui); cursor: pointer; padding: 2px 6px; }
-    .once, .node .once { color: var(--gold); margin-right: 4px; }
-    .back { justify-self: start; display: inline-flex; align-items: center; gap: 2px; background: transparent; border: 0; color: var(--accent); cursor: pointer; font: 600 13px var(--font-ui); padding: 4px 0 10px; }
-    .sec-sel { border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
-    /* Facts → readings: two columns joined by wires. */
-    .flow { padding: 8px 12px 14px; display: grid; gap: 4px; align-content: start; }
-    .flow-cols { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.15fr); margin: 6px 0 0; }
-    .flow-row { display: grid; grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.15fr); align-items: center; animation: rise 0.3s var(--ease) both; }
-    .flow-row.alone .wire { visibility: hidden; }
-    .wire { align-self: stretch; position: relative; }
-    .wire::before { content: ''; position: absolute; left: 0; right: 50%; top: 50%; border-top: 1px solid var(--line-strong); }
-    .outs { display: grid; gap: 3px; position: relative; padding-left: 10px; border-left: 1px solid var(--line-strong); }
-    .outs .node { position: relative; }
-    .outs .node::before { content: ''; position: absolute; left: -11px; width: 10px; top: 50%; border-top: 1px solid var(--line-strong); }
-    .flow-row.alone .outs { border-left: 0; }
-    .node { display: grid; gap: 1px; text-align: left; min-width: 0; background: var(--surface-raised); border: 1px solid var(--line); border-left: 3px solid var(--c, var(--line-strong));
-      border-radius: var(--r-s); padding: 6px 9px; color: var(--text); cursor: pointer; font: inherit; transition: border-color 0.2s var(--ease), background 0.2s var(--ease); }
-    .node:has(> app-glyph) { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-content: center; }
-    .node > app-glyph { grid-row: 1 / span 2; align-self: center; }
-    .node:hover, .node.on { background: var(--isu-soft); }
-    .node b { font-weight: 600; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
-    .node span { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .node.source { cursor: default; border-style: dashed; border-left-style: solid; }
-    .node.reading b { font-weight: 500; }
-    .tl { display: flex; }
-    .tl app-timeline { flex: 1; min-height: 0; }
-
+    .fab { position: absolute; right: 14px; bottom: 14px; width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface-solid); color: var(--accent); z-index: 8; display: grid; place-items: center; cursor: pointer; }
+    .scrim { position: absolute; inset: 0; z-index: 9; }
+    .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; max-height: 70%; overflow-y: auto; display: grid; gap: 14px; padding: 18px 16px; background: var(--surface-solid); border-radius: 20px 20px 0 0; }
+    .sheet button { min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font: 500 13px var(--font-ui); text-align: left; cursor: pointer; }
+    .sheet button.on { border-color: var(--primary); color: var(--text); background: var(--primary-soft); }
+    .sheet button:not(.on) app-glyph { opacity: 0.4; filter: grayscale(1); }
+    .sheet-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .sheet-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; background: color-mix(in srgb, var(--bg) 86%, transparent); z-index: 9; padding: 20px; }
 
-    .m-switch { display: none; }
-    @media (max-width: 900px) {
-      /* Mobile: one thing at a time over the 3D (body, glance, events, time), switched at the bottom. */
-      :host { --gap: 10px; --bar: 52px; --head: var(--gap); margin-top: 0; height: calc(100dvh - var(--topbar-h, 56px) - var(--top-pad, 0px)); }
-      app-body-sky { inset: 0 !important; }
+    @media (max-width: 820px) {
+      :host { margin-top: 0; height: calc(100dvh - var(--phone-top) - var(--phone-bar)); }
       .stage { --panel-w: 0px; }
-      .splitter { display: none; }
-      .groups { right: var(--gap); }
-      .panel { left: var(--gap); width: auto; bottom: calc(var(--gap) + var(--bar)); display: none; }
-      .stage:not([data-view='body']) .panel { display: flex; }
-      .stage:not([data-view='body']) .schools-btn, .stage:not([data-view='body']) .groups { display: none; }
-      .sec-actions { display: none; }
-      .m-switch { display: inline-flex; position: absolute; left: 50%; transform: translateX(-50%); bottom: var(--gap); z-index: 9; background: var(--surface); }
+      .splitter, .schools-btn, .groups { display: none; }
+      .panel { inset: 0; width: auto; display: none; }
+      .stage.covered .panel { display: flex; }
+      .stage.covered app-body-sky { visibility: hidden; }
     }
   `,
 })
@@ -389,44 +237,70 @@ export class Home implements OnDestroy {
   private readonly api = inject(Api);
   private readonly i18n = inject(I18n);
 
-  protected readonly selection = signal<Selection>(null);
-  /** Mobile only: which of the three things fills the screen. */
-  protected readonly view = signal<'body' | 'glance' | 'events' | 'time'>('body');
-  /** Desktop: which section fills the screen (the 3D hides), and which are folded. */
-  protected readonly full = signal<'glance' | 'sel' | 'events' | 'time' | null>(null);
-  protected readonly tabs = ['glance', 'sel', 'events', 'time'] as const;
-  protected readonly tab = signal<'glance' | 'sel' | 'events' | 'time'>('glance');
-  protected readonly themes = signal<ThemeView[]>([]);
-  protected readonly openCard = signal<string | null>(null);
-  protected readonly themeBusy = signal<string | null>(null);
-  private readonly tierClosed = signal(new Set<number>([4]));
-  protected readonly openFacts = signal(new Set<string>());
-
-  /** The events now by tier; each fact with the readings that read it; readings without a fact on their own. */
-  protected readonly tiers = computed(() => {
-    const ev = this.active();
-    const facts = ev.filter((e) => e.family === 'fact');
-    const ids = new Set(facts.map((f) => f.id));
-    const under = new Map<string, DEvent[]>();
-    const loose: DEvent[] = [];
-    for (const r of ev.filter((e) => e.family === 'reading')) {
-      const parent = r.factIds.find((id) => ids.has(id));
-      if (parent) under.set(parent, [...(under.get(parent) ?? []), r]);
-      else loose.push(r);
-    }
-    return [1, 2, 3, 4]
-      .map((tier) => ({
-        tier,
-        items: facts.filter((f) => f.tier === tier).sort((a, b) => b.score - a.score)
-          .map((fact) => ({ fact, readings: (under.get(fact.id) ?? []).sort((a, b) => b.weight - a.weight) })),
-        loose: loose.filter((r) => r.tier === tier).sort((a, b) => b.score - a.score),
-      }))
-      .filter((g) => g.items.length || g.loose.length);
+  protected readonly nav = inject(Nav);
+  private readonly mobile = toSignal(new Observable<boolean>((o) => {
+    const m = matchMedia('(max-width: 820px)');
+    const on = () => o.next(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }), { initialValue: matchMedia('(max-width: 820px)').matches });
+  protected readonly nav3d = computed(() => ({ phone: this.mobile() }));
+  private readonly place = computed(() => this.nav.place());
+  protected readonly tabs = [
+    { key: 'oggi', path: ['oggi'], label: 'nav.area.oggi' }, { key: 'dal-diario', path: ['oggi', 'dal-diario'], label: 'nav.dalDiario' },
+    { key: 'eventi', path: ['eventi'], label: 'nav.area.eventi' }, { key: 'tempo', path: ['tempo'], label: 'nav.area.tempo' },
+  ];
+  /** What the panel shows; null = only the 3D (a phone on Cielo or Corpo). */
+  protected readonly section = computed<'oggi' | 'dal-diario' | 'detail' | 'eventi' | 'tempo' | null>(() => {
+    const { area, parts } = this.place();
+    if (area === 'oggi') return parts[0] === 'dal-diario' ? 'dal-diario' : 'oggi';
+    if (parts[0] && (area === 'cielo' || area === 'corpo' || area === 'eventi')) return 'detail';
+    if (area === 'eventi' || area === 'tempo') return area;
+    return this.mobile() ? null : 'oggi';
   });
-  protected readonly glanceOpen = signal(false);
+  protected readonly tab = computed(() => { const s = this.section(); return s === 'detail' ? (this.place().area === 'eventi' ? 'eventi' : null) : s; });
+  protected readonly full = computed(() => this.place().query['pieno'] === '1' && !this.mobile());
+  protected readonly level = computed(() => {
+    const { area, parts } = this.place();
+    if (area !== 'oggi' || !parts[0]) return null;
+    if (parts[0] === 'storia') return parts[1] ? { kind: 'story', subject: parts[1] } : null;
+    const l = LEVELS.find((x) => x.path === parts[0]);
+    return l ? { kind: l.kind, subject: parts[1] ?? 'now' } : null;
+  });
+  protected readonly story = computed(() => { const l = this.level(); return l?.kind === 'story' ? (this.themes().find((t) => t.id === l.subject) ?? null) : null; });
+  /** Events opened by a link, fetched because no loaded window has them. */
+  private readonly fetched = signal(new Map<string, DEvent | null>());
+  protected readonly selection = computed<Selection>(() => {
+    const { area, parts } = this.place();
+    const id = parts[0];
+    if (!id) return null;
+    if (area === 'corpo') return this.store.node(id) ? { type: 'node', id } : null;
+    if (area === 'eventi') {
+      const e = this.allEvents().find((x) => x.key === id) ?? this.fetched().get(id);
+      return e ? { type: 'event', event: e } : null;
+    }
+    if (area === 'cielo') {
+      const cut = id.indexOf('~');
+      const kind = (cut > 0 ? id.slice(0, cut) : 'planet') as SkyPick['kind'];
+      const key = cut > 0 ? id.slice(cut + 1) : id;
+      return { type: 'sky', pick: { kind, id: key, name: parts[1] ?? this.i18n.t(`planet.${key}`) } };
+    }
+    return null;
+  });
+  protected readonly missing = computed(() => (this.place().area === 'eventi' && this.fetched().get(this.place().parts[0]) === null ? this.i18n.t('events.gone') : null));
+  protected readonly hovered = signal<DEvent | null>(null);
+  /** The suggestion under the pointer or open: its event and its node light up. */
+  protected readonly lighted = signal<{ event: DEvent; node: string } | null>(null);
+  private readonly suggested = computed(() => (this.section() === 'dal-diario' ? this.lighted() : null));
+  protected readonly lit = computed(() => this.suggested()?.event ?? this.hovered() ?? this.selectedEvent());
+  protected readonly tlStart = computed(() => {
+    const { area, query } = this.place();
+    const [from, to] = [Date.parse(query['da']), Date.parse(query['a'])];
+    return area === 'tempo' && to > from ? { from, to } : null;
+  });
+  protected readonly upcomingEvents = computed(() => this.upcoming().map((u) => u.event));
+  protected readonly themes = signal<ThemeView[]>([]);
   protected readonly upcoming = signal<Upcoming[]>([]);
-  protected readonly week = signal<GlanceState | null>(null);
-  protected readonly weekOpen = signal(false);
   /** Which layers of body nodes the 3D shows. */
   protected readonly layerGroups = [
     { key: 'all', ids: null },
@@ -446,10 +320,8 @@ export class Home implements OnDestroy {
   protected readonly loadedYears = computed(() => [...this.tl.years().keys()]);
   protected readonly selectedEvent = computed(() => { const s = this.selection(); return s?.type === 'event' ? s.event : null; });
   protected readonly selectedNode = computed(() => { const s = this.selection(); return s?.type === 'node' ? s.id : null; });
-  protected readonly journal = signal<JournalDay[]>([]);
-  protected readonly glance = signal<GlanceState | null>(null);
-  protected readonly glanceBusy = signal(false);
-  protected readonly glanceError = signal<string | null>(null);
+  protected readonly litNode = computed(() => this.suggested()?.node ?? this.selectedNode());
+  protected readonly journal = signal<JournalDaySummary[]>([]);
   protected readonly tlWindow = computed(() => { const d = this.merged(); return d ? { from: new Date(d.from), to: new Date(d.to) } : null; });
   protected readonly allEvents = computed(() => {
     const byId = new Map<string, DEvent>();
@@ -460,19 +332,10 @@ export class Home implements OnDestroy {
 
   /** The events going on at the instant: facts by rarity, readings by weight. */
   protected readonly active = computed(() => this.store.moment()?.events ?? []);
-  protected readonly facts = computed(() =>
-    this.active().filter((e) => e.family === 'fact').sort((a, b) => rank(b) - rank(a)).slice(0, 14));
-  protected readonly readingGroups = computed(() => {
-    const by = new Map<string, DEvent[]>();
-    for (const e of this.active().filter((x) => x.family === 'reading')) by.set(e.owner, [...(by.get(e.owner) ?? []), e]);
-    return [...by.entries()].map(([school, list]) => ({ school, events: list.sort((a, b) => b.weight - a.weight).slice(0, 8) }));
-  });
-  protected readonly rare = computed(() => this.facts().find((e) => e.frequency?.once) ?? null);
   protected readonly staticHeadline = computed(() => this.i18n.t('home.staticHeadline', { n: this.active().length }));
-  protected readonly dayLabel = computed(() => this.i18n.date(this.store.instant(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+  private readonly dayKey = computed(() => dayKey(this.store.instant()));
 
   private clock = 0;
-  private seq = 0;
 
   constructor() {
     effect(() => {
@@ -497,25 +360,35 @@ export class Home implements OnDestroy {
     effect(() => {
       const p = this.store.profile();
       untracked(() => {
-        if (p) this.api.journal(p.id).then((j) => this.journal.set(j)).catch(() => undefined);
+        if (p) this.api.journalDays(p.id).then((j) => this.journal.set(j)).catch(() => undefined);
       });
     });
     effect(() => {
-      const p = this.store.profile();
-      const day = dayKey(this.store.instant());
-      untracked(() => {
-        this.glanceError.set(null);
-        if (p) this.api.glance(p.id, day).then((g) => this.glance.set(g)).catch(() => this.glance.set(null));
-        void this.loadThemes();
-      });
+      this.store.profile();
+      this.dayKey();
+      untracked(() => void this.loadThemes());
     });
     effect(() => {
       const p = this.store.profile();
       untracked(() => {
         if (!p) return;
         void this.loadUpcoming();
-        this.api.week(p.id).then((w) => this.week.set(w)).catch(() => undefined);
       });
+    });
+    // An event asked by its key, and the name of what is open for the breadcrumb.
+    effect(() => {
+      const { area, parts } = this.place();
+      const id = this.store.profile()?.id;
+      const key = parts[0];
+      if (area !== 'eventi' || !key || !id || this.selection() || this.fetched().has(key)) return;
+      untracked(() => this.api.event(id, key).then((e) => this.fetched.update((m) => new Map(m).set(key, e))).catch(() => this.fetched.update((m) => new Map(m).set(key, null))));
+    });
+    effect(() => {
+      const s = this.selection();
+      const st = this.story();
+      if (!(HOME_AREAS as readonly string[]).includes(this.place().area)) return;
+      const name = s?.type === 'event' ? s.event.title : s?.type === 'sky' ? s.pick.name : st ? (st.narration?.headline ?? st.title) : null;
+      untracked(() => { if (this.place().parts[0] !== 'dal-diario') this.nav.leaf.set(name); });
     });
     let ticks = 0;
     this.clock = window.setInterval(() => {
@@ -528,31 +401,20 @@ export class Home implements OnDestroy {
     clearInterval(this.clock);
   }
 
-  protected toggleFull(k: 'glance' | 'sel' | 'events' | 'time'): void {
-    this.full.set(this.full() === k ? null : k);
-  }
-  /** Opens only this section and folds all the others. */
-  protected showTab(t: 'glance' | 'sel' | 'events' | 'time'): void {
-    this.tab.set(t);
-    if (this.full()) this.full.set(t);
-  }
-  protected tierOpen(t: number): boolean {
-    return !this.tierClosed().has(t);
-  }
-  protected toggleTier(t: number): void {
-    this.tierClosed.update((c) => { const n = new Set(c); if (n.has(t)) n.delete(t); else n.add(t); return n; });
-  }
-  protected openFact(id: string): void {
-    this.openFacts.update((c) => new Set(c).add(id));
-  }
-  protected span(a: string, b: string): string {
-    const f = (d: string) => this.i18n.date(d, { month: 'short', year: 'numeric' });
-    return `${f(a)} – ${f(b)}`;
+  protected toggleFull(): void {
+    if (this.full()) this.nav.close('pieno');
+    else this.nav.over({ pieno: 1 });
   }
 
   @HostListener('document:keydown.escape')
   protected escape(): void {
-    this.full.set(null);
+    if (this.full()) this.nav.close('pieno');
+  }
+
+  /** The timeline's window is part of its link. */
+  protected onWindow(w: { from: Date; to: Date }): void {
+    if (this.place().area !== 'tempo') return;
+    this.nav.adjust({ da: w.from.toISOString().slice(0, 16) + 'Z', a: w.to.toISOString().slice(0, 16) + 'Z' });
   }
 
   private async loadThemes(): Promise<void> {
@@ -560,28 +422,17 @@ export class Home implements OnDestroy {
     if (p) this.themes.set(await this.api.themes(p.id, this.store.instant().toISOString()).catch(() => []));
   }
 
-  protected async writeTheme(id: string, force: boolean): Promise<void> {
-    const p = this.store.profile();
-    if (!p) return;
-    this.themeBusy.set(id);
-    try {
-      const n = await this.api.writeTheme(p.id, id, this.store.instant().toISOString(), force);
-      this.themes.update((list) => list.map((t) => (t.id === id ? { ...t, narration: n } : t)));
-    } catch (e) {
-      this.glanceError.set(errorText(e));
-    } finally {
-      this.themeBusy.set(null);
-    }
-  }
-
   protected onSkyPick(p: SkyPick): void {
-    if (p.kind !== 'node') this.open({ type: 'sky', pick: p });
+    if (p.kind === 'planet') this.nav.go(['cielo', p.id]);
+    else if (p.kind !== 'node') this.nav.go(['cielo', `${p.kind}~${p.id}`, p.name]);
   }
 
   protected open(sel: Selection): void {
-    this.selection.set(sel);
-    this.showTab('sel');
-    this.view.set('events');
+    if (sel?.type === 'event') {
+      this.fetched.update((m) => new Map(m).set(sel.event.key, sel.event));
+      this.nav.go(['eventi', sel.event.key]);
+    } else if (sel?.type === 'node') this.nav.go(['corpo', sel.id]);
+    else if (sel?.type === 'sky') this.onSkyPick(sel.pick);
   }
 
   private gen = 0;
@@ -626,38 +477,6 @@ export class Home implements OnDestroy {
     }
   }
 
-  protected async writeWeek(): Promise<void> {
-    const p = this.store.profile();
-    if (!p) return;
-    this.glanceBusy.set(true);
-    try {
-      const n = await this.api.writeWeek(p.id);
-      this.week.update((w) => ({ enabled: true, auto: w?.auto ?? false, narration: n }));
-    } catch (e) {
-      this.glanceError.set(errorText(e));
-    } finally {
-      this.glanceBusy.set(false);
-    }
-  }
-
-  protected async writeGlance(force = false): Promise<void> {
-    const p = this.store.profile();
-    if (!p) return;
-    this.glanceBusy.set(true);
-    this.glanceError.set(null);
-    try {
-      const n = await this.api.writeGlance(p.id, dayKey(this.store.instant()), force);
-      this.glance.update((g) => ({ enabled: true, auto: g?.auto ?? false, narration: n }));
-    } catch (e) {
-      this.glanceError.set(errorText(e));
-    } finally {
-      this.glanceBusy.set(false);
-    }
-  }
-
-  protected sub(e: DEvent): string {
-    return [e.passesLabel, e.frequency?.label].filter(Boolean).join(' · ') || this.i18n.date(e.start) + ' → ' + this.i18n.date(e.end);
-  }
   /** The body's own filter lives only while the view is on the body. */
   protected onCloseUp(near: boolean): void {
     this.closeUp.set(near);
@@ -685,16 +504,6 @@ export class Home implements OnDestroy {
   protected color(id: string): string {
     return schoolColor(id);
   }
-  protected valence(e: DEvent): string {
-    return VALENCE_COLORS[e.valence ?? 'neutral'];
-  }
-  protected kindColor(e: DEvent): string {
-    return visualOf(e.kind).color;
-  }
-}
-
-function rank(e: DEvent): number {
-  return (e.frequency?.once ? 100 : 0) + (e.frequency?.everyDays ? Math.min(50, e.frequency.everyDays / 365) : 0) + e.peaks.length;
 }
 
 function dayKey(d: Date): string {

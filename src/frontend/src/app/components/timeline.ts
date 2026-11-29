@@ -4,7 +4,9 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatMenuModule } from '@angular/material/menu';
 import { I18n, TPipe } from '../core/i18n';
 import { Icon } from './icon';
-import { DEvent, JournalDay, Timeline } from '../core/models';
+import { DEvent, JournalDaySummary, Timeline } from '../core/models';
+import { toneColor } from '../core/journal-model';
+import { fontOf, ink, inkA } from '../core/theme';
 import { Store } from '../core/store';
 import { glyphUrl } from '../core/glyphs';
 import { drawSvg } from '../core/icon-paint';
@@ -64,7 +66,7 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
   imports: [TPipe, Icon, MatButtonModule, MatButtonToggleModule, MatMenuModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="tl-toolbar">
+    <div class="tl-toolbar" [class.sheet]="phone()" [hidden]="phone() && !tools()">
       <span class="d-label">{{ 'timeline.title' | t }}</span>
       <mat-button-toggle-group hideSingleSelectionIndicator [attr.aria-label]="'timeline.zoomLabel' | t">
         @for (z of zooms; track z.days) {
@@ -79,6 +81,7 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
         <button matButton="tonal" (click)="goToday()">{{ 'timeline.today' | t }}</button>
         <button matIconButton (click)="pan(0.5)" [attr.aria-label]="'timeline.forward' | t"><app-icon name="chevron_right" [size]="18" /></button>
       </span>
+      <button matIconButton (click)="reveal()" [attr.aria-label]="'timeline.reveal' | t" [title]="'timeline.reveal' | t"><app-icon name="my_location" [size]="18" /></button>
       <button matIconButton [matMenuTriggerFor]="more" [attr.aria-label]="'timeline.more' | t"><app-icon name="more_vert" [size]="18" /></button>
       <mat-menu #more="matMenu">
         <button mat-menu-item (click)="guide.set(!guide())">{{ 'timeline.guide' | t }}</button>
@@ -101,7 +104,7 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
     }
     <div class="tl-body">
     <div class="tl-scroll" #scroll (scroll)="draw()">
-      <canvas #canvas (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointerleave)="leave()" (wheel)="wheel($event)" (dblclick)="dbl($event)" (contextmenu)="$event.preventDefault()"></canvas>
+      <canvas #canvas (pointerdown)="down($event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="cancel($event)" (pointerleave)="leave()" (wheel)="wheel($event)" (dblclick)="dbl($event)" (contextmenu)="$event.preventDefault()"></canvas>
       @if (tip(); as t) {
         <div class="tl-tip" [style.left.px]="t.x" [style.top.px]="t.y">
           <b>{{ t.title }}</b>
@@ -111,6 +114,13 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
         </div>
       }
     </div>
+    <canvas #overlay class="tl-overlay" aria-hidden="true"></canvas>
+    @if (centre(); as c) {
+      <button type="button" class="tl-centre" [style.left.px]="c.x" (click)="setAt.emit(c.date)">
+        <b>{{ c.label }}</b><span>{{ 'timeline.goDay' | t }}</span>
+      </button>
+    }
+    @if (lost()) { <button type="button" class="tl-lost" (click)="reveal()">{{ 'timeline.reveal' | t }}</button> }
     @if (listOpen() && background().length) {
       <aside class="tl-background" (keydown.escape)="listOpen.set(false)">
         <span class="d-label">{{ 'timeline.background' | t }}</span>
@@ -126,6 +136,8 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
     .tl-nav { display: inline-flex; align-items: center; }
     mat-button-toggle-group { --mat-standard-button-toggle-height: 30px; font-size: 12px; }
     .tl-toolbar { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+    .tl-toolbar[hidden] { display: none; }
+    .tl-toolbar.sheet { position: fixed; left: 0; right: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 40; background: var(--surface-solid); padding: 18px 16px; border-radius: 20px 20px 0 0; }
     .range { font: 12px var(--font-mono); color: var(--muted); }
     .loading { font: 12px var(--font-mono); color: var(--warn); }
     .tl-body { flex: 1; min-height: 0; display: flex; position: relative; }
@@ -141,6 +153,12 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
     .tl-guide { flex: 0 0 auto; margin: 0; padding: 10px 18px 10px 32px; border-bottom: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; color: var(--muted); columns: 2; }
     .tl-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
     canvas { display: block; width: 100%; touch-action: pan-y; cursor: default; }
+    .tl-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+    .tl-centre { position: absolute; top: 24px; transform: translateX(-50%); z-index: 2; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 12px; white-space: nowrap;
+      background: var(--surface-solid); border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text); cursor: pointer; font: 500 12px var(--font-ui); }
+    .tl-centre span { color: var(--accent); }
+    .tl-lost { position: absolute; left: 50%; bottom: 56px; transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px;
+      background: var(--accent); color: var(--bg); cursor: pointer; font: 600 13px var(--font-ui); white-space: nowrap; }
     .tl-tip { position: absolute; pointer-events: none; transform: translate(14px, 14px); background: var(--surface-solid); border: 1px solid var(--line-strong);
       border-radius: 12px; box-shadow: var(--shadow); padding: 9px 12px; display: grid; gap: 3px; font-size: 12.5px; max-width: 340px; z-index: 2; }
     .tl-tip b { font-weight: 600; font-size: 13.5px; }
@@ -151,21 +169,26 @@ const FAST_BODIES = new Set(['sun', 'mercury', 'venus', 'mars']);
 })
 export class TimelineView implements OnDestroy {
   readonly data = input<Timeline | null>(null);
-  readonly journal = input<JournalDay[]>([]);
-  readonly at = input<Date>(new Date());
+  readonly journal = input<JournalDaySummary[]>([]);
+  /** The chosen instant; null = now. The view never follows it by itself. */
+  readonly at = input<Date | null>(null);
+  readonly phone = input(false);
+  /** On a phone: the toolbar shows as a sheet. */
+  readonly tools = input(false);
+  /** The window asked for by a link. */
+  readonly start = input<{ from: number; to: number } | null>(null);
   readonly selectedId = input<string | null>(null);
   readonly loadedYears = input<number[]>([]);
   readonly loadingYears = input<number[]>([]);
   readonly fetchYear = output<number>();
   readonly pick = output<DEvent>();
-  /** Double click on an event: open it and leave full screen. */
-  readonly focusEvent = output<DEvent>();
   readonly setAt = output<Date>();
   readonly windowChange = output<{ from: Date; to: Date }>();
 
   private readonly store = inject(Store);
   private readonly i18n = inject(I18n);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly overlay = viewChild.required<ElementRef<HTMLCanvasElement>>('overlay');
   private readonly scroll = viewChild.required<ElementRef<HTMLElement>>('scroll');
 
   protected readonly folds = [360, 90, 30] as const;
@@ -207,7 +230,7 @@ export class TimelineView implements OnDestroy {
   private brush: { x0: number; x1: number } | null = null;
   private drag: { x: number; from: number; to: number; moved: boolean } | null = null;
   private pinch = new Map<number, number>();
-  private pinchStart: { dist: number; from: number; to: number } | null = null;
+  private pinchStart: { dist: number; span: number; t: number } | null = null;
   private emitTimer = 0;
   private observer?: ResizeObserver;
   private left = 132;
@@ -216,6 +239,25 @@ export class TimelineView implements OnDestroy {
   private magnify = 0;
   private magnifyTarget = 0;
   private anim = 0;
+  /** During a gesture the rows keep their heights; on settling the row under the pointer stays where it was. */
+  private frozen: { id: string; h: number; rows: number }[] | null = null;
+  private shape: { id: string; h: number; rows: number }[] = [];
+  private lastPos = new Map<string, number>();
+  private pointerY = 0;
+  private clickTimer = 0;
+  /** Curves at their place, for the values on the centre bar. */
+  private marks: { kind: string; unit: string; color: string; y: (v: number, level: number) => number; samples: [number, number, number | null][] }[] = [];
+  private skyBox: { y: number; h: number } | null = null;
+  protected readonly centre = signal<{ x: number; label: string; date: Date } | null>(null);
+  /** Nothing to see here: no loaded data, or the instant is out of view. */
+  protected readonly lost = computed(() => {
+    const w = this.win();
+    const t = this.instant();
+    if (t < w.from || t > w.to) return true;
+    const years = this.loadedYears();
+    for (let y = new Date(w.from).getFullYear(); y <= new Date(w.to).getFullYear(); y++) if (years.includes(y)) return false;
+    return !this.loadingYears().length;
+  });
   private hoverId: string | null = null;
   private skyBottom = 0;
 
@@ -226,6 +268,10 @@ export class TimelineView implements OnDestroy {
 
   constructor() {
     afterNextRender(() => {
+      const at = this.at();
+      const s = this.start();
+      if (s) this.view = { ...s };
+      else if (at) this.view = { from: at.getTime() - 30 * 86400000, to: at.getTime() + 60 * 86400000 };
       this.observer = new ResizeObserver(() => this.draw());
       this.observer.observe(this.scroll().nativeElement);
       this.draw();
@@ -241,14 +287,12 @@ export class TimelineView implements OnDestroy {
     } catch {
       /* no storage: defaults */
     }
-    // The view belongs to the timeline; it follows the instant only when the instant leaves it.
     effect(() => {
-      const at = this.at().getTime();
-      if (at < this.view.from || at > this.view.to) {
-        const span = this.view.to - this.view.from;
-        this.view = { from: at - span * 0.35, to: at + span * 0.65 };
-        this.emitWindow(0);
-      }
+      const s = this.start();
+      if (!s || (Math.abs(s.from - this.view.from) < 60000 && Math.abs(s.to - this.view.to) < 60000)) return;
+      this.view = { ...s };
+      this.draw();
+      this.emitWindow(0);
     });
     effect(() => {
       this.data();
@@ -266,6 +310,7 @@ export class TimelineView implements OnDestroy {
     this.observer?.disconnect();
     window.removeEventListener('keyup', this.altUp);
     clearTimeout(this.emitTimer);
+    clearTimeout(this.clickTimer);
     cancelAnimationFrame(this.anim);
     cancelAnimationFrame(this.raf);
   }
@@ -276,8 +321,8 @@ export class TimelineView implements OnDestroy {
   }
 
   protected zoomTo(days: number): void {
-    const center = this.at().getTime();
-    this.view = { from: center - days * 0.35 * 86400000, to: center + days * 0.65 * 86400000 };
+    const center = (this.view.from + this.view.to) / 2;
+    this.view = { from: center - days * 43200000, to: center + days * 43200000 };
     this.draw();
     this.emitWindow(0);
   }
@@ -320,17 +365,33 @@ export class TimelineView implements OnDestroy {
     this.draw();
   }
 
-  protected dbl(e: MouseEvent): void {
-    const { x, y } = this.local(e);
-    const hit = this.hitAt(x, y);
-    if (hit) {
-      this.focusEvent.emit(hit.event);
-      return;
+  protected dbl(_: MouseEvent): void {
+    clearTimeout(this.clickTimer);
+    this.reveal();
+  }
+
+  private instant(): number {
+    return this.at()?.getTime() ?? Date.now();
+  }
+
+  /** Back to something visible, at the same zoom: the selected event, else the instant, else the nearest loaded data. */
+  protected reveal(): void {
+    const id = this.selectedId();
+    const e = id ? this.data()?.events.find((x) => x.id === id) : undefined;
+    let t = this.instant();
+    if (e) {
+      const times = [...e.peaks, e.start].map((d) => new Date(d).getTime());
+      t = times.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a));
+    } else {
+      const years = this.loadedYears();
+      const y = new Date(t).getFullYear();
+      if (years.length && !years.includes(y)) {
+        const near = years.reduce((a, b) => (Math.abs(b - y) < Math.abs(a - y) ? b : a));
+        t = near < y ? new Date(near + 1, 0, 1).getTime() - 86400000 : new Date(near, 0, 2).getTime();
+      }
     }
-    if (x < this.left) return;
-    // Back to the starting view around the instant.
-    const at = this.at().getTime();
-    this.view = { from: at - 30 * 86400000, to: at + 60 * 86400000 };
+    const half = (this.view.to - this.view.from) / 2;
+    this.view = { from: t - half, to: t + half };
     this.draw();
     this.emitWindow(0);
   }
@@ -344,7 +405,7 @@ export class TimelineView implements OnDestroy {
 
   protected goToday(): void {
     const span = this.view.to - this.view.from;
-    this.view = { from: Date.now() - span * 0.35, to: Date.now() + span * 0.65 };
+    this.view = { from: Date.now() - span / 2, to: Date.now() + span / 2 };
     this.setAt.emit(new Date());
     this.draw();
     this.emitWindow(0);
@@ -365,7 +426,9 @@ export class TimelineView implements OnDestroy {
     this.pinch.set(e.pointerId, e.clientX);
     if (this.pinch.size === 2) {
       const [a, b] = [...this.pinch.values()];
-      this.pinchStart = { dist: Math.abs(a - b), from: this.view.from, to: this.view.to };
+      this.freeze();
+      const mid = (a + b) / 2 - this.canvas().nativeElement.getBoundingClientRect().left;
+      this.pinchStart = { dist: Math.abs(a - b), span: this.view.to - this.view.from, t: this.timeAt(mid) };
       this.drag = null;
       this.brush = null;
       this.press = null;
@@ -390,13 +453,16 @@ export class TimelineView implements OnDestroy {
     if (this.pinchStart && this.pinch.size === 2) {
       const [a, b] = [...this.pinch.values()];
       const scale = this.pinchStart.dist / Math.max(20, Math.abs(a - b));
-      const mid = (this.pinchStart.from + this.pinchStart.to) / 2;
-      const half = ((this.pinchStart.to - this.pinchStart.from) / 2) * scale;
-      this.view = { from: mid - half, to: mid + half };
+      // The time that was under the midpoint stays under it.
+      const span = Math.min(30 * 365 * 86400000, Math.max(12 * 3600000, this.pinchStart.span * scale));
+      const u = ((a + b) / 2 - this.canvas().nativeElement.getBoundingClientRect().left - this.left) / this.plotWidth();
+      const from = this.pinchStart.t - span * u;
+      this.view = { from, to: from + span };
       this.draw();
       return;
     }
     const { x, y } = this.local(e);
+    this.pointerY = y;
     if (this.press) return;
     if (this.brush) {
       this.brush.x1 = Math.max(this.left, Math.min(this.left + this.plotWidth(), x));
@@ -408,6 +474,7 @@ export class TimelineView implements OnDestroy {
       const dx = e.clientX - this.drag.x;
       if (Math.abs(dx) > 4) {
         this.drag.moved = true;
+        this.freeze();
         this.tip.set(null);
       }
       if (this.drag.moved) {
@@ -425,6 +492,9 @@ export class TimelineView implements OnDestroy {
     if (this.pinchStart) {
       if (this.pinch.size < 2) {
         this.pinchStart = null;
+        // The finger still down goes on as a drag.
+        const rest = [...this.pinch.values()][0];
+        if (rest !== undefined) this.drag = { x: rest, from: this.view.from, to: this.view.to, moved: true };
         this.emitWindow(0);
       }
       return;
@@ -460,7 +530,37 @@ export class TimelineView implements OnDestroy {
     }
     const hit = this.hitAt(x, y);
     // A click on empty space does nothing: the day is chosen with the date picker in the top bar.
-    if (hit) this.pick.emit(hit.event);
+    if (hit) {
+      clearTimeout(this.clickTimer);
+      this.clickTimer = window.setTimeout(() => this.pick.emit(hit.event), 220);
+    }
+  }
+
+  /** The browser took the gesture over (a vertical scroll): forget everything. */
+  protected cancel(e: PointerEvent): void {
+    this.pinch.delete(e.pointerId);
+    this.pinchStart = null;
+    this.drag = null;
+    this.brush = null;
+    this.press = null;
+    this.draw();
+    this.emitWindow(0);
+  }
+
+  private freeze(): void {
+    this.frozen ??= this.shape;
+  }
+
+  /** The gesture is over: rows take their new heights and the one under the pointer stays in place. */
+  private settle(): void {
+    if (!this.frozen || this.drag || this.pinchStart) return;
+    let under: string | null = null;
+    let top = -1;
+    for (const [id, y] of this.lastPos) if (y <= this.pointerY && y > top) [under, top] = [id, y];
+    this.frozen = null;
+    this.render();
+    const now = under ? this.lastPos.get(under) : undefined;
+    if (now !== undefined && now !== top) this.scroll().nativeElement.scrollTop += now - top;
   }
 
   protected leave(): void {
@@ -487,7 +587,9 @@ export class TimelineView implements OnDestroy {
       const shift = (delta / this.plotWidth()) * (this.view.to - this.view.from);
       this.view = { from: this.view.from + shift, to: this.view.to + shift };
     } else {
-      const { x } = this.local(e);
+      const { x, y } = this.local(e);
+      this.pointerY = y;
+      this.freeze();
       const t = this.timeAt(Math.max(this.left, x));
       const k = Math.exp(e.deltaY * 0.004);
       const span = Math.min(30 * 365 * 86400000, Math.max(12 * 3600000, (this.view.to - this.view.from) * k));
@@ -513,6 +615,7 @@ export class TimelineView implements OnDestroy {
   private emitWindow(delay: number): void {
     clearTimeout(this.emitTimer);
     this.emitTimer = window.setTimeout(() => {
+      this.settle();
       this.win.set({ ...this.view });
       this.windowChange.emit({ from: new Date(this.view.from), to: new Date(this.view.to) });
       // Zoomed in (about a year or less): load the years in view by themselves; wider, each year has its button.
@@ -655,7 +758,8 @@ export class TimelineView implements OnDestroy {
     const curveH = (k: string) => (k === 'lunar-phase' ? 84 : 56);
     const lanesAll = [...factLanes, ...schoolLanes].map((lane) => {
       const rows = this.pack(lane.events);
-      const show = this.expanded.has(lane.key) ? rows : rows.slice(0, ROWS_COLLAPSED);
+      const kept = this.frozen?.find((f) => f.id === lane.key);
+      const show = this.frozen ? rows.slice(0, kept?.rows ?? 0) : this.expanded.has(lane.key) ? rows : rows.slice(0, ROWS_COLLAPSED);
       return { key: lane.key, name: lane.name, y: 0, rows: show, total: rows.length, school: lane.school };
     });
     const chipRank = (id: string) => {
@@ -666,15 +770,20 @@ export class TimelineView implements OnDestroy {
     };
     // First the rows with their own drawing (ephemeris, lunar cycle, curves, journal), then the chips.
     const blocks: { id: string; name: string; color: string; extra: string; h: number }[] = [
-      { id: 'ephemeris', name: this.i18n.t('timeline.lane.ephemeris'), color: '#d4b066', extra: '', h: skyH + 8 },
-      ...curves.map((l) => ({ id: `curve:${l[0].kind}`, name: l[0].label, color: '#a49c8b', extra: '', h: curveH(l[0].kind) - 8 })),
-      { id: 'journal', name: this.i18n.t('timeline.lane.journal'), color: '#a49c8b', extra: '', h: 22 },
+      { id: 'ephemeris', name: this.i18n.t('timeline.lane.ephemeris'), color: ink('gold'), extra: '', h: skyH + 8 },
+      ...curves.map((l) => ({ id: `curve:${l[0].kind}`, name: l[0].label, color: ink('muted'), extra: '', h: curveH(l[0].kind) - 8 })),
+      { id: 'journal', name: this.i18n.t('timeline.lane.journal'), color: ink('muted'), extra: '', h: 22 },
       ...[...lanesAll].sort((a, b) => chipRank(a.key) - chipRank(b.key)).map((l) => ({
-        id: l.key, name: l.name, color: l.school ? schoolColor(l.school) : '#a49c8b',
+        id: l.key, name: l.name, color: l.school ? schoolColor(l.school) : ink('muted'),
         extra: !this.isClosed(l.key) && l.total > ROWS_COLLAPSED ? (this.expanded.has(l.key) ? '▴' : `+${l.total - ROWS_COLLAPSED}`) : '',
         h: l.rows.length * ROW + 8,
       })),
     ];
+    // While a gesture lasts, the rows are those it began with, at the same heights.
+    if (this.frozen) {
+      const byId = new Map(blocks.map((b) => [b.id, b]));
+      blocks.splice(0, blocks.length, ...this.frozen.map((f) => ({ ...(byId.get(f.id) ?? { name: '', color: ink('muted'), extra: '' }), id: f.id, h: f.h })));
+    } else this.shape = blocks.map((b) => ({ id: b.id, h: b.h, rows: lanesAll.find((l) => l.key === b.id)?.rows.length ?? 0 }));
     this.rowIds = blocks.map((b) => b.id);
     const pos = new Map<string, number>();
     let y = 6;
@@ -685,7 +794,10 @@ export class TimelineView implements OnDestroy {
     y = Math.max(y + 48, this.scroll().nativeElement.clientHeight);
     const sky = { y: pos.get('ephemeris')!, h: skyH };
     this.skyBottom = sky.y + sky.h;
-    const layout = lanesAll.map((l) => ({ ...l, y: pos.get(l.key)! - header }));
+    this.lastPos = pos;
+    this.skyBox = this.isClosed('ephemeris') ? null : sky;
+    this.marks = [];
+    const layout = lanesAll.filter((l) => pos.has(l.key)).map((l) => ({ ...l, y: pos.get(l.key)! - header }));
     const journalY = pos.get('journal')!;
 
     const dpr = window.devicePixelRatio || 1;
@@ -703,18 +815,18 @@ export class TimelineView implements OnDestroy {
     this.hits = [];
     this.laneHits = [];
     const right = this.left + this.plotWidth();
-    const muted = '#a49c8b';
-    const faint = '#6f695e';
-    const text = '#f1ebdf';
-    const gold = '#d4b066';
+    const muted = ink('muted');
+    const faint = ink('faint');
+    const text = ink('text');
+    const gold = ink('gold');
 
     // Time axis and grid
     g.textBaseline = 'top';
-    g.font = `11px 'IBM Plex Mono', monospace`;
+    g.font = fontOf('mono', 11, 400);
     for (const tick of this.ticks()) {
       const x = Math.round(this.X(tick.t)) + 0.5;
       if (x < this.left || x > right) continue;
-      g.strokeStyle = tick.major ? 'rgba(242,232,210,0.12)' : 'rgba(242,232,210,0.045)';
+      g.strokeStyle = tick.major ? inkA('text', 0.12) : inkA('text', 0.045);
       g.beginPath();
       g.moveTo(x, 0);
       g.lineTo(x, y - 40);
@@ -722,7 +834,7 @@ export class TimelineView implements OnDestroy {
     }
 
     const label = (name: string, yy: number, color = muted, extra = '') => {
-      g.font = `600 10px Inter, sans-serif`;
+      g.font = fontOf('ui', 10, 600);
       g.fillStyle = color;
       g.textBaseline = 'middle';
       g.fillText(this.ellipsis(g, name.toUpperCase(), this.left - 42), 14, yy);
@@ -736,7 +848,7 @@ export class TimelineView implements OnDestroy {
     if (!this.isClosed('ephemeris')) {
     const M = this.fold();
     const Y = (lon: number) => sky.y + sky.h - ((((lon % M) + M) % M) / M) * sky.h;
-    g.strokeStyle = 'rgba(242,232,210,0.08)';
+    g.strokeStyle = inkA('text', 0.08);
     g.strokeRect(this.left + 0.5, sky.y + 0.5, this.plotWidth(), sky.h);
     // The sign of the natal Sun, as a gold band across the whole time.
     const natalSun = data?.natal.find((n) => n.id === 'sun');
@@ -745,11 +857,11 @@ export class TimelineView implements OnDestroy {
       const a0 = Y(k * 30 + 29.999 - (M < 360 ? 0 : 0));
       const a1 = Y(k * 30);
       if (M === 360) {
-        g.fillStyle = 'rgba(212,176,102,0.09)';
+        g.fillStyle = inkA('gold', 0.09);
         g.fillRect(this.left, a0, this.plotWidth(), a1 - a0);
-        g.strokeStyle = 'rgba(212,176,102,0.3)';
+        g.strokeStyle = inkA('gold', 0.3);
         g.strokeRect(this.left + 0.5, a0 + 0.5, this.plotWidth() - 1, a1 - a0 - 1);
-        g.font = '600 10px Inter, sans-serif';
+        g.font = fontOf('ui', 10, 600);
         g.fillStyle = gold;
         g.textBaseline = 'top';
         g.fillText(`☉ ${this.i18n.t('timeline.yourSign')}`, right - 90, a0 + 4);
@@ -760,18 +872,18 @@ export class TimelineView implements OnDestroy {
       for (let k = 0; k < 12; k++) {
         const yTop = Y(k * 30 + 29.999);
         const yBot = Y(k * 30);
-        g.strokeStyle = 'rgba(242,232,210,0.05)';
+        g.strokeStyle = inkA('text', 0.05);
         g.beginPath();
         g.moveTo(this.left, Math.round(yBot) + 0.5);
         g.lineTo(right, Math.round(yBot) + 0.5);
         g.stroke();
-        g.font = '500 10.5px Inter, sans-serif';
+        g.font = fontOf('ui', 10.5, 500);
         g.fillStyle = natalSun && Math.floor(natalSun.longitude / 30) % 12 === k ? gold : faint;
         g.textBaseline = 'middle';
         g.fillText(this.i18n.t(`sign.${k}`), 14, (yTop + yBot) / 2);
       }
     } else {
-      g.font = `10px 'IBM Plex Mono', monospace`;
+      g.font = fontOf('mono', 10, 400);
       g.fillStyle = faint;
       g.textBaseline = 'middle';
       for (let deg = 0; deg < M; deg += M / 6) g.fillText(`${deg}°`, 14, Y(deg));
@@ -780,22 +892,25 @@ export class TimelineView implements OnDestroy {
     for (const n of [...(data?.natal ?? [])].sort((a, b) => Y(a.longitude) - Y(b.longitude))) {
       const yy = Math.round(Y(n.longitude)) + 0.5;
       const crowded = natalTaken.some((t) => Math.abs(t - yy) < 13);
-      g.strokeStyle = 'rgba(212,176,102,0.22)';
+      g.strokeStyle = inkA('gold', 0.22);
       g.setLineDash([4, 5]);
       g.beginPath();
       g.moveTo(this.left, yy);
       g.lineTo(right, yy);
       g.stroke();
       g.setLineDash([]);
-      g.fillStyle = 'rgba(212,176,102,0.75)';
-      g.font = '500 10.5px Inter, sans-serif';
+      g.fillStyle = inkA('gold', 0.75);
+      g.font = fontOf('ui', 10.5, 500);
       g.textBaseline = 'bottom';
       if (!crowded) {
         g.fillText(`${n.name} ${this.i18n.t('timeline.natal')}`, this.left + 6, yy - 2);
         natalTaken.push(yy);
       }
     }
-    const anchor = this.at().getTime() > this.view.from && this.at().getTime() < this.view.to ? this.at().getTime() : (this.view.from + this.view.to) / 2;
+    // Planets named at the instant; the centre bar shows them where the view is, so copies near it fade.
+    const anchor = this.instant();
+    const cx = this.left + this.plotWidth() / 2;
+    const fade = (x: number) => Math.min(1, Math.max(0, (Math.abs(x - cx) - 36) / 70));
     const names: { x: number; y: number; body: string }[] = [];
     const crossings: { x: number; y: number }[] = [];
     const natalFolded = (data?.natal ?? []).map((n) => ((n.longitude % M) + M) % M);
@@ -803,7 +918,7 @@ export class TimelineView implements OnDestroy {
     for (const t of (data?.tracks ?? []).filter((t) => t.kind === 'placement')) {
       const body = t.tags['body'];
       if (body === 'north-node' || body === 'moon') continue;
-      const color = PLANET_COLORS[body] ?? '#ffffff';
+      const color = PLANET_COLORS[body] ?? ink('white');
       const line = new Path2D();
       const halo = new Path2D();
       let prev: { x: number; y: number; v: number; raw: number } | null = null;
@@ -856,27 +971,33 @@ export class TimelineView implements OnDestroy {
       const at = interp(t.samples, anchor);
       if (at !== null) {
         const ax = this.X(anchor);
-        names.push({ x: ax, y: Y(at), body });
-        this.planet(g, ax, Y(at), body, 11);
+        if (ax > this.left && ax < right && fade(ax) > 0) {
+          names.push({ x: ax, y: Y(at), body });
+          g.globalAlpha = fade(ax);
+          this.planet(g, ax, Y(at), body, 11);
+          g.globalAlpha = 1;
+        }
       }
       for (const tm of this.iconTimes()) {
         const x = this.X(tm);
         if (x < this.left + 8 || x > right - 8 || Math.abs(x - this.X(anchor)) < 50) continue;
         const v = interp(t.samples, tm);
-        if (v !== null) this.planet(g, x, Y(v), body, 7);
+        g.globalAlpha = fade(x);
+        if (v !== null && fade(x) > 0) this.planet(g, x, Y(v), body, 7);
+        g.globalAlpha = 1;
       }
     }
     for (const r of retroStretches) {
       if (r.pts.length < 2 || r.pts[r.pts.length - 1].x - r.pts[0].x < 26) continue;
       const mid = r.pts[Math.floor(r.pts.length / 2)];
       if (mid.x < this.left || mid.x > right) continue;
-      const c = PLANET_COLORS[r.body] ?? '#fff';
+      const c = PLANET_COLORS[r.body] ?? ink('white');
       const txt = `${this.i18n.t(`planet.${r.body}`)} ${this.i18n.t('timeline.retrograde')}`;
-      g.font = '600 11.5px Inter, sans-serif';
+      g.font = fontOf('ui', 11.5, 600);
       const tw = g.measureText(txt).width;
       const lx = Math.min(right - tw - 8, Math.max(this.left + 4, mid.x - tw / 2));
       const ly = Math.max(sky.y + 4, mid.y - 26);
-      g.fillStyle = 'rgba(15,16,21,0.85)';
+      g.fillStyle = inkA('bg', 0.85);
       g.beginPath();
       g.roundRect(lx - 5, ly, tw + 10, 18, 5);
       g.fill();
@@ -900,21 +1021,21 @@ export class TimelineView implements OnDestroy {
       const ly = Math.min(sky.y + sky.h - 8, Math.max(n.y, prevY + 17, sky.y + 8));
       prevY = ly;
       const name = this.i18n.t(`planet.${n.body}`);
-      g.font = '600 11.5px Inter, sans-serif';
+      g.font = fontOf('ui', 11.5, 600);
       const tw = g.measureText(name).width;
       const lx = n.x + 22;
       if (Math.abs(ly - n.y) > 3) {
-        g.strokeStyle = 'rgba(242,232,210,0.3)';
+        g.strokeStyle = inkA('text', 0.3);
         g.beginPath();
         g.moveTo(n.x + 12, n.y);
         g.lineTo(lx - 3, ly);
         g.stroke();
       }
-      g.fillStyle = 'rgba(15,16,21,0.85)';
+      g.fillStyle = inkA('bg', 0.85);
       g.beginPath();
       g.roundRect(lx - 4, ly - 8.5, tw + 8, 17, 5);
       g.fill();
-      g.fillStyle = PLANET_COLORS[n.body] ?? '#fff';
+      g.fillStyle = PLANET_COLORS[n.body] ?? ink('white');
       g.textBaseline = 'middle';
       g.fillText(name, lx, ly + 0.5);
     }
@@ -932,13 +1053,13 @@ export class TimelineView implements OnDestroy {
 
     // --- curves
     curves.forEach((list, i) => {
-      if (this.isClosed(`curve:${list[0].kind}`)) return;
+      if (this.isClosed(`curve:${list[0].kind}`) || !pos.has(`curve:${list[0].kind}`)) return;
       const top = pos.get(`curve:${list[0].kind}`)! - 6;
       const h = curveH(list[0].kind) - 14;
       const cov = data?.coverage.find((c) => c.influence === list[0].source);
       if (cov && cov.status === 'none') {
         g.fillStyle = faint;
-        g.font = '11px Inter, sans-serif';
+        g.font = fontOf('ui', 11, 500);
         g.fillText(this.i18n.t('coverage.none'), this.left + 8, top + 14);
         return;
       }
@@ -947,6 +1068,7 @@ export class TimelineView implements OnDestroy {
         const c = visualOf(t.kind).color;
         // The lunar phase is drawn as the lit fraction (new at the bottom, full on top), not as |cos|.
         const val = (sm: [number, number, number | null]) => (moon && sm[2] !== null ? (1 - Math.cos((sm[2] * Math.PI) / 180)) / 2 : sm[1]);
+        this.marks.push({ kind: t.kind, unit: t.unit ?? '', color: c, samples: t.samples, y: (v, level) => top + 6 + h - val([0, level, v]) * h });
         const [c0, c1, cs] = visibleRange(t.samples, this.view.from, this.view.to, this.plotWidth());
         const pts: { x: number; y: number; sm: [number, number, number | null] }[] = [];
         for (let k = c0; k <= c1; k += cs) pts.push({ x: this.X(t.samples[k][0]), y: top + 6 + h - val(t.samples[k]) * h, sm: t.samples[k] });
@@ -980,7 +1102,7 @@ export class TimelineView implements OnDestroy {
           if (vals.length) {
             const hi = vals.reduce((a, b) => (b.y < a.y ? b : a));
             g.fillStyle = muted;
-            g.font = `10px 'IBM Plex Mono', monospace`;
+            g.font = fontOf('mono', 10, 400);
             g.textBaseline = 'bottom';
             g.fillText(`${Math.round(hi.sm[2]! * 10) / 10}${t.unit ? ' ' + t.unit : ''}`, Math.min(right - 60, hi.x + 4), hi.y - 2);
           }
@@ -994,8 +1116,7 @@ export class TimelineView implements OnDestroy {
       const x0 = this.X(t0);
       const x1 = this.X(t0 + 86400000);
       if (x1 < this.left || x0 > right) continue;
-      const mood = d.mood ?? d.energy;
-      g.fillStyle = mood === null ? 'rgba(242,232,210,0.1)' : mood <= 2 ? '#d0643f' : mood >= 4 ? '#5aa883' : '#a49c8b';
+      g.fillStyle = toneColor(d.tone);
       g.beginPath();
       g.roundRect(Math.max(this.left, x0), journalY + 2, Math.max(3, x1 - x0 - 1), 14, 3);
       g.fill();
@@ -1012,21 +1133,21 @@ export class TimelineView implements OnDestroy {
       g.lineTo(nowX, y - 8);
       g.stroke();
       g.lineWidth = 1;
-      g.font = '600 10.5px Inter, sans-serif';
+      g.font = fontOf('ui', 10.5, 600);
       const lbl = this.i18n.t('timeline.today');
       const tw = g.measureText(lbl).width;
       g.fillStyle = gold;
       g.beginPath();
       g.roundRect(nowX - tw / 2 - 6, this.scroll().nativeElement.scrollTop + 4, tw + 12, 16, 8);
       g.fill();
-      g.fillStyle = '#0f1015';
+      g.fillStyle = ink('bg');
       g.textBaseline = 'middle';
       g.fillText(lbl, nowX - tw / 2, this.scroll().nativeElement.scrollTop + 12.5);
     }
-    const atX = this.X(this.at().getTime());
+    const atX = this.X(this.instant());
     if (atX > this.left && atX < right && Math.abs(atX - nowX) > 2) {
       // The chosen day (date picker), when it is not today: a dashed ivory line.
-      g.strokeStyle = 'rgba(242,232,210,0.7)';
+      g.strokeStyle = inkA('text', 0.7);
       g.setLineDash([4, 4]);
       g.lineWidth = 1.5;
       g.beginPath();
@@ -1040,12 +1161,12 @@ export class TimelineView implements OnDestroy {
     // Block headers: ▾/▸ closes or opens, +N shows every line.
     for (const b of blocks) {
       const hy = pos.get(b.id)! - header;
-      g.strokeStyle = 'rgba(242,232,210,0.07)';
+      g.strokeStyle = inkA('text', 0.07);
       g.beginPath();
       g.moveTo(0, hy + 0.5);
       g.lineTo(width, hy + 0.5);
       g.stroke();
-      g.font = '600 10px Inter, sans-serif';
+      g.font = fontOf('ui', 10, 600);
       g.textBaseline = 'middle';
       g.fillStyle = b.color;
       g.fillText(this.isClosed(b.id) ? '▸' : '▾', 4, hy + 12);
@@ -1059,7 +1180,7 @@ export class TimelineView implements OnDestroy {
     if (this.brush) {
       const a = Math.min(this.brush.x0, this.brush.x1);
       const w = Math.abs(this.brush.x1 - this.brush.x0);
-      g.fillStyle = 'rgba(212,176,102,0.12)';
+      g.fillStyle = inkA('gold', 0.12);
       g.fillRect(a, 0, w, y);
       g.strokeStyle = gold;
       g.strokeRect(a + 0.5, 0.5, w, y - 1);
@@ -1075,15 +1196,15 @@ export class TimelineView implements OnDestroy {
       const a = Math.max(this.left, this.X(new Date(yv, 0, 1).getTime()));
       const b = Math.min(right, this.X(new Date(yv + 1, 0, 1).getTime()));
       if (b - a < 2) continue;
-      g.fillStyle = 'rgba(10,11,15,0.6)';
+      g.fillStyle = inkA('bg', 0.6);
       g.fillRect(a, 0, b - a, y);
       if (b - a < 46) continue;
       const txt = busy.has(yv) ? this.i18n.t('common.loading') : this.i18n.t('timeline.fetchYear', { year: String(yv) });
-      g.font = '600 12px Inter, sans-serif';
+      g.font = fontOf('ui', 12, 600);
       const w = Math.min(b - a - 8, g.measureText(txt).width + 22);
       const px = (a + b) / 2 - w / 2;
       const py = st + 10;
-      g.fillStyle = busy.has(yv) ? 'rgba(212,176,102,0.12)' : 'rgba(212,176,102,0.2)';
+      g.fillStyle = busy.has(yv) ? inkA('gold', 0.12) : inkA('gold', 0.2);
       g.strokeStyle = gold;
       g.beginPath();
       g.roundRect(px, py, w, 26, 13);
@@ -1097,31 +1218,31 @@ export class TimelineView implements OnDestroy {
 
     // The time axis, sticky at the bottom of the visible area: majors (months, years) and minor ticks.
     const ab = st + this.scroll().nativeElement.clientHeight - 40;
-    g.fillStyle = '#0f1015';
+    g.fillStyle = ink('bg');
     g.fillRect(0, ab, width, 40);
-    g.strokeStyle = 'rgba(242,232,210,0.14)';
+    g.strokeStyle = inkA('text', 0.14);
     g.beginPath();
     g.moveTo(0, ab + 0.5);
     g.lineTo(width, ab + 0.5);
     g.stroke();
     g.textBaseline = 'top';
-    g.font = `600 12px Inter, sans-serif`;
+    g.font = fontOf('ui', 12, 600);
     g.fillStyle = gold;
     g.fillText(this.context(), 14, ab + 14);
     for (const tick of this.ticks()) {
       const x = Math.round(this.X(tick.t)) + 0.5;
       if (x < this.left || x > right) continue;
-      g.strokeStyle = tick.major ? 'rgba(242,232,210,0.4)' : 'rgba(242,232,210,0.18)';
+      g.strokeStyle = tick.major ? inkA('text', 0.4) : inkA('text', 0.18);
       g.beginPath();
       g.moveTo(x, ab);
       g.lineTo(x, ab + (tick.major ? 14 : 6));
       g.stroke();
       if (tick.major) {
-        g.font = `600 12px Inter, sans-serif`;
+        g.font = fontOf('ui', 12, 600);
         g.fillStyle = text;
         g.fillText(tick.label, x + 5, ab + 22);
       } else {
-        g.font = `11px 'IBM Plex Mono', monospace`;
+        g.font = fontOf('mono', 11, 400);
         g.fillStyle = muted;
         g.fillText(tick.label, x + 4, ab + 7);
       }
@@ -1132,6 +1253,129 @@ export class TimelineView implements OnDestroy {
       g.arc(atX, ab, 4, 0, Math.PI * 2);
       g.fill();
     }
+    this.drawCentre(data);
+  }
+
+  /** The bar at the centre of the plot: every planet where it is at that time, on its line, following the scroll. */
+  private drawCentre(data: Timeline | null): void {
+    const el = this.overlay().nativeElement;
+    const box = this.scroll().nativeElement;
+    const [w, h] = [box.clientWidth, box.clientHeight];
+    const dpr = window.devicePixelRatio || 1;
+    if (el.width !== Math.round(w * dpr) || el.height !== Math.round(h * dpr)) {
+      el.width = Math.round(w * dpr);
+      el.height = Math.round(h * dpr);
+      el.style.width = `${w}px`;
+      el.style.height = `${h}px`;
+    }
+    const g = el.getContext('2d')!;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    const x = this.left + this.plotWidth() / 2;
+    const t = this.timeAt(x);
+    const day = new Date(t);
+    const hours = this.view.to - this.view.from < 8 * 86400000;
+    const label = this.i18n.date(day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', ...(hours ? { hour: '2-digit', minute: '2-digit' } : {}) });
+    const prev = this.centre();
+    if (prev?.label !== label || prev.x !== x) this.centre.set({ x, label, date: day });
+    const st = box.scrollTop;
+    const floor = h - 40;
+    g.save();
+    g.beginPath();
+    g.rect(this.left, 0, w - this.left, floor);
+    g.clip();
+    g.strokeStyle = inkA('text', 0.35);
+    g.beginPath();
+    g.moveTo(Math.round(x) + 0.5, 0);
+    g.lineTo(Math.round(x) + 0.5, floor);
+    g.stroke();
+
+    const sky = this.skyBox;
+    if (sky) {
+      const M = this.fold();
+      const Y = (lon: number) => sky.y - st + sky.h - ((((lon % M) + M) % M) / M) * sky.h;
+      const order = ['moon', 'sun', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
+      const list = (data?.tracks ?? []).filter((k) => k.kind === 'placement' && order.includes(k.tags['body'])).flatMap((k) => {
+        const lon = interp(k.samples, t);
+        if (lon === null) return [];
+        const next = interp(k.samples, t + 43200000);
+        const retro = next !== null && ((next - lon + 540) % 360) - 180 < 0;
+        const natal = (data?.natal ?? []).some((n) => Math.abs(((n.longitude - lon + 540) % 360) - 180) < 0.6);
+        return [{ body: k.tags['body'], y: Y(lon), retro, natal, dx: 0 }];
+      }).sort((a, b) => a.y - b.y);
+      // Close ones spread sideways, in planet order, with a lead to their true place.
+      for (let i = 0; i < list.length;) {
+        let j = i + 1;
+        while (j < list.length && list[j].y - list[j - 1].y < 24) j++;
+        const group = list.slice(i, j).sort((a, b) => order.indexOf(a.body) - order.indexOf(b.body));
+        group.forEach((p, k) => (p.dx = (k - (group.length - 1) / 2) * 30));
+        i = j;
+      }
+      const phase = this.marks.find((m) => m.kind === 'lunar-phase');
+      for (const p of list) {
+        const px = x + p.dx;
+        const c = PLANET_COLORS[p.body] ?? ink('white');
+        if (p.dx) {
+          g.strokeStyle = c;
+          g.globalAlpha = 0.5;
+          g.beginPath();
+          g.moveTo(x, p.y);
+          g.lineTo(px, p.y);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+        if (p.retro) {
+          g.fillStyle = c;
+          g.globalAlpha = 0.28;
+          g.beginPath();
+          g.arc(px, p.y, 16, 0, Math.PI * 2);
+          g.fill();
+          g.globalAlpha = 1;
+        }
+        if (p.natal) {
+          g.strokeStyle = ink('gold');
+          g.lineWidth = 1.5;
+          g.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            g.moveTo(px + Math.cos(a) * 14, p.y + Math.sin(a) * 14);
+            g.lineTo(px + Math.cos(a) * 19, p.y + Math.sin(a) * 19);
+          }
+          g.stroke();
+          g.lineWidth = 1;
+        }
+        if (p.body === 'moon') this.moon(g, px, p.y, 11, (phase && interp(phase.samples, t)) ?? 180);
+        else this.planet(g, px, p.y, p.body, 11);
+        if (p.retro) {
+          g.font = fontOf('ui', 11, 600);
+          g.fillStyle = c;
+          g.textBaseline = 'middle';
+          g.fillText('℞', px + 11, p.y - 10);
+        }
+      }
+    }
+    for (const m of this.marks) {
+      const v = interp(m.samples, t, false);
+      const level = interp(m.samples.map((k) => [k[0], k[1], k[1]]), t, false);
+      if (v === null || level === null) continue;
+      const yy = m.y(m.kind === 'lunar-phase' ? (interp(m.samples, t) ?? v) : v, level) - st;
+      g.fillStyle = m.color;
+      g.beginPath();
+      g.arc(x, yy, 4, 0, Math.PI * 2);
+      g.fill();
+      if (m.kind === 'lunar-phase') continue;
+      const txt = `${Math.round(v * 10) / 10}${m.unit ? ' ' + m.unit : ''}`;
+      g.font = fontOf('mono', 11, 400);
+      const tw = g.measureText(txt).width;
+      g.fillStyle = inkA('bg', 0.85);
+      g.beginPath();
+      g.roundRect(x + 8, yy - 9, tw + 10, 18, 5);
+      g.fill();
+      g.fillStyle = ink('text');
+      g.textBaseline = 'middle';
+      g.fillText(txt, x + 13, yy + 0.5);
+    }
+    g.restore();
   }
 
   /** Moments where the planets are drawn: about every 300 px, rounded to calendar units so they never slide. */
@@ -1182,7 +1426,7 @@ export class TimelineView implements OnDestroy {
     g.fill();
     g.globalAlpha = 1;
     if (sel) {
-      g.strokeStyle = '#f1ebdf';
+      g.strokeStyle = ink('text');
       g.lineWidth = 1.2;
       g.beginPath();
       g.roundRect(x0 - 1, top - 1, w + 2, h + 2, h / 2 + 1);
@@ -1224,7 +1468,7 @@ export class TimelineView implements OnDestroy {
       this.glyphAt(g, `kind:${e.kind}`, tx - 2, yy + ROW / 2 - 9, 18);
       tx += 23;
     }
-    g.font = `${hov || sel ? 600 : 500} 12.5px Inter, sans-serif`;
+    g.font = fontOf('ui', 12.5, hov || sel ? 600 : 500);
     if (w - (tx - x0) > 40) g.fillText(this.ellipsis(g, name, w - (tx - x0) - 8), tx, yy + ROW / 2 + 0.5);
     else if (hov || sel) g.fillText(name, x1 + 8, yy + ROW / 2 + 0.5);
     this.hits.push({ x: x0, y: yy, w, h: ROW, event: e });
@@ -1316,8 +1560,8 @@ function score(row: DEvent[]): number {
   return row.reduce((s, e) => s + (e.frequency?.once ? 10 : 0) + e.peaks.length + e.weight, 0);
 }
 
-/** A track's value at a moment, interpolated (longitudes across 360° unwrapped). */
-function interp(samples: [number, number, number | null][], t: number): number | null {
+/** A track's value at a moment, interpolated (angles across 360° unwrapped). */
+function interp(samples: [number, number, number | null][], t: number, angle = true): number | null {
   let lo = 0;
   let hi = samples.length - 1;
   if (hi < 1 || t < samples[0][0] || t > samples[hi][0]) return null;
@@ -1329,7 +1573,7 @@ function interp(samples: [number, number, number | null][], t: number): number |
   const [t0, , a] = samples[lo];
   const [t1, , b] = samples[hi];
   if (a === null || b === null) return a ?? b;
-  const d = ((b - a + 540) % 360) - 180;
+  const d = angle ? ((((b - a + 540) % 360) + 360) % 360) - 180 : b - a;
   return a + (d * (t - t0)) / Math.max(1, t1 - t0);
 }
 

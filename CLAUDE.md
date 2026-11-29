@@ -151,10 +151,10 @@ dendera/
         Astro/              ephemeris (Astronomy Engine), houses, aspects, natal chart
         Signals/            Signal, InfluenceInfo (+ Coverage), ISignalProvider; pure influences (EphemerisProvider,
                             TcmCalendarProvider, HumanDesignProvider, TraditionalTime.cs, DecumbitureProvider)
-        Events/             RuleBook (rule format v2, schools, validation), EventEngine (EventSession), Frequency
+        Events/             RuleBook (rule format v2, schools, validation), EventEngine (EventSession), Frequency, EventMatch, Spans, GlanceDiff, Periods
         Rules/              BodyZones (nodes with hierarchy), Lineages
         I18n/               Localizer (ICU subset), MessageBundle, Locales
-        Journal/            TrackRecord (event-conditioned tests of every rule against the journal)
+        Journal/            JournalVocabulary (what a day can say), Correspondences (what goes with what, levels, schools' scores)
         Readings/           Tracks (signal curves for the timeline)
         Lexicon.cs          the default locale's names, read from the embedded locales/it/lexicon.json
       Dendera.Sources/      IMPURE influences: GFZ Kp, Open-Meteo weather and air quality, Schumann, NOAA SWPC; geocoder
@@ -165,12 +165,14 @@ dendera/
                             parked/ = the five v1 schools still to port
       locales/it/           lexicon, body, influences, lineages, app (UI-side backend texts)
       prompts/it/           the narrator's prompts
+      journal/              parameters.json: the journal's vocabulary
       tests/Dendera.Core.Tests/   Core, content (rules + texts), engine on the real sky, frontend contracts
+      tests/Dendera.Api.Tests/    services on in-memory SQLite, fake model, fake clock
     frontend/               Angular 22 PWA (standalone, zoneless, signals), Node pinned in .node-version
       public/               i18n/it.json (UI texts), manifest.webmanifest, sw.js, icons/
       src/app/core/         api.ts, models.ts, store.ts, i18n.ts (runtime i18n + `t` pipe), visuals.ts (visual catalogue)
       src/app/components/   body-sky.ts (3D body + sky: the BodyView contract), timeline.ts, detail-panel.ts, icon.ts
-      src/app/pages/        home (body + glance + timeline dock), observatory, schools (encyclopedia), journal, profile
+      src/app/pages/        home, observatory, schools (encyclopedia), journal, correspondences, profile
 ```
 
 ## How it works
@@ -191,9 +193,21 @@ dendera/
   a climate scan (the last 10 years of weather and Kp at the person's place) does the same for measured events.
 - **Body**: `BodyZones` nodes in fourteen layers with a hierarchy (`Parent`); relations between nodes are school data.
   A node's light in 3D = 1 − e^(−Σ weight of the readings active on it), coloured by the strongest valence.
-- **Journal**: metrics 1–5, notes, optional illness onset (decumbiture). `TrackRecord` tests each rule.
-- **Narrator**: optional, user-configured endpoint/model/key (encrypted). Glance of the day automatic for a few days
-  around today, on demand otherwise; event descriptions on demand. It only cites computed events.
+- **Journal** (2026-11-29): free text, kept in the person's words (`JournalText`), read in background by the LLM only after consent
+  (`journal.llm`; the model sees text, date and vocabulary, never events) into `JournalObservation`s of the vocabulary
+  (`backend/journal/parameters.json`, names in `locales/it/journal.json`). The person's corrections always win; symptoms a long
+  text does not mention count as absent. Personal parameters (`JournalCustom`), illness onset (`JournalDay`).
+- **Correspondences** (`Core/Journal/Correspondences.cs`, `CorrespondenceService`): predictions (a rule → the codes on its nodes,
+  only days after registration) and explorations (every fact → every code), two Benjamini–Hochberg families, lags 0–2, p by
+  circular shifts of the calendar (beyond the last shift, the Gumbel tail of the shifts). Levels Indizio, Corrispondenza, Solida.
+  "Dal diario" turns them into suggestions (`JournalPrediction`), registered before the window and scored after.
+- **Narrator**: optional, user-configured endpoint/model/key (encrypted), `LlmClient`. Documents (`Narration`: day, week, month,
+  year, chapter, self, story, event, suggestions) with append-only versions (`NarrationVersion`). The scheduler only writes
+  missing ones (`EnsureAsync`); nothing is ever rewritten by itself: `GlanceDiff` says why a text is out of date, the person
+  presses Rifai. `Dendera:NarratorAuto=false` in development. It only cites computed events, by `EventMatch.Key`.
+- **Event identity** (`EventMatch`): same rule and subject, spans overlapping or close. `SpanService` gives events of short windows
+  their true span; `Story` rows keep the ids of long stories. **Dev data**: `POST/DELETE /api/dev/mock` (journal, narrations,
+  suggestions, all marked mock, no LLM), development only.
 - **i18n**: backend bundles (`locales/<lang>`, `rules/*.<lang>.json`) through `Localizer`, `?lang=` on every call;
   frontend `public/i18n/<lang>.json` through `I18n`/`t`. Same ICU subset both sides. Only `it` exists.
 - **Persistence** (2026-11-28): feeds with an archive (Open-Meteo weather and air, GFZ Kp) are wrapped in
@@ -242,16 +256,12 @@ dendera/
   `Dendera.Core` — pass the data in. Inject time (`TimeProvider`), seed randomness.
 - Frontend: standalone components, signals for all async state (the app is zoneless —
   plain field mutation after an `await` will not re-render).
-- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-28, "Isu"): an ancient civilisation that looks
-  advanced to us. Obsidian surfaces in flat M3 tonal steps, a cold luminous cyan `--isu` (accent) and a little gold;
-  **Material You (M3)**: the Angular Material M3 theme (`mat.theme`) is set up, and the shared controls follow it
-  (`.d-btn` M3 buttons, `.d-seg` segmented buttons, `.d-chip`, `.glass` = flat container). No blur, no glows, almost no
-  shadow in the UI: **all the atmosphere belongs to the full-screen 3D** (its lighting, bloom, glyph lines). Type:
-  **Space Grotesk** (reading, interface), **Unbounded** (`--font-title`/`--font-display`: titles and wide labels,
-  `.d-kicker`, `.d-label`), **JetBrains Mono** (numbers). Angular Material components where they fit (buttons,
-  button toggles, chips, menu, datepicker, tooltip). Colours only through tokens; valence and school colours live in
-  `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`, `.card` inside components…): a global
-  `.bar { height: 3px }` once squashed the timeline toolbar; prefix component classes or keep them scoped.
+- UI: **design system in `src/frontend/src/styles.scss`** (2026-11-29): night blue surfaces, **azure** (`--accent`) = interactive,
+  **terracotta** (`--primary`) = primary and selected, **gold** = ornament and rarity, white titles and numbers, crimson =
+  danger and tension. Angular Material M3 (azure, with overrides). Flat: no blur, no glow; ornament is engraved gold
+  (`.d-etched`, `.d-corners`). Canvas and 3D read the tokens through `core/theme.ts`. Type: **Space Grotesk**, **Unbounded**
+  (titles), **JetBrains Mono** (numbers); `/debug/tema` (dev) tries others. Colours only through tokens; valence and
+  school colours live in `core/visuals.ts`. **Never add generic global classes** (`.bar`, `.dot`…): prefix component classes.
   Every school, influence, signal kind and 3D overlay has its own icon in **Dendera's pack** (`core/glyphs.ts`,
   `<app-glyph key="school:tcm">`): add one for every new kind, influence or school. **Icons are SVG, one source** (2026-11-28):
   `core/icon-paint.ts` holds the materials (five tones each) and the pieces (plate, pipe, bezel, screw, ball). **Enamel**:
@@ -272,8 +282,14 @@ dendera/
   epoch/season facts sharing a moving body over overlapping spans form a long story (one per slow planet at work),
   with a stable id; the narrator writes one card per theme (cached by id, `prompts/it/theme.md`), and the daily glance
   leaves theme members out. The AI never ranks: it only writes.
-- **Oggi**: the 3D full screen (left of the panel); on the right one panel with three sections (Glance cards, Events
-  by tier with each fact carrying its readings, Timeline), each foldable and expandable to full screen (Esc).
+- **Navigation** (`core/nav.ts`): the URL says everything (place, instant `?t`, version `?v`, timeline window `?da&a`, sheets
+  `?foglio`, full screen `?pieno`). One kept route (`homeMatcher`) for `/cielo /corpo /oggi /eventi /tempo`; `go` pushes, `adjust`
+  replaces, `over`/`close` open and close things Back can close. Breadcrumb always visible. Phone = ≤ 820 px, the only
+  breakpoint: 40 px on top, one bar at the bottom, controls in a floating button's sheet.
+- **Oggi**: the 3D beside one panel: the glance board and its levels (`components/glance/`), Dal diario, Eventi
+  (`components/events/`, causes through four lenses, `core/events-model.ts`), Tempo, or the detail of what is picked.
+  The observatory has eight sections of instruments (`core/instruments.ts`), each signal kind with its own drawing.
+- The 3D's layers live in `components/sky/` (`SkyLayer`: build, frame, picks, dispose); `Visual.sky` is the layer key.
   The 3D (`body-sky.ts`, 2026-11-28) is **flat iconography in an orientable space**: no realistic models. The person
   is a picture chosen by biological sex (`core/figures.ts`: one config per picture, file + numbers): man and woman after
   **Vesalius' Epitome** (1642 ed., Wellcome, CC BY 4.0; intersex = the woman); the sex is required
@@ -321,8 +337,20 @@ schools with declared lineages so agreement between independent traditions can b
 
 - More signals: solar flares / solar wind (NOAA SWPC), Open-Meteo air quality and pollen.
 - Persist Schumann (and other short-history) samples in SQLite to build history.
-- Lagged correlations (0–3 days); automatic per-person weight tuning.
+- Automatic per-person weight tuning.
 - Dedicated TCM organ zones on the body map if the mapping proves too coarse.
 - Decans, fixed stars, profections / time-lord techniques (Hellenistic).
 - Friends/circle mode: compare journals of several people against the same sky.
 - Public multi-user instance (auth, isolation, DB-backed signal cache, i18n).
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- When graphify-out/graph.json exists, run `graphify query "<question>"` before your first grep, search or source-file read for a codebase question, and put this rule in every subagent prompt that explores code. Read raw files only for lines the graph or an earlier read already located. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. When the answer is under a Markdown heading, `graphify section "<heading>"` prints that section's text, so the .md need not be opened. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+- `graphify-out/` is git-ignored: on a fresh clone run `pipx install graphifyy==0.9.123`, then `graphify update .` (seconds, no LLM).
+- The graph holds code only. Rule and locale JSON (`rules/`, `locales/`, `public/i18n/`) and `docs/` are not in it: read or grep those directly. `graphify affected` can miss uses: confirm with grep before a rename or removal.

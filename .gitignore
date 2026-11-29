@@ -33,3 +33,5 @@ Thumbs.db
 # Data Protection keys of the dev API (they encrypt the narrator's API key).
 src/backend/Dendera.Api/keys/
 .data
+# graphify knowledge graph (rebuilt locally in seconds: graphify update .)
+graphify-out/

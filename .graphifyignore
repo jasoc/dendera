@@ -1,0 +1,6 @@
+# Not code: bulky data that only adds noise to the graph
+src/frontend/public/sky/
+package-lock.json
+src/backend/Dendera.Api/Data/Migrations/
+.data/
+.run/
