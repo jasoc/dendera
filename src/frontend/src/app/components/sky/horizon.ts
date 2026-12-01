@@ -24,7 +24,7 @@ export class HorizonLayer extends GroupLayer {
 /** The ground: a translucent disc engraved with luminous rings and the 24 directions. */
 function ground(): THREE.Group {
   const g = new THREE.Group();
-  const stone = new THREE.Mesh(new THREE.CircleGeometry(SR, 96), new THREE.MeshBasicMaterial({ color: ink('bg-2'), transparent: true, opacity: 0.4, depthWrite: false }));
+  const stone = new THREE.Mesh(new THREE.CircleGeometry(SR, 96), new THREE.MeshBasicMaterial({ color: ink('bg-2'), transparent: true, opacity: 0.1, depthWrite: false }));
   stone.rotation.x = -Math.PI / 2;
   stone.renderOrder = -1;
   g.add(stone);

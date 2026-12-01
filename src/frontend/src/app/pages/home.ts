@@ -38,12 +38,27 @@ function savedSplit(): number {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="stage" [class.has-full]="!!full()" [class.phone]="nav3d().phone" [class.covered]="nav3d().phone && section() !== null" [style.--split]="split() + '%'">
+      <div class="sky-tools">
       <button type="button" class="schools-btn" [matMenuTriggerFor]="schoolsMenu">
         @for (s of store.catalog()?.schools ?? []; track s.id) {
           <app-glyph [class.off]="!store.profile()?.schools?.includes(s.id)" [key]="'school:' + s.id" [size]="24" />
         }
         <span>{{ 'home.schools' | t }}</span>
       </button>
+      @if (stage.sky(); as sky) {
+        <button type="button" class="schools-btn" [matMenuTriggerFor]="layersMenu"><app-glyph key="overlay:stars" [size]="24" /><span>{{ 'sky.overlays' | t }}</span><small>{{ sky.overlayList().length }}/{{ sky.overlayDefs.length }}</small></button>
+        <mat-menu #layersMenu="matMenu" class="schools-menu">
+          <div class="layers-all" (click)="$event.stopPropagation()">
+            <button type="button" (click)="sky.allOverlays(true)">{{ 'sky.all' | t }}</button><button type="button" (click)="sky.allOverlays(false)">{{ 'sky.none' | t }}</button>
+          </div>
+          @for (o of sky.overlayDefs; track o.key) {
+            <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="sky.overlayList().includes(o.key)" (click)="$event.stopPropagation(); sky.toggleOverlay(o.key)">
+              <span class="school-row" [class.off]="!sky.overlayList().includes(o.key)"><app-glyph [key]="'overlay:' + o.key" [size]="28" /><span>{{ 'sky.overlay.' + o.key | t }}</span><i class="switch" style="--c: var(--azure, var(--accent))"></i></span>
+            </button>
+          }
+        </mat-menu>
+      }
+      </div>
       <mat-menu #schoolsMenu="matMenu" class="schools-menu">
         @for (s of store.catalog()?.schools ?? []; track s.id) {
           <button mat-menu-item type="button" role="menuitemcheckbox" [attr.aria-checked]="store.profile()?.schools?.includes(s.id)"
@@ -163,7 +178,11 @@ function savedSplit(): number {
     .stage { position: absolute; inset: 0; overflow: hidden; --panel-w: var(--split, 56%); }
     .sec.bare { background: none; border: 0; }
     .sec.bare .sec-body { padding: 0; }
-    .schools-btn { position: absolute; top: calc(var(--head) + 4px); left: var(--gap); z-index: 4; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 10px;
+    .sky-tools { position: absolute; top: calc(var(--head) + 4px); left: var(--gap); z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; max-width: calc(100% - var(--panel-w) - 2 * var(--gap)); }
+    .schools-btn small { color: var(--muted); font: 500 12px var(--font-mono); margin-left: 6px; }
+    .layers-all { display: flex; gap: 6px; padding: 6px 10px 8px; }
+    .layers-all button { flex: 1; min-height: 36px; border: 0; border-radius: 10px; background: var(--surface-raised); color: var(--text); font: 600 13px var(--font-ui); cursor: pointer; }
+    .schools-btn { display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 14px 0 10px;
       background: var(--surface); border: 1px solid var(--line-strong); border-radius: 999px; color: var(--text); cursor: pointer; font: 600 13px var(--font-ui); }
     .schools-btn span { margin-left: 6px; }
     .schools-btn app-glyph.off { opacity: 0.25; filter: grayscale(1); }
@@ -182,7 +201,7 @@ function savedSplit(): number {
     .splitter { position: absolute; top: var(--head); bottom: var(--gap); right: calc(var(--panel-w) - 9px); width: 10px; z-index: 6; cursor: col-resize; touch-action: none; }
     .splitter::after { content: ''; position: absolute; left: 3px; top: 50%; height: 56px; width: 4px; transform: translateY(-50%); border-radius: 2px; background: var(--line-strong); transition: background 0.2s, height 0.2s; }
     .splitter:hover::after, .splitter:focus-visible::after { background: var(--accent); height: 96px; }
-    .stage.has-full .schools-btn, .stage.has-full .groups, .stage.has-full .splitter { display: none; }
+    .stage.has-full .sky-tools, .stage.has-full .groups, .stage.has-full .splitter { display: none; }
 
     .panel { position: absolute; top: calc(var(--head) + 4px); right: var(--gap); bottom: var(--gap); width: calc(var(--panel-w) - var(--gap)); display: flex; flex-direction: column; gap: 10px; z-index: 5; }
     .stage.has-full .panel { left: 0; right: 0; bottom: 0; top: var(--head); width: auto; gap: 0; }
@@ -212,7 +231,7 @@ function savedSplit(): number {
     @media (max-width: 820px) {
       :host { margin-top: 0; height: calc(100dvh - var(--phone-top) - var(--phone-sky) - var(--phone-bar)); }
       .stage { --panel-w: 0px; }
-      .splitter, .schools-btn, .groups { display: none; }
+      .splitter, .sky-tools, .groups { display: none; }
       .panel { inset: 0; width: auto; display: none; }
       .stage.covered .panel { display: flex; }
     }

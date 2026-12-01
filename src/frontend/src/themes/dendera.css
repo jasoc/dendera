@@ -109,8 +109,6 @@ body { background: radial-gradient(56vmax 38vmax at 0% 100%, #4a0a10, transparen
 :root:root .main-nav a.active { background: var(--gold); color: #000; }
 :root:root .brand span { color: var(--gold); }
 :root:root app-glance-text h4 { color: var(--gold); }
-:root:root .sky-overlays button { background: var(--surface-solid); border-color: transparent; }
-:root:root .sky-overlays button.on { border-color: var(--azure); }
 :root:root :is(input, textarea, select) { background: var(--bg-2); border-color: transparent; }
 :root:root :is(input, textarea, select):focus { border-color: var(--azure); }
 :root:root :is(.phone-top, .phone-bar) { background: var(--bg-2); }
@@ -133,3 +131,6 @@ body { background: radial-gradient(56vmax 38vmax at 0% 100%, #4a0a10, transparen
   50% { text-shadow: -6px 0 18px rgb(217 180 91 / 0.42), 8px 0 34px rgb(217 180 91 / 0.22); }
   100% { text-shadow: 6px 0 18px rgb(91 155 255 / 0.4), -8px 0 34px rgb(91 155 255 / 0.2); }
 }
+
+:root:root .sheet button { border: 0; background: var(--surface-raised); }
+:root:root .sheet button.on { background: var(--surface-top); box-shadow: inset 3px 0 0 var(--azure); }

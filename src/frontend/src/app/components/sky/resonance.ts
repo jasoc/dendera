@@ -31,8 +31,8 @@ export class ResonanceLayer extends GroupLayer {
   frame(c: SkyContext): void {
     if (!this.rings) return;
     const solar = c.morph > 0.5;
-    this.rings.position.copy(c.earth.position);
-    if (!solar) this.rings.position.y = 0.02;
+    if (solar) this.rings.position.copy(c.earth.position);
+    else this.rings.position.set(0, -0.55, 0);
     this.rings.scale.setScalar(solar ? radiusOf(c.earth, discRadius('earth'), c.camera) * 4.2 : 2.4);
     this.rings.material.uniforms['time'].value = c.time;
     this.rings.material.uniforms['alpha'].value = c.fade('resonance') * Math.abs(c.morph - 0.5) * 2;

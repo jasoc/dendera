@@ -28,12 +28,18 @@ const FACT_LANES: { key: string; rules: string[] }[] = [
   { key: 'retro', rules: ['retrograde', 'retrograde-crowd', 'station'] },
   { key: 'slow', rules: ['stations-cluster', 'eclipse', 'transit', 'sky-aspect', 'ingress', 'fixed-star'] },
   { key: 'moon', rules: ['full-moon', 'new-moon', 'perigee', 'dawn-dusk'] },
-  { key: 'earth', rules: ['geomagnetic-storm', 'pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode', 'fast-solar-wind', 'solar-flare'] },
+  { key: 'earth', rules: ['geomagnetic-storm', 'pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode', 'schumann-high', 'fast-solar-wind', 'solar-flare'] },
   { key: 'calendar', rules: ['solar-term', 'hd-gate', 'profection-year', 'dasha-period', 'septennial', 'jing-cycle'] },
 ];
 
 /** Curves shown by default (the others are in the observatory). */
-const CURVES = ['lunar-phase', 'geomagnetic', 'pressure-change', 'humidity', 'temperature'];
+/** Every curve: first what moves a day (the Moon, the field, the Earth's note, the air), then the rest, closed until opened. */
+const CURVES = [
+  'lunar-phase', 'geomagnetic', 'schumann', 'solar-wind', 'pressure-change', 'humidity', 'temperature',
+  'xray-flare', 'imf-bz', 'photoperiod', 'lunar-distance', 'retrograde-count', 'pressure', 'temperature-swing', 'wind', 'air-quality', 'pollen', 'uv',
+];
+const OPEN_CURVES = 7;
+const CLOSED_CURVES = new Set(CURVES.slice(OPEN_CURVES).map((k) => `curve:${k}`));
 
 /**
  * The order of the chip rows, from the shortest to the tallest when shown in full: what counts is how many lines the
@@ -350,8 +356,12 @@ export class TimelineView implements OnDestroy {
     }
   }
 
+  private kindName(kind: string): string | undefined {
+    return this.store.catalog()?.influences.flatMap((i) => i.kinds).find((k) => k.kind === kind)?.name;
+  }
+
   private isClosed(id: string): boolean {
-    return this.closed.get(id) ?? HEAVY_ROWS.includes(id);
+    return this.closed.get(id) ?? (HEAVY_ROWS.includes(id) || CLOSED_CURVES.has(id));
   }
 
   /** A click on a header: a closed row opens; on an open one +N shows every line, the rest closes it. */
@@ -771,7 +781,7 @@ export class TimelineView implements OnDestroy {
     // First the rows with their own drawing (ephemeris, lunar cycle, curves, journal), then the chips.
     const blocks: { id: string; name: string; color: string; extra: string; h: number }[] = [
       { id: 'ephemeris', name: this.i18n.t('timeline.lane.ephemeris'), color: ink('gold'), extra: '', h: skyH + 8 },
-      ...curves.map((l) => ({ id: `curve:${l[0].kind}`, name: l[0].label, color: ink('muted'), extra: '', h: curveH(l[0].kind) - 8 })),
+      ...curves.map((l) => ({ id: `curve:${l[0].kind}`, name: this.kindName(l[0].kind) ?? l[0].label, color: ink('muted'), extra: '', h: curveH(l[0].kind) - 8 })),
       { id: 'journal', name: this.i18n.t('timeline.lane.journal'), color: ink('muted'), extra: '', h: 22 },
       ...[...lanesAll].sort((a, b) => chipRank(a.key) - chipRank(b.key)).map((l) => ({
         id: l.key, name: l.name, color: l.school ? schoolColor(l.school) : ink('muted'),

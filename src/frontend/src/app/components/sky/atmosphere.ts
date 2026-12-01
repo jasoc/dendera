@@ -70,11 +70,13 @@ export class AtmosphereLayer extends GroupLayer {
       if (!sprite || !mesh.visible) continue;
       const r = radiusOf(sprite, discRadius(id), c.camera);
       mesh.position.copy(sprite.position);
+      // Under the person's feet the Earth's air stays behind them.
+      if (id === 'earth' && c.morph < 0.9) mesh.position.addScaledVector(this.to.subVectors(sprite.position, c.camera.position).normalize(), r * 0.9 * (1 - c.morph));
       mesh.quaternion.copy(c.camera.quaternion);
       mesh.scale.setScalar(r * AIR);
       const u = mesh.material.uniforms;
       u['time'].value = c.time;
-      u['alpha'].value = f * (sprite.material as THREE.SpriteMaterial).opacity;
+      u['alpha'].value = f * (id === 'earth' ? 1 : (sprite.material as THREE.SpriteMaterial).opacity);
       if (!sun) continue;
       onScreen(this.to.subVectors(sun.position, sprite.position), c.camera, this.dir);
       (u['sun'].value as THREE.Vector2).set(this.dir.x, this.dir.y).normalize();

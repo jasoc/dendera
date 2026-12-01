@@ -19,7 +19,7 @@ export type Selection = { type: 'event'; event: DEvent } | { type: 'node'; id: s
 const EARTH_SIGNALS = new Set(['geomagnetic', 'solar-wind', 'imf-bz', 'xray-flare', 'schumann', 'pressure', 'pressure-change', 'temperature',
   'temperature-swing', 'humidity', 'muggy', 'dryness', 'wind', 'air-quality', 'pollen', 'uv', 'photoperiod', 'photoperiod-change', 'day-phase']);
 const EARTH_RULES = new Set(['geomagnetic-storm', 'pressure-swing', 'temperature-swing', 'humid-air', 'heat', 'cold', 'air-episode',
-  'fast-solar-wind', 'solar-flare', 'dawn-dusk']);
+  'schumann-high', 'fast-solar-wind', 'solar-flare', 'dawn-dusk']);
 
 @Component({
   selector: 'app-detail',

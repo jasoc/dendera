@@ -167,6 +167,12 @@
         "why": "Il Sole soffia un vento di particelle; quando supera i 500–600 km/s carica il campo magnetico terrestre e prepara le tempeste.",
         "detail": "{value} km/s"
       },
+      "schumann-high": {
+        "name": "Risonanza di Schumann alta",
+        "title": "Risonanza di Schumann a {value}",
+        "why": "Tra il suolo e la ionosfera i fulmini di tutto il mondo fanno vibrare l'aria come la pelle di un tamburo, attorno agli otto battiti al secondo: è la risonanza di Schumann. Quando supera 60 su 100 la stazione di Tomsk registra un'attività insolita, per i temporali o per un campo magnetico disturbato.",
+        "detail": "{value}/100"
+      },
       "solar-flare": {
         "name": "Brillamento solare",
         "title": "Brillamento solare",

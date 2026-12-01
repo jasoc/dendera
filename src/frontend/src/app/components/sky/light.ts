@@ -1,27 +1,51 @@
 import * as THREE from 'three';
 import { discRadius } from '../../core/sky-icons';
 import { ink } from '../../core/theme';
-import { SR } from './geometry';
 import { onScreen, radiusOf, shine } from './fx';
+import { SR } from './geometry';
 import { GroupLayer, SkyContext } from './layer';
 import { line } from './primitives';
 
-/** The day's light: the Sun's arc from rising to setting, the twilight band, and in the solar view the Earth's night side. */
+const LIT = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
+
+/** The Sun's light: its arc over the person from rising to setting, the twilights, and in the solar system the day and night of every planet. */
 export class LightLayer extends GroupLayer {
   key = 'light' as const;
-  private night?: ReturnType<typeof shine>;
+  private shades: { id: string; mesh: ReturnType<typeof shine> }[] = [];
+  private readonly sky = new THREE.Group();
   private readonly to = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
 
   protected draw(c: SkyContext): void {
+    this.shades = LIT.map((id) => {
+      // The disc as a ball: where its surface turns away from the Sun it darkens, with a warm thread at dusk.
+      const mesh = shine(`
+        uniform vec3 sun;
+        void main() {
+          float r = length(vP);
+          if (r > 1.0) discard;
+          vec3 n = vec3(vP, sqrt(1.0 - r * r));
+          float d = dot(n, sun);
+          float dark = smoothstep(0.5, -0.8, d);
+          float dusk = exp(-pow((d - 0.06) * 5.0, 2.0));
+          float edge = smoothstep(1.0, 0.93, r);
+          gl_FragColor = vec4(mix(vec3(0.06, 0.035, 0.07), vec3(0.55, 0.25, 0.12), dusk * 0.3 * (1.0 - dark)), edge * (dark * 0.34 + dusk * 0.03) * alpha);
+        }`, { sun: { value: new THREE.Vector3(0, 0, 1) } });
+      mesh.material.blending = THREE.NormalBlending;
+      mesh.renderOrder = 2.5;
+      this.group.add(mesh);
+      return { id, mesh };
+    });
+    const g = this.sky;
+    g.clear();
+    this.group.add(g);
     const sun = c.moment?.sky.find((b) => b.id === 'sun');
     if (!sun) return;
     // Today's path: the Sun's declination, every hour angle.
     const dec = Math.asin(Math.sin((sun.longitude * Math.PI) / 180) * Math.sin((c.sky.eps * Math.PI) / 180)) * (180 / Math.PI);
     let run: THREE.Vector3[] = [];
     let up: boolean | null = null;
-    const flush = () => {
-      if (run.length > 1) line(run, up ? ink('gold') : ink('accent'), up ? 0.9 : 0.18, this.group);
-    };
+    const flush = () => { if (run.length > 1) line(run, up ? ink('gold') : ink('accent'), up ? 0.9 : 0.18, g); };
     for (let i = 0; i <= 180; i++) {
       const h = c.sky.equToHor(c.sky.lst - 180 + i * 2, dec);
       const p = c.sky.dir(h.az, h.alt, SR * 0.97);
@@ -34,35 +58,26 @@ export class LightLayer extends GroupLayer {
       run.push(p);
     }
     flush();
-    // Twilight: where the Sun's path runs between 0 and −18° under the horizon.
-    for (const alt of [-6, -12, -18]) line(Array.from({ length: 129 }, (_, i) => c.sky.dir((i / 128) * 360, alt)), ink('gold'), 0.22 + alt * 0.009, this.group);
-    // The night side: a soft shadow on the disc itself, with the thin gold of dusk along its edge.
-    this.night = shine(`
-      uniform vec2 sun;
-      void main() {
-        float r = length(vP);
-        float d = dot(vP, sun);
-        float inside = smoothstep(1.0, 0.97, r);
-        float dark = smoothstep(0.18, -0.4, d);
-        float dusk = exp(-abs(d + 0.02) * 9.0);
-        gl_FragColor = vec4(mix(vec3(0.0, 0.0, 0.02), vec3(0.95, 0.45, 0.15), dusk * 0.6), inside * max(dark * 0.72, dusk * 0.22) * alpha);
-      }`, { sun: { value: new THREE.Vector2(1, 0) } });
-    this.night.material.blending = THREE.NormalBlending;
-    this.group.add(this.night);
+    for (const alt of [-6, -12, -18]) line(Array.from({ length: 129 }, (_, i) => c.sky.dir((i / 128) * 360, alt)), ink('gold'), 0.22 + alt * 0.009, g);
   }
 
   frame(c: SkyContext): void {
-    if (!this.night) return;
-    const far = THREE.MathUtils.smoothstep(c.morph, 0.6, 1) * c.fade('light');
-    const clear = 1 - THREE.MathUtils.smoothstep(c.morph, 0.05, 0.4);
-    for (const ch of this.group.children) if (ch !== this.night) ch.visible = clear > 0.02;
-    this.night.visible = far > 0.01;
-    this.night.material.uniforms['alpha'].value = far;
-    this.night.position.copy(c.earth.position);
-    this.night.quaternion.copy(c.camera.quaternion);
-    this.night.scale.setScalar(radiusOf(c.earth, discRadius('earth'), c.camera));
-    onScreen(this.to.subVectors(c.solarOrigin, c.earth.position), c.camera, this.to);
-    (this.night.material.uniforms['sun'].value as THREE.Vector2).set(this.to.x, this.to.y).normalize();
+    const f = c.fade('light');
+    const far = THREE.MathUtils.smoothstep(c.morph, 0.5, 1) * f;
+    this.sky.visible = c.morph < 0.3;
+    for (const { id, mesh } of this.shades) {
+      const sprite = id === 'earth' ? c.earth : c.bodies.get(id)?.sprite;
+      mesh.visible = !!sprite && far > 0.01;
+      if (!sprite || !mesh.visible) continue;
+      const r = radiusOf(sprite, discRadius(id), c.camera);
+      // A little nearer than its planet, so the two never fight for the same depth.
+      mesh.position.copy(sprite.position).addScaledVector(this.eye.subVectors(c.camera.position, sprite.position).normalize(), r * 0.2);
+      mesh.quaternion.copy(c.camera.quaternion);
+      mesh.scale.setScalar(r * 1.01);
+      onScreen(this.to.subVectors(c.solarOrigin, sprite.position), c.camera, this.to);
+      (mesh.material.uniforms['sun'].value as THREE.Vector3).copy(this.to).normalize();
+      mesh.material.uniforms['alpha'].value = far * (sprite.material as THREE.SpriteMaterial).opacity;
+    }
   }
 
   legend(c: SkyContext): string | null {

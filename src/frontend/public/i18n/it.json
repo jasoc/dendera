@@ -350,7 +350,7 @@
     "11": "Pesci"
   },
   "sky": {
-    "overlays": "Livelli del cielo",
+    "overlays": "Strati",
     "view": {
       "sky": "Cielo",
       "solar": "Sistema solare"
@@ -376,7 +376,9 @@
     },
     "legend": {
       "magnetic": "Kp {kp} · vento solare {v} km/s"
-    }
+    },
+    "all": "Tutti",
+    "none": "Nessuno"
   },
   "retention": {
     "title": "Dati e conservazione",

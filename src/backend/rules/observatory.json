@@ -98,6 +98,9 @@
     { "id": "fast-solar-wind", "reads": { "kind": "solar-wind", "minIntensity": 0.5 },
       "event": { "merge": 0.25, "subjects": [], "peakMin": 0.5 },
       "source": "NOAA SWPC: vento solare" },
+    { "id": "schumann-high", "reads": { "kind": "schumann", "minIntensity": 0.6 },
+      "event": { "merge": 0.25, "subjects": [], "peakMin": 0.6 },
+      "source": "schumannresonancelive.com (derivato dagli spettrogrammi di Tomsk, scala relativa 0–100); soglia 60, convenzione dello strumento" },
     { "id": "solar-flare", "reads": { "kind": "xray-flare", "minIntensity": 0.5 },
       "event": { "merge": 0.1, "subjects": [], "peakMin": 0.5 },
       "source": "NOAA SWPC, GOES: brillamenti di classe M e X" }
